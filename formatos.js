@@ -97,6 +97,10 @@ function techList(){
   const o={tecnico:0,supervisor:1,admin:2};return L.sort((a,b)=>(o[a.role]??3)-(o[b.role]??3)||String(a.name).localeCompare(String(b.name)));
 }
 
+// Personal que se puede elegir en firmas y en la ejecución de actividades: solo cuentas registradas y activas, sin administradores
+const pickList=()=>techList().filter(u=>u.role!=='admin');
+const pickNames=()=>pickList().map(u=>u.name);
+
 /* ---------- OT asignadas ("Mis OT") ---------- */
 const otTech=o=>o?(o.techName||o.resp||''):'';
 const myOt=b=>!!(b&&b.ot&&b.ot.num&&me&&(b.ot.techUid?b.ot.techUid===me.uid:(!!otTech(b.ot)&&nk(otTech(b.ot))===nk(me.name))));
@@ -198,11 +202,11 @@ function bkOtQueue(){
 function openOt(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;if(!isSup()){note('Solo el planner o un supervisor pueden aperturar o editar la OT.');return}
   if(!(b.ot&&b.ot.num)&&['PLANNER','SUPERVISOR','OBSERVADO'].includes(bkApr(b))){note('Este backlog aún no está aprobado ('+BK_APR[bkApr(b)].l.replace(/^\S+\s/,'')+'). La OT se apertura cuando tenga la firma del técnico y los V°B° del planner y del supervisor.');return}
-  const o=b.ot||{},e=eqOf(b.fleetId),T=techList(),pers=o.pers||{};
+  const o=b.ot||{},e=eqOf(b.fleetId),T=pickList(),pers=o.pers||{};
   const lastP=[...backlogs.map(x=>x.ot&&x.ot.proy),...sps.map(s=>s.frente)].filter(Boolean);
   const tarDef=o.tareas||(b.actividad?b.actividad.split(/\n+/).map(s=>s.replace(/^[\s\-•\d.)]+/,'').trim()).filter(Boolean).map(d=>({d})):[{d:`Intervenir ${b.component.toLowerCase()} (${b.system.toLowerCase()})`}]);
-  const techSel=T.length?`<select class="inp mt-1 font-normal" name="techUid" required onchange="otSigPrev()"><option value="">— Selecciona al técnico —</option>${T.map(u=>`<option value="${esc(u.uid)}" ${u.uid===o.techUid?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}</option>`).join('')}${o.techName&&!o.techUid?`<option value="" selected disabled>${esc(o.techName)} (sin cuenta)</option>`:''}</select>`
-    :`<input class="inp mt-1 font-normal" name="techName" required maxlength="80" list="dl-otres" value="${esc(otTech(o))}" placeholder="Nombre completo del técnico">${stList('dl-otres',[...ST_RES,...backlogs.map(x=>x.ot&&otTech(x.ot))])}`;
+  const techSel=T.length?`<select class="inp mt-1 font-normal" name="techUid" required onchange="otSigPrev()"><option value="">— Selecciona al técnico —</option>${T.map(u=>`<option value="${esc(u.uid)}" ${u.uid===o.techUid?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}</option>`).join('')}${o.techUid&&!T.some(u=>u.uid===o.techUid)?`<option value="${esc(o.techUid)}" selected>${esc(o.techName||'')}</option>`:''}${o.techName&&!o.techUid?`<option value="" selected disabled>${esc(o.techName)} (sin cuenta)</option>`:''}</select>`
+    :`<input class="inp mt-1 font-normal" name="techName" required maxlength="80" list="dl-otres" value="${esc(otTech(o))}" placeholder="Nombre completo del técnico">${stList('dl-otres',pickNames())}`;
   show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${o.num?'✏️ Editar':'＋ Aperturar'} orden de trabajo</h3><p class="text-xs text-slate-400">${esc(bkNo(b))} · ${esc(e.code)} · ${esc(b.component)} · formato F-MT-24</p></div><button type="button" onclick="bkDetail('${id}')" class="text-slate-400 text-xl">✕</button></div>
   <form onsubmit="saveOt(event,'${id}')" class="space-y-4 mt-3">
    ${fsec('👷','Asignación',`<label class="block text-xs text-slate-400 font-semibold">Responsable de ejecución (técnico asignado) *${techSel}</label><p class="text-[11px] text-slate-400">La OT le aparecerá en "Mis OT" de su aplicativo y la cerrará con el reporte de mantenimiento.${T.length?'':' (No se pudo cargar la lista del personal: escribe el nombre tal como figura en su cuenta).'}</p>`)}
@@ -221,7 +225,7 @@ function openOt(id){
    ${fsec(5,'Recursos requeridos',`<p class="text-xs text-slate-400 font-semibold">Personal / especialidad (cantidad)</p><div class="g2">${OT_PERS.map(k=>field('p_'+k,k.charAt(0)+k.slice(1).toLowerCase(),pers[k]??'','min="0" step="1" inputmode="numeric"','number')).join('')}</div>
      <div class="g2">${field('persOtro','Otro personal',o.persOtro||'','placeholder="Ej. Carrocero externo"')}${field('persOtroC','Cantidad (otro)',o.persOtroC??'','min="0" step="1" inputmode="numeric"','number')}</div>
      <p class="text-xs text-slate-400 font-semibold">Equipos / herramientas de apoyo</p>${fxOpts('apo',OT_APO,o.apo||[],'checkbox')}${field('apoOtro','Otro equipo / herramienta',o.apoOtro||'')}`)}
-   ${fsec(6,'Tareas a ejecutar (adicionales al programa)',`<div id="rw-ottar"></div>`)}
+   ${fsec(6,'Tareas a ejecutar (adicionales al programa)',`<div id="rw-ottar"></div>${stList('dl-ottr',pickNames())}`)}
    ${fsec(8,'Repuestos y materiales a utilizar',`<div id="rw-otrep"></div>`)}
    ${fsec(9,'Recomendaciones técnicas',`<div id="rw-otrec"></div>`)}
    ${fsec(10,'Conformidad',`<div class="g2">${field('by','Elaborado por (planner / supervisor)',o.by||me.name,'readonly')}<label class="block text-xs text-slate-400 font-semibold">V°B° Supervisor / jefe de área *<input class="inp mt-1 font-normal" name="jefe" list="dl-guard" required maxlength="80" autocomplete="off" placeholder="Elige al supervisor o jefe de área" value="${esc(o.jefe||otGuard())}" oninput="clearTimeout(window._otg);window._otg=setTimeout(otSigPrev,300)">${stList('dl-guard',T.filter(u=>u.role==='supervisor'||u.role==='admin').map(u=>u.name))}</label></div>
@@ -229,7 +233,7 @@ function openOt(id){
    ${phxBox('otf','Panel fotográfico (opcional, hasta 6)',o.fotos||[],!!o.conFotos)}
    <p id="ot-err" class="text-xs text-red-400 hidden"></p>${btns(`bkDetail('${id}')`,o.num?'Guardar OT':'Aperturar y asignar OT')}</form>`,'50rem');
   otSigPrev();
-  rwInit('ottar',tarDef,[{k:'d',ph:'Descripción de la tarea',f:3},{k:'r',ph:'Responsable',f:1.2},{k:'h',ph:'H estim.',f:.6,t:1},{k:'e',ph:'Estado',f:1,opts:OT_TEST}],3);
+  rwInit('ottar',tarDef,[{k:'d',ph:'Descripción de la tarea',f:3},{k:'r',ph:'Responsable',f:1.2,list:'dl-ottr'},{k:'h',ph:'H estim.',f:.6,t:1},{k:'e',ph:'Estado',f:1,opts:OT_TEST}],3);
   rwInit('otrep',o.reps||(b.parts||[]).map(p=>({c:p.np,d:p.d,q:p.cant,u:p.med})),[{k:'c',ph:'Código / N° parte',f:1.2},{k:'d',ph:'Descripción',f:2.4},{k:'q',ph:'Cant.',f:.6,t:1},{k:'u',ph:'Und',f:.6},{k:'s',ph:'¿En stock?',f:.8,opts:['SÍ','NO']},{k:'rq',ph:'N° req.',f:1}],2);
   rwInit('otrec',o.recs||(b.obsRec?[{d:b.obsRec}]:[]),[{k:'d',ph:'Recomendación',f:3},{k:'p',ph:'Prioridad',f:1,opts:PR_K}],1);
   phxRender('otf');
@@ -299,7 +303,7 @@ function openStop(id,mode,fid,bkId){
      <div class="g2">${field('fp','Fecha y hora de parada *',s.fp||now,`required max="${now}"`,'datetime-local')}${field('hp','Horómetro de parada *',s.hp??(e0?e0.hours:''),'required min="0" step="any" inputmode="decimal"','number')}</div>
      ${field('resp','Responsable *',s.resp||stOfficial(me&&me.name),'required list="dl-res"'+ro)}
      <label class="block text-xs text-slate-400 font-semibold">Síntoma / falla reportada (opcional)<textarea maxlength="2000" name="sint" rows="2" class="inp mt-1 font-normal">${esc(s.sint||'')}</textarea></label>
-     ${stList('dl-res',[...ST_RES,...sps.map(x=>x.resp)])}<p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()','Iniciar parada','bg-red-500')}</form>`,'38rem');
+     ${stList('dl-res',pickNames())}<p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()','Iniciar parada','bg-red-500')}</form>`,'38rem');
     return;
   }
   if(!b){openRegDia(id,mode,fid,old,e0,lastS);return}
@@ -342,7 +346,7 @@ function openStop(id,mode,fid,bkId){
    ${fsec(11,'Conformidad',`<div class="g2">${field('resp','Ejecutado por (técnico líder) *',s.resp||(o?otTech(o):'')||stOfficial(me&&me.name),'required list="dl-res"'+ro)}${field('ejDate','Fecha',ej.date||(s.fs||now).slice(0,10),'','date')}</div>
      ${sigBox('Firma del técnico líder',!b)}<p class="text-[11px] text-slate-400">"Revisado por (supervisor / jefe mantto.)" se firma cuando el supervisor valida el trabajo.</p>`)}
    ${phxBox('rpf','Panel fotográfico (opcional, hasta 6)',s.fotos||(s.photos||[]).map(x=>({src:x,et:'DESPUÉS',d:''})),s.conFotos!=null?s.conFotos:!!(s.photos||[]).length)}
-   ${stList('dl-res',[...ST_RES,...sps.map(x=>x.resp),...techList().map(u=>u.name)])}
+   ${stList('dl-res',pickNames())}
    <p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',b?'Cerrar y enviar a validación':'Guardar reporte','bg-emerald-500')}</form>`,'50rem');
   rwInit('rptar',s.tareas,[{k:'d',ph:'Descripción de la tarea (qué se hizo, dónde y con qué resultado)',f:3},{k:'tec',ph:'Técnico',f:1.3,list:'dl-res'},{k:'hh',ph:'H-H',f:.6,t:1}],3);
   rwInit('rppend',s.pend,[{k:'d',ph:'Observación / trabajo pendiente',f:3},{k:'p',ph:'Prioridad',f:.9,opts:PR_K},{k:'r',ph:'Repuesto requerido',f:1.5}],1);
@@ -357,7 +361,7 @@ const F40_SIS_L={'HIDRÁULICO':'HYD','OTROS':'OTRO'};
 const F40_PAR=['PROVEEDOR','MANTENIMIENTO','OPERADOR','PRODUCCIÓN'];
 const F40_DEM=['CAMABAJA','LOGÍSTICA','MANTENIMIENTO','OTRO'];
 // supervisores / jefes que pueden dar el V°B° del reporte
-const f40Sups=()=>techList().filter(u=>u.role==='supervisor'||u.role==='admin');
+const f40Sups=()=>pickList().filter(u=>u.role==='supervisor');
 const f40Pos=name=>{const k=nk(name);if(!k)return '';const u=techList().find(x=>nk(x.name)===k)||(isAdmin()?usersList.find(x=>nk(x.name)===k):null);return (u&&u.position)||(me&&nk(me.name)===k?me.position||'':'')};
 function openRegDia(id,mode,fid,old,e0,lastS){
   const now=stNow(),ro=(me&&me.role==='tecnico')?' readonly':'',s={tipo:'NO PLANIFICADA',motivo:'MCI',rdem:'MANTENIMIENTO',rpar:'MANTENIMIENTO',...old};
@@ -401,7 +405,7 @@ function openRegDia(id,mode,fid,old,e0,lastS){
      ${sigBox('Firma del responsable de la intervención')}
      <p class="text-[11px] text-slate-400">Tu firma se carga sola desde tu perfil. La firma del supervisor se agrega cuando él valida el reporte (V°B°).</p>`,'border-color:#f59e0b')}
    ${phxBox('rpf','19 · ANEXOS – EVIDENCIA FOTOGRÁFICA (opcional, hasta 6)',s.fotos||(s.photos||[]).map(x=>({src:x,et:'DESPUÉS',d:''})),s.conFotos!=null?s.conFotos:!!(s.photos||[]).length)}
-   ${stList('dl-res',[...ST_RES,...sps.map(x=>x.resp),...techList().map(u=>u.name)])}
+   ${stList('dl-res',pickNames())}
    <p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()','Guardar y generar PDF','bg-emerald-500')}</form>`,'46rem');
   rwInit('rdtar',tar.map(x=>({d:x.d})),[{k:'d',ph:'Descripción de la tarea',f:1}],Math.min(3,Math.max(1,tar.length)));
   rwInit('rdmat',s.mats||[],[{k:'m',ph:'Material / repuesto',f:2.4},{k:'c',ph:'Cant.',f:.7,t:1},{k:'u',ph:'Und',f:.7},{k:'o',ph:'Observaciones',f:1.6}],1);
