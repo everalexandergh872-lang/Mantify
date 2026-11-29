@@ -41,4 +41,12 @@ await t('supervisor sí borra una cubeta',assertSucceeds(deleteDoc(doc(db('sup')
 await t('supervisor NO borra la auditoría',assertFails(deleteDoc(doc(db('sup'),'eqn_auditoria/d2026-11-23'))));
 await t('sin perfil NO lee Engrase',assertFails(getDoc(doc(db('extraño'),'eqn_equipos/h1'))));
 await t('la regla del módulo NO abre otras colecciones',assertFails(deleteDoc(doc(db('sup'),'backlogs/b1'))));
+// Reporte SGIF-FOR-MTTO-40: V°B° solo del supervisor asignado
+const rd={status:'CERRADA',respUid:'tec',vb:{st:'PENDIENTE',uid:'sup',name:'Sup'}};
+await t('técnico registra reporte pendiente de V°B°',assertSucceeds(setDoc(doc(db('tec'),'stops/r1'),rd)));
+await t('técnico NO se aprueba solo',assertFails(updateDoc(doc(db('tec'),'stops/r1'),{vb:{st:'APROBADO',uid:'tec'}})));
+await t('técnico NO crea reporte ya aprobado',assertFails(setDoc(doc(db('tec'),'stops/r2'),{...rd,vb:{st:'APROBADO',uid:'sup'}})));
+await t('otro supervisor NO aprueba (no asignado)',assertFails(updateDoc(doc(db('sup2'),'stops/r1'),{vb:{st:'APROBADO',uid:'sup2'}})));
+await t('supervisor asignado sí aprueba',assertSucceeds(updateDoc(doc(db('sup'),'stops/r1'),{vb:{st:'APROBADO',uid:'sup',name:'Sup'}})));
+await t('técnico edita y vuelve a pendiente',assertSucceeds(updateDoc(doc(db('tec'),'stops/r1'),{obs:'x',vb:{st:'PENDIENTE',uid:'sup',name:'Sup'}})));
 console.log(ok.join('\n'));await env.cleanup();

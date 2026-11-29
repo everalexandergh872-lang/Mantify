@@ -138,7 +138,7 @@ $('nav').addEventListener('scroll',navEdge,{passive:true});addEventListener('res
 function renderDash(){if(isAdmin())renderDashAdm();else if(isSup())renderDashSup();else renderDashTec()}
 function render(){ renderSide();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
   if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='rep')renderRep();else renderFleet(); supBadge() }
-function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
+function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
   $('t-sup').innerHTML='<span class="ic">🛡️'+(n?`<span class="bdg" style="border-width:1px;background:#7e22ce;color:#fff;border-color:#7e22ce;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Supervisor</span>'}
 const eqOf=id=>fleet.find(f=>f.id===id)||{code:'N/A',brand:'Equipo',model:'eliminado',serialNumber:'N/A'};
 
@@ -147,7 +147,7 @@ function bars(counts,colors,total){
   return Object.keys(counts).map(k=>{const n=counts[k],p=total?Math.round(n/total*100):0;
     return `<div><div class="flex justify-between text-xs mb-1"><span>${STL[k]||k.replace(/_/g,' ')}</span><span class="text-slate-400">${n} (${p}%)</span></div><div class="bg-slate-900 h-2 rounded-full overflow-hidden"><div class="${colors[k]} h-full" style="width:${p}%"></div></div></div>`}).join('');
 }
-function renderDashAdm(){$('v-dash').innerHTML=misCard()+dashBk()+dashOther()}
+function renderDashAdm(){$('v-dash').innerHTML=f40Dash()+misCard()+dashBk()+dashOther()}
 
 function pmActs(p){return `${p.status==='PROGRAMADO'?`<button onclick="openClosePm('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar OT</button>`:''}
       <button onclick="makePdfPm('${p.id}')" title="Orden de trabajo PDF" class="btn bg-slate-700 !py-1">📄 OT</button><button onclick="openDetailPm('${p.id}')" class="btn bg-slate-700 !py-1">👁️</button>${sup(`<button onclick="openPm('${p.id}')" class="btn bg-slate-700 !py-1">✏️</button>`)}${(isAdmin()&&(p.status==='COMPLETADO'||p.status==='PENDIENTE_VALIDACION'))?`<button onclick="reopen('preventive','${p.id}')" title="Reabrir" class="btn bg-slate-700 !py-1">↩️</button>`:''}${adm(`<button onclick="delPm('${p.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}`}
@@ -420,15 +420,16 @@ function renderSup(){
   if(!supOk){el.innerHTML='<p class="text-slate-500 text-sm">Esta sección es solo para supervisores.</p>';return}
   const pend=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').sort((a,b)=>(a.closeDate||'').localeCompare(b.closeDate||''));
   const pendPm=pms.filter(p=>p.status==='PENDIENTE_VALIDACION').sort((a,b)=>(a.execDate||'').localeCompare(b.execDate||''));
-  const done=backlogs.filter(b=>b.status==='COMPLETADO'&&b.supName).length+pms.filter(p=>p.status==='COMPLETADO'&&p.supName).length;
-  el.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center gap-2"><div><h3 class="font-bold">🛡️ Validación del supervisor</h3><p class="text-xs text-slate-400">${pend.length+pendPm.length} por validar · ${done} validados</p></div></div>
+  const pendF=f40Pend(),done=backlogs.filter(b=>b.status==='COMPLETADO'&&b.supName).length+pms.filter(p=>p.status==='COMPLETADO'&&p.supName).length+sps.filter(s=>s.vb&&s.vb.st==='APROBADO').length;
+  el.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center gap-2"><div><h3 class="font-bold">🛡️ Validación del supervisor</h3><p class="text-xs text-slate-400">${pend.length+pendPm.length+pendF.length} por validar · ${done} validados</p></div></div>
+  ${f40Sec()}
   ${pend.length?'<h4 class="text-xs text-slate-400 uppercase">Backlogs</h4>':''}<div class="grid gap-3 md:grid-cols-2">${pend.map(b=>{const e=eqOf(b.fleetId);
     return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-4"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="font-bold text-amber-400 text-sm">${esc(bkNo(b))}</span><p class="text-xs text-slate-400 truncate">${esc(e.code)} · ${esc(e.brand)} ${esc(e.model)}</p></div>${bkPrBadge(b.criticality)}</div>
     <p class="font-semibold mt-2">${esc(b.component)}</p><p class="text-xs text-slate-400">${esc(b.system)}</p>
     <p class="text-xs mt-2 text-slate-400">Cerrado por <b class="text-slate-200">${esc(b.closeTech)}</b> el <b class="text-slate-200">${fmtD(b.closeDate)}</b>${b.closeHours!=null&&b.closeHours!==''?` · Horómetro: <b class="text-slate-200">${esc(b.closeHours)}</b>`:''}</p>
     <div class="flex justify-end mt-3"><button onclick="openValidate('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1">🔎 Revisar y validar</button></div></div>`}).join('')}</div>
   ${pendPm.length?'<h4 class="text-xs text-slate-400 uppercase">Mantenimientos preventivos</h4>':''}<div class="grid gap-3 md:grid-cols-2">${pendPm.map(supPmCard).join('')}</div>
-  ${(!pend.length&&!pendPm.length)?'<p class="text-slate-500 text-sm">No hay trabajos pendientes de validación.</p>':''}`;
+  ${(!pend.length&&!pendPm.length&&!pendF.length)?'<p class="text-slate-500 text-sm">No hay trabajos pendientes de validación.</p>':''}`;
 }
 function openValidate(id){
   if(!supOk)return;const b=backlogs.find(x=>x.id===id);if(!b)return;const e=eqOf(b.fleetId);
@@ -972,7 +973,7 @@ function renderDashTec(){
   const wait=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&b.closeUid===me.uid).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION'&&p.closeUid===me.uid).length;
   $('v-dash').innerHTML=dashHello()+misCard()+dashQuick()+dashKpis()+(wait?`<div class="bg-violet-500/10 border border-violet-500/30 rounded-xl p-3 text-sm text-violet-300">⏳ Tienes ${wait} cierre(s) esperando validación del supervisor.</div>`:'')+dashPend();
 }
-function renderDashSup(){$('v-dash').innerHTML=misCard()+dashBk()+dashOther()}
+function renderDashSup(){$('v-dash').innerHTML=f40Dash()+misCard()+dashBk()+dashOther()}
 
 /* ---------- Registro rápido (+) ---------- */
 function quickAdd(){
@@ -1091,11 +1092,11 @@ function repMore(){repLim+=40;renderRep()}
 function stCard(s,showDate){
   const ab=s.status==='ABIERTA',w=stWarn(s),ln=(l,v)=>v!==''&&v!=null?`<span style="color:#64748b">${l}</span> ${esc(v)}`:'';
   const meta=[ln('Resp.',s.resp),ln('Frente',s.frente),ln('Lugar',s.lugar),ln('Horóm.',fmtH(s.hp)+(ab?'':' → '+fmtH(s.hs))),ln('Demora',s.rdem),ln('Parada',s.rpar)].filter(Boolean).join(' · ');
-  return `<div class="bg-slate-800 border ${ab?'border-red-500/50':'border-slate-700'} rounded-xl p-4 space-y-2" style="word-break:break-word"><div class="flex justify-between items-start gap-2"><div class="min-w-0">${s.num?`<span class="mono text-xs text-slate-400">${esc(s.num)}${s.otNum?' · '+esc(s.otNum):''}</span> `:''}<b class="text-amber-400">${esc(s.cod)}</b> <span class="text-xs text-slate-400">${esc(s.flota)}</span> ${stBadge(s.motivo)}${ab?' <span class="bdg" style="color:#f87171;background:rgba(239,68,68,.12);border-color:#f8717155">PARADA ABIERTA</span>':''}
+  return `<div class="bg-slate-800 border ${ab?'border-red-500/50':'border-slate-700'} rounded-xl p-4 space-y-2" style="word-break:break-word"><div class="flex justify-between items-start gap-2"><div class="min-w-0">${s.num?`<span class="mono text-xs text-slate-400">${esc(s.num)}${s.otNum?' · '+esc(s.otNum):''}</span> `:''}<b class="text-amber-400">${esc(s.cod)}</b> <span class="text-xs text-slate-400">${esc(s.flota)}</span> ${stBadge(s.motivo)}${f40Chip(s)}${ab?' <span class="bdg" style="color:#f87171;background:rgba(239,68,68,.12);border-color:#f8717155">PARADA ABIERTA</span>':''}
     <p class="text-xs text-slate-400 mt-1">${showDate?fmtD(s.fp.slice(0,10))+' · ':''}${s.fp.slice(11,16)}${ab?' → en curso':' → '+(s.fs||'').slice(11,16)+' · <b class="text-slate-200">'+s.t+' h</b>'} · ${esc(s.tipo==='PLANIFICADA'?'Planificada':'No planificada')} · ${esc(s.sistema||'')}</p></div>
     <div class="flex gap-1" style="flex-shrink:0"><button onclick="openStopView('${s.id}')" class="btn bg-slate-700 !py-1">👁️</button>${ab?'':`<button onclick="makePdfRpt('${s.id}')" class="btn bg-slate-700 !py-1" title="Reporte en PDF">📄</button>`}${ab&&stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅</button>`:''}${!ab&&stCan(s)?`<button onclick="openStop('${s.id}','edit')" class="btn bg-slate-700 !py-1">✏️</button>`:''}${adm(`<button onclick="delStop('${s.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}</div></div>
     <p class="text-sm text-slate-200" style="white-space:pre-line">${esc((s.desc||'').trim()||'–')}</p>${s.obs&&s.obs.trim()?`<p class="text-xs" style="color:#fcd34d;white-space:pre-line">📌 ${esc(s.obs.trim())}</p>`:''}
-    <p class="text-xs text-slate-400" style="line-height:1.6">${meta}${s.backlogId||s.pendDone?' · 🔧 generó backlog':''}${s.bkRef?' · cierra '+esc((backlogs.find(x=>x.id===s.bkRef)||{}).num||'backlog'):''}${(s.photos||[]).length?' · 📷 '+s.photos.length:''}</p>${w?`<p class="text-xs text-amber-400">⚠️ ${esc(w)}</p>`:''}</div>`;
+    <p class="text-xs text-slate-400" style="line-height:1.6">${meta}${s.backlogId||s.pendDone?' · 🔧 generó backlog':''}${s.bkRef?' · cierra '+esc((backlogs.find(x=>x.id===s.bkRef)||{}).num||'backlog'):''}${(s.photos||[]).length?' · 📷 '+s.photos.length:''}</p>${w?`<p class="text-xs text-amber-400">⚠️ ${esc(w)}</p>`:''}${s.vb&&s.vb.st==='OBSERVADO'?`<p class="text-xs text-red-400">↩️ Observado por ${esc(s.vb.name)}: ${esc(s.vb.note||'')}${stCan(s)?' · corrígelo con ✏️':''}</p>`:''}${f40CanVal(s)?`<div class="flex justify-end"><button onclick="f40Val('${s.id}')" class="btn bg-amber-500 text-slate-950 !py-1">🛡️ Dar V°B°</button></div>`:''}</div>`;
 }
 function stTable(L){
   const th='padding:8px 10px;text-align:left;border-bottom:1px solid #334155;white-space:nowrap;color:#94a3b8;font-weight:600;position:sticky;top:0;background:#1e293b',td='padding:8px 10px;border-bottom:1px solid #1e293b;vertical-align:top',stk='position:sticky;left:0;background:#1e293b;z-index:1;border-right:1px solid #334155';

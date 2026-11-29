@@ -132,10 +132,18 @@ service cloud.firestore {
     }
 
     // Intervenciones (reporte de mantenimiento): todos registran y cierran paradas; supervisor/planner editan cualquiera; solo el planner borra.
+    // V°B° del reporte SGIF-FOR-MTTO-40: solo lo aprueba el supervisor asignado (no el que lo registró) o el planner.
+    function vbNew()  { return request.resource.data.get('vb', {}); }
+    function vbAprOk() {
+      return vbNew().get('st', '') != 'APROBADO'
+          || isAdmin()
+          || (isSup() && vbNew().get('uid', '') == request.auth.uid && request.resource.data.get('respUid', '') != request.auth.uid);
+    }
     match /stops/{id} {
       allow read: if isStaff();
-      allow create: if isStaff();
-      allow update: if isSup() || (isStaff() && (resource.data.status == 'ABIERTA' || resource.data.respUid == request.auth.uid));
+      allow create: if isStaff() && (vbNew().get('st', '') != 'APROBADO' || isAdmin());
+      allow update: if (isSup() || (isStaff() && (resource.data.status == 'ABIERTA' || resource.data.respUid == request.auth.uid)))
+        && (vbNew() == resource.data.get('vb', {}) || vbAprOk());
       allow delete: if isAdmin();
     }
   }

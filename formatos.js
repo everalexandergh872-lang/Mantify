@@ -348,38 +348,77 @@ function openStop(id,mode,fid,bkId){
   rwInit('rppend',s.pend,[{k:'d',ph:'Observación / trabajo pendiente',f:3},{k:'p',ph:'Prioridad',f:.9,opts:PR_K},{k:'r',ph:'Repuesto requerido',f:1.5}],1);
   phxRender('rpf');sigInit(ej.sig||(!s.resp||nk(s.resp)===nk(me.name)||nk(s.resp)===nk(stOfficial(me.name))||(b&&myOt(b))?mySig():''));rpCalc();
 }
-/* ---------- Registro de intervenciones diaria (misma estructura del formulario de Google) ---------- */
+/* ---------- Registro de intervenciones (formato SGIF-FOR-MTTO-40 · Reporte de mantenimiento) ---------- */
 const RD_MOT=['PM1','PM2','PM3','PM4','MCI','MCP','MEJORATIVO','PREDICTIVO','ENGRASE','OTROS'];
+const F40_MOT=[['PM1','MP1'],['PM2','MP2'],['PM3','MP3'],['PM4','MP4'],['MCI','MCI'],['MCP','MCP'],['ENGRASE','LUBRICACIÓN'],['PREDICTIVO','MANTTO. PREDICTIVO'],['MEJORATIVO','MANTTO. MEJORATIVO'],['OTROS','OTRO']];
+const F40_TIPO=['PLANIFICADA','NO PLANIFICADA','OTROS'];
+const F40_SIS=['MOTOR','TRANSMISIÓN','DIFERENCIAL','MANDOS FINALES','BASTIDOR','HIDRÁULICO','NEUMÁTICO','DIRECCIÓN','ELECTRÓNICO','ELÉCTRICO','TREN DE RODAMIENTO','IMPLEMENTOS','LLANTAS','ENGRASE','SUSPENSIÓN','CABINA','A/C','TODOS','OTROS'];
+const F40_SIS_L={'HIDRÁULICO':'HYD','OTROS':'OTRO'};
+const F40_PAR=['PROVEEDOR','MANTENIMIENTO','OPERADOR','PRODUCCIÓN'];
+const F40_DEM=['CAMABAJA','LOGÍSTICA','MANTENIMIENTO','OTRO'];
+// supervisores / jefes que pueden dar el V°B° del reporte
+const f40Sups=()=>techList().filter(u=>u.role==='supervisor'||u.role==='admin');
+const f40Pos=name=>{const k=nk(name);if(!k)return '';const u=techList().find(x=>nk(x.name)===k)||(isAdmin()?usersList.find(x=>nk(x.name)===k):null);return (u&&u.position)||(me&&nk(me.name)===k?me.position||'':'')};
 function openRegDia(id,mode,fid,old,e0,lastS){
   const now=stNow(),ro=(me&&me.role==='tecnico')?' readonly':'',s={tipo:'NO PLANIFICADA',motivo:'MCI',rdem:'MANTENIMIENTO',rpar:'MANTENIMIENTO',...old};
   const eqs=fleetIn('st',fid),fl=[...new Set(eqs.map(stFleetTxt))].sort((a,c)=>a.localeCompare(c,'es')),f0=e0?stFleetTxt(e0):'';
   rdEqs=eqs.map(e=>({id:e.id,code:e.code,fl:stFleetTxt(e)})).sort((a,c)=>String(a.code).localeCompare(String(c.code),'es',{numeric:true}));
-  const mot=RD_MOT.includes(s.motivo)?RD_MOT:RD_MOT.concat([s.motivo]);
-  const sis=s.sistema||(s.sistemas||[])[0]||'',desc=s.desc!=null&&s.desc!==''?s.desc:(s.tareas||[]).map(x=>x.d).filter(Boolean).join('\n');
-  const q=(n,t,body)=>`<div class="fsec"><p class="fsec-h"><span>${n}</span>${t}</p><div class="space-y-2">${body}</div></div>`;
-  const ttl={close:'✅ Cerrar parada · Registro de intervenciones diaria',edit:'✏️ Editar registro de intervención diaria'}[mode]||'📝 Registro de intervenciones diaria';
-  const nrp=s.num||'Se asigna al guardar ('+fmtNum('rp',numMax('rp')+1)+')';
-  show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${ttl}</h3><p class="text-xs text-slate-400">N° ${esc(nrp)}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
+  const mot=F40_MOT.some(m=>m[0]===s.motivo)?F40_MOT:F40_MOT.concat([[s.motivo,s.motivo]]);
+  const tipos=F40_TIPO.includes(s.tipo)?F40_TIPO:F40_TIPO.concat([s.tipo]);
+  const sisSel=(s.sistemas&&s.sistemas.length?s.sistemas:(s.sistema?[s.sistema]:[])).map(x=>x==='HYD'?'HIDRÁULICO':x),sisL=F40_SIS.concat(sisSel.filter(x=>!F40_SIS.includes(x)));
+  const tar=(s.tareas&&s.tareas.some(x=>x.d))?s.tareas:String(s.desc||'').split('\n').map(x=>x.trim()).filter(Boolean).map(d=>({d}));
+  const q=(n,t,body,st)=>`<div class="fsec"${st?' style="'+st+'"':''}><p class="fsec-h"><span>${n}</span>${t}</p><div class="space-y-2">${body}</div></div>`;
+  const ttl={close:'✅ Cerrar parada · Reporte de mantenimiento',edit:'✏️ Editar reporte de mantenimiento'}[mode]||'📝 Registro de intervención · Reporte de mantenimiento';
+  const nrp=s.num||'Se asigna al guardar ('+fmtNum('rp',numMax('rp')+1)+')',vb=s.vb||{};
+  let lastSup='';try{lastSup=localStorage.getItem('f40Sup')||''}catch(_){}
+  const sups=f40Sups(),supV=vb.name||(sups.some(u=>u.name===lastSup)?lastSup:'');
+  const resp0=s.resp||stOfficial(me&&me.name);
+  show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${ttl}</h3><p class="text-xs text-slate-400">Formato <b>SGIF-FOR-MTTO-40</b> · Versión 00 · N° ${esc(nrp)}</p>${vb.st==='OBSERVADO'?`<p class="text-xs text-red-400 mt-1">↩️ Observado por ${esc(vb.name)} (${fmtD(vb.date)}): ${esc(vb.note||'')}. Corrige y guarda: vuelve a validación.</p>`:''}</div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <form onsubmit="saveRegDia(event,'${id||''}','${mode}')" onchange="rdEngOn(event)" class="space-y-3 mt-3" ${id?'data-edit="1"':''}>
-   ${q(1,'FLOTA *',`<select class="inp font-normal" name="rdFlota" required onchange="rdFlotaSel(this)" ${id?'':''}><option value="">— elegir —</option>${fl.map(x=>`<option value="${esc(x)}" ${x===f0?'selected':''}>${esc(x)}</option>`).join('')}</select>`)}
-   ${q(2,'CÓDIGO *',`<select class="inp font-normal" name="fleetId" required onchange="stEq(this);rdCode(this)">${rdCodeOpts(f0,fid)}</select><p class="text-[11px] text-slate-400" id="rd-cnt">${rdCodeHint(f0)}</p>`)}
-   ${q(3,'TIPO DE PARADA *',fxOpts('tipo',['PLANIFICADA','NO PLANIFICADA'],s.tipo,'radio'))}
-   ${q(4,'MOTIVO DE PARADA *',fxOpts('motivo',mot,s.motivo,'radio'))}
+   <div class="g2">${q(1,'FLOTA *',`<select class="inp font-normal" name="rdFlota" required onchange="rdFlotaSel(this)"><option value="">— elegir —</option>${fl.map(x=>`<option value="${esc(x)}" ${x===f0?'selected':''}>${esc(x)}</option>`).join('')}</select>`)}
+   ${q(2,'CÓDIGO *',`<select class="inp font-normal" name="fleetId" required onchange="stEq(this);rdCode(this)">${rdCodeOpts(f0,fid)}</select><p class="text-[11px] text-slate-400" id="rd-cnt">${rdCodeHint(f0)}</p>`)}</div>
+   <p class="text-xs font-bold text-amber-400 uppercase" style="letter-spacing:.04em">Inicio de intervención</p>
+   <div class="g2">${q(3,'FECHA Y HORA DE PARADA *',`<input class="inp font-normal" name="fp" type="datetime-local" required max="${now}" value="${esc(s.fp||now)}" oninput="rdCalc()">`)}${q(4,'HORÓMETRO O KILOMETRAJE (PARADA) *',`<input class="inp font-normal" name="hp" type="number" min="0" step="any" inputmode="decimal" required value="${esc(s.hp??(e0?e0.hours:''))}">`)}</div>
+   <p class="text-xs font-bold text-amber-400 uppercase" style="letter-spacing:.04em">Fin de intervención</p>
+   <div class="g2">${q(5,'FECHA Y HORA DE SALIDA *',`<input class="inp font-normal" name="fs" type="datetime-local" required max="${now}" value="${esc(s.fs||now)}" oninput="rdCalc()">`)}${q(6,'HORÓMETRO O KILOMETRAJE (SALIDA) *',`<input class="inp font-normal" name="hs" type="number" min="0" step="any" inputmode="decimal" required value="${esc(s.hs??'')}">`)}</div>
+   ${q(7,'TIPO DE PARADA *',fxOpts('tipo',tipos,s.tipo,'radio'))}
+   ${q(8,'MOTIVO DE PARADA *',fxOpts('motivo',mot,s.motivo,'radio')+`<input class="inp font-normal" name="motOtro" maxlength="80" placeholder="Otro motivo (si marcaste OTRO)" value="${esc(s.motOtro||'')}">`)}
    <div id="rd-eng" class="fsec" style="border-color:#10b981${s.motivo==='ENGRASE'?'':';display:none'}"></div>
-   ${q(5,'SISTEMA / COMPONENTE *',stSel('sistema','',ST_SIS,sis,1))}
-   ${q(6,'DESCRIPCIÓN DE LA TAREA *',`<textarea maxlength="3000" name="desc" rows="3" required class="inp font-normal">${esc(desc)}</textarea>`)}
-   ${q(7,'RESPONSABLE *',`<input class="inp font-normal" name="resp" list="dl-res" required value="${esc(s.resp||stOfficial(me&&me.name))}"${ro}>`)}
-   ${q(8,'FRENTE DE TRABAJO *',`<input class="inp font-normal" name="frente" list="dl-fre" required maxlength="80" autocomplete="off" placeholder="Elige o escribe el frente" value="${esc(s.frente||(lastS&&lastS.frente)||'')}"><p class="text-[11px] text-slate-400">Elige de la lista o escribe uno nuevo</p>${stList('dl-fre',[...ST_FRE,...sps.map(x=>x.frente),...fleet.map(x=>x.project)].map(x=>String(x||'').trim().toUpperCase()))}`)}
-   <div class="g2">${q(9,'HORÓMETRO DE PARADA *',`<input class="inp font-normal" name="hp" type="number" min="0" step="any" inputmode="decimal" required value="${esc(s.hp??(e0?e0.hours:''))}">`)}${q(10,'HORÓMETRO DE SALIDA *',`<input class="inp font-normal" name="hs" type="number" min="0" step="any" inputmode="decimal" required value="${esc(s.hs??'')}">`)}</div>
-   <div class="g2">${q(11,'FECHA Y HORA DE PARADA *',`<input class="inp font-normal" name="fp" type="datetime-local" required max="${now}" value="${esc(s.fp||now)}" oninput="rdCalc()">`)}${q(12,'FECHA Y HORA DE SALIDA *',`<input class="inp font-normal" name="fs" type="datetime-local" required max="${now}" value="${esc(s.fs||now)}" oninput="rdCalc()">`)}</div>
-   ${q(13,'TIEMPO REAL DE LA INTERVENCIÓN (H) *',`<input class="inp font-normal" name="tEf" type="number" min="0" step="0.01" inputmode="decimal" required value="${esc(s.tEf!==''&&s.tEf!=null?s.tEf:(s.t||''))}" ${s.tEf!==''&&s.tEf!=null?'data-man="1"':''} oninput="this.dataset.man=1"><p class="text-[11px] text-slate-400">Fuera de servicio según las fechas: <b id="rd-tt">–</b> (se llena solo; puedes corregirlo)</p>`)}
-   <div class="g2">${q(14,'RESPONSABLE DE LA DEMORA *',stSel('rdem','',ST_DEM,s.rdem,1))}${q(15,'RESPONSABLE DE LA PARADA *',stSel('rpar','',ST_PAR,s.rpar,1))}</div>
-   ${q(16,'LUGAR DE INTERVENCIÓN *',stSel('lugar','',ST_LUG,s.lugar||(lastS&&lastS.lugar)||'',1))}
-   ${q(17,'OBSERVACIONES',`<textarea maxlength="3000" name="obs" rows="2" class="inp font-normal">${esc(s.obs||'')}</textarea>`)}
-   ${phxBox('rpf','18 · EVIDENCIA FOTOGRÁFICA (opcional, hasta 6)',s.fotos||(s.photos||[]).map(x=>({src:x,et:'DESPUÉS',d:''})),s.conFotos!=null?s.conFotos:!!(s.photos||[]).length)}
+   ${q(9,'SISTEMA *',fxOpts('sis',sisL.map(x=>[x,F40_SIS_L[x]||x]),sisSel,'checkbox')+`<input class="inp font-normal" name="sisOtro" maxlength="80" placeholder="Otro sistema / componente" value="${esc(s.sisOtro||s.comp||'')}">`)}
+   <div class="g2">${q(10,'TIEMPO REAL DE LA INTERVENCIÓN (H) *',`<input class="inp font-normal" name="tEf" type="number" min="0" step="0.01" inputmode="decimal" required value="${esc(s.tEf!==''&&s.tEf!=null?s.tEf:(s.t||''))}" ${s.tEf!==''&&s.tEf!=null?'data-man="1"':''} oninput="this.dataset.man=1"><p class="text-[11px] text-slate-400">Fuera de servicio según las fechas: <b id="rd-tt">–</b> (se llena solo; puedes corregirlo)</p>`)}
+   ${q(11,'LUGAR DE INTERVENCIÓN *',stSel('lugar','',ST_LUG,s.lugar||(lastS&&lastS.lugar)||'',1))}</div>
+   <div class="g2">${q(12,'RESPONSABLE DE LA PARADA *',stSel('rpar','',[...new Set([...F40_PAR,...ST_PAR])],s.rpar,1))}${q(13,'RESPONSABLE DE LA DEMORA *',stSel('rdem','',[...new Set([...F40_DEM,...ST_DEM])],s.rdem,1))}</div>
+   ${q(14,'PROYECTO / FRENTE DE TRABAJO *',`<input class="inp font-normal" name="frente" list="dl-fre" required maxlength="80" autocomplete="off" placeholder="Elige o escribe el proyecto" value="${esc(s.frente||(lastS&&lastS.frente)||'')}">${stList('dl-fre',[...ST_FRE,...sps.map(x=>x.frente),...fleet.map(x=>x.project)].map(x=>String(x||'').trim().toUpperCase()))}`)}
+   ${q(15,'DETALLES DE TRABAJOS REALIZADOS DURANTE LA INTERVENCIÓN MECÁNICA *',`<div id="rw-rdtar"></div><p class="text-[11px] text-slate-400">Una tarea por fila (hasta 12, como en el formato).</p>`)}
+   ${q(16,'OBSERVACIONES GENERALES',`<textarea maxlength="3000" name="obs" rows="3" class="inp font-normal">${esc(s.obs||'')}</textarea>`)}
+   ${q(17,'MATERIALES Y/O REPUESTOS EMPLEADOS EN LA INTERVENCIÓN',`<div id="rw-rdmat"></div>`)}
+   ${q(18,'FIRMAS · ELABORADO POR Y V°B°',`<div class="g2"><div class="space-y-2"><p class="text-xs font-bold text-slate-300">ELABORADO POR: RESPONSABLE DE LA INTERVENCIÓN</p>
+       <label class="block text-xs text-slate-400 font-semibold">Nombre *<input class="inp mt-1 font-normal" name="resp" list="dl-res" required value="${esc(resp0)}"${ro} oninput="clearTimeout(window._rds);window._rds=setTimeout(()=>rdRespSig(this),350)"></label>
+       <label class="block text-xs text-slate-400 font-semibold">Cargo<input class="inp mt-1 font-normal" name="respPos" maxlength="80" oninput="this.dataset.man=1" value="${esc((s.ejec&&s.ejec.pos)||f40Pos(resp0))}"></label></div>
+     <div class="space-y-2"><p class="text-xs font-bold text-slate-300">V°B° JEFE / SUPERVISOR DE MANTENIMIENTO</p>
+       ${sups.length?`       <label class="block text-xs text-slate-400 font-semibold">Supervisor que valida *<select class="inp mt-1 font-normal" name="vbSup" required onchange="rdSupSel(this)"><option value="">— elegir supervisor —</option>${sups.map(u=>`<option value="${esc(u.name)}" data-uid="${esc(u.uid||'')}" data-pos="${esc(u.position||'')}" ${u.name===supV?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}</option>`).join('')}${supV&&!sups.some(u=>u.name===supV)?`<option selected value="${esc(supV)}" data-uid="${esc(vb.uid||'')}" data-pos="${esc(vb.pos||'')}">${esc(supV)}</option>`:''}</select></label>`:`<label class="block text-xs text-slate-400 font-semibold">Supervisor que valida *<input class="inp mt-1 font-normal" name="vbSup" required maxlength="80" list="dl-vb" placeholder="Nombre del supervisor o jefe" value="${esc(supV||lastSup)}" oninput="rdVbBox()">${stList('dl-vb',sps.map(x=>x.vb&&x.vb.name))}</label>`}
+       <div id="rd-vb" class="bg-slate-900/50 border border-slate-700 rounded-lg p-2 text-xs"></div></div></div>
+     ${sigBox('Firma del responsable de la intervención')}
+     <p class="text-[11px] text-slate-400">Tu firma se carga sola desde tu perfil. La firma del supervisor se agrega cuando él valida el reporte (V°B°).</p>`,'border-color:#f59e0b')}
+   ${phxBox('rpf','19 · ANEXOS – EVIDENCIA FOTOGRÁFICA (opcional, hasta 6)',s.fotos||(s.photos||[]).map(x=>({src:x,et:'DESPUÉS',d:''})),s.conFotos!=null?s.conFotos:!!(s.photos||[]).length)}
    ${stList('dl-res',[...ST_RES,...sps.map(x=>x.resp),...techList().map(u=>u.name)])}
-   <p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()','Guardar registro','bg-emerald-500')}</form>`,'44rem');
-  phxRender('rpf');rdCalc();rdEngState=s.eng?{...s.eng}:null;rdEng();
+   <p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()','Guardar y generar PDF','bg-emerald-500')}</form>`,'46rem');
+  rwInit('rdtar',tar.map(x=>({d:x.d})),[{k:'d',ph:'Descripción de la tarea',f:1}],Math.min(3,Math.max(1,tar.length)));
+  rwInit('rdmat',s.mats||[],[{k:'m',ph:'Material / repuesto',f:2.4},{k:'c',ph:'Cant.',f:.7,t:1},{k:'u',ph:'Und',f:.7},{k:'o',ph:'Observaciones',f:1.6}],1);
+  phxRender('rpf');rdCalc();rdEngState=s.eng?{...s.eng}:null;rdEng();rdVbBox();
+  const own=!s.resp||nk(s.resp)===nk(me.name)||nk(s.resp)===nk(stOfficial(me.name));
+  sigInit((s.ejec&&s.ejec.sig)||(own?mySig():((sigOfName(s.resp)||{}).sig||'')));
+}
+// al cambiar el responsable (planner / supervisor), se precarga la firma y el cargo de esa persona
+function rdRespSig(inp){
+  const F=inp.form,v=inp.value.trim(),own=nk(v)===nk(me.name)||nk(v)===nk(stOfficial(me.name)),sg=own?mySig():((sigOfName(v)||{}).sig||'');
+  if(F.respPos&&!F.respPos.dataset.man)F.respPos.value=f40Pos(v);
+  if(!sig.dirty||sig.src){sigInit(sg);if(!sg){const h=$('sig-hint');if(h){h.textContent=v?'⚠️ '+v+' no tiene firma registrada en su perfil: firma aquí o sube una foto.':'Firma con el dedo o el mouse.';h.className='text-[11px] text-amber-400'}}}
+}
+function rdSupSel(sel){try{if(sel.value)localStorage.setItem('f40Sup',sel.value)}catch(_){}rdVbBox()}
+function rdVbBox(){
+  const el=$('rd-vb'),F=el&&el.closest('form');if(!F)return;const o=F.vbSup.selectedOptions?F.vbSup.selectedOptions[0]:null,n=F.vbSup.value.trim();
+  el.innerHTML=n?`<p><b>${esc(n)}</b>${o&&o.dataset.pos?' · '+esc(o.dataset.pos):''}</p><p class="text-amber-400 mt-1">⏳ Firma pendiente: se carga al dar su V°B° desde 🛡️ Supervisor.</p>`:'<p class="text-slate-500">Elige al supervisor o jefe que validará este reporte.</p>';
 }
 /* ---------- Engrase dentro del registro de intervenciones: mismos datos que el Control diario de engrase ---------- */
 let rdEngState=null;
@@ -395,7 +434,7 @@ function rdEngInfo(fleetId,date,tipo){
 }
 function rdEngOn(ev){const n=ev.target&&ev.target.name;if(['motivo','fleetId','fp','rdFlota'].includes(n))rdEng();
   if(n==='eTipo'){const F=ev.target.form,i=rdEngInfo(F.fleetId.value,(F.fp.value||'').slice(0,10),F.eTipo.value);if(i&&!i.noEq){if(!F.ePts.dataset.man)F.ePts.value=i.puntos;if(!F.eKg.dataset.man)F.eKg.value=i.kg}rdEngDesc(F)}}
-function rdEngDesc(F){const d=F.desc;if(!d||(d.value&&!d.dataset.auto))return;const t=F.eTipo?F.eTipo.value:'EG';d.value=t==='EP'?'Engrase parcial (EP) del equipo':'Engrase general (EG) del equipo';d.dataset.auto='1'}
+function rdEngDesc(F){const R=RW.rdtar;if(!R)return;const r=R.a[0]||(R.a[0]={});if(r.d&&r.d!==R.autoTxt)return;const t=F.eTipo?F.eTipo.value:'EG';r.d=R.autoTxt=t==='EP'?'Engrase parcial (EP) del equipo':'Engrase general (EG) del equipo';rwRender('rdtar')}
 function rdEng(){
   const box=$('rd-eng'),F=box&&box.closest('form');if(!F)return;
   const on=(F.querySelector('[name=motivo]:checked')||{}).value==='ENGRASE';
@@ -416,7 +455,7 @@ function rdEng(){
       <label class="block text-xs text-slate-400 font-semibold">Grasa usada${grasas.length?`<select class="inp mt-1 font-normal" name="eGrasa">${grasas.map(g=>`<option ${g===grasa?'selected':''}>${esc(g)}</option>`).join('')}</select>`:`<input class="inp mt-1 font-normal" name="eGrasa" maxlength="60" value="${esc(grasa)}">`}</label></div>
     <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Puntos engrasados<input class="inp mt-1 font-normal" name="ePts" type="number" min="0" step="1" inputmode="numeric" value="${esc(pts)}" ${st.manP?'data-man="1"':''} oninput="this.dataset.man=1"></label>
       <label class="block text-xs text-slate-400 font-semibold">Grasa (kg)<input class="inp mt-1 font-normal" name="eKg" type="number" min="0" step="0.001" inputmode="decimal" value="${esc(kg)}" ${st.manK?'data-man="1"':''} oninput="this.dataset.man=1"></label></div>
-    <p class="text-[11px] text-slate-400">Engrasó = <b>Responsable</b> (7) · Horómetro = <b>Horómetro de parada</b> (9) · Fecha = <b>Fecha de parada</b> (11). Los puntos y kg vienen del plan del equipo; corrígelos si fue distinto.</p></div>`;
+    <p class="text-[11px] text-slate-400">Engrasó = <b>Responsable</b> (18) · Horómetro = <b>Horómetro de parada</b> (4) · Fecha = <b>Fecha de parada</b> (3). Los puntos y kg vienen del plan del equipo; corrígelos si fue distinto.</p></div>`;
   rdEngDesc(F);
 }
 // Códigos del equipo: la lista se arma solo con la flota elegida (en iPhone las opciones "ocultas" igual se ven)
@@ -432,13 +471,21 @@ async function saveRegDia(ev,id,mode){
   const e=fleet.find(x=>x.id===f.fleetId);if(!e){bad('Elige el código del equipo.');return}
   const old=sps.find(x=>x.id===id)||{},now=stNow(),up=v=>String(v||'').trim().toUpperCase();
   if(!f.tipo){bad('Marca el tipo de parada.');return}if(!f.motivo){bad('Marca el motivo de parada.');return}
-  const desc=(f.desc||'').trim();if(!desc){bad('Escribe la descripción de la tarea.');return}
+  if(f.motivo==='OTROS'&&!(f.motOtro||'').trim()){bad('Escribe cuál es el otro motivo de parada.');return}
+  const sistemas=fxVals(F,'sis'),sisOtro=(f.sisOtro||'').trim();if(!sistemas.length&&!sisOtro){bad('Marca al menos un sistema intervenido.');return}
+  const tareas0=rwGet('rdtar').filter(x=>x.d);if(!tareas0.length){bad('Describe al menos un trabajo realizado (sección 15).');return}
+  if(tareas0.length>12){bad('El formato admite hasta 12 tareas: agrupa algunas.');return}
+  const mats=rwGet('rdmat').filter(x=>x.m);if(mats.length>10){bad('El formato admite hasta 10 materiales: agrupa algunos.');return}
+  const desc=tareas0.map(x=>x.d).join('\n');
   const hp=Number(f.hp),hs=Number(f.hs);if(f.hp===''||isNaN(hp)){bad('Ingresa el horómetro de parada.');return}if(f.hs===''||isNaN(hs)){bad('Ingresa el horómetro de salida.');return}
   if(hs<hp){bad('El horómetro de salida ('+fmtH(hs)+') no puede ser menor al de parada ('+fmtH(hp)+').');return}
   const fp=f.fp,fs=f.fs;if(!fp||!fs){bad('Ingresa la fecha y hora de parada y de salida.');return}
   if(fp>now||fs>now){bad('Las fechas no pueden ser futuras.');return}if(stMs(fs)<=stMs(fp)){bad('La salida debe ser posterior a la parada.');return}
   const t=stHrs(fp,fs),tEf=Number(f.tEf);if(f.tEf===''||isNaN(tEf)||tEf<0){bad('Ingresa el tiempo real de la intervención (h).');return}
   if(tEf>t+0.01){bad('El tiempo real de la intervención ('+tEf+' h) no puede superar el tiempo entre parada y salida ('+t+' h).');return}
+  const resp=(f.resp||'').trim();if(!resp){bad('Escribe el nombre del responsable de la intervención.');return}
+  if(!f.vbSup){bad('Elige al supervisor que validará el reporte (V°B°).');return}
+  if(!sig.drawn){bad('Falta la firma del responsable de la intervención (sección 18).');return}
   if(sps.some(x=>x.id!==id&&x.fleetId===e.id&&x.fp===fp&&x.motivo===f.motivo)){bad('Ya existe una intervención de este equipo con la misma hora de parada y motivo (posible duplicado).');return}
   const warn=[];if(t>24)warn.push('la intervención dura '+t+' h');
   if(sps.some(x=>x.id!==id&&x.fleetId===e.id&&x.fp&&stMs(x.fp)<stMs(fs)&&(x.fs?stMs(x.fs):Infinity)>stMs(fp)))warn.push('se cruza con otra intervención del mismo equipo');
@@ -451,20 +498,27 @@ async function saveRegDia(ev,id,mode){
     eng={tipo:f.eTipo||'EG',puntos:pts===''?'':Math.round(pts),kg,grasa:(f.eGrasa||'').trim()};
   }
   if(warn.length&&!stFlag){stFlag=true;bad('Revisa: '+warn.join('; ')+'. Si es correcto, presiona Guardar otra vez.');return}
-  const fotOn=phxOn('rpf'),fotos=fotOn?phxGet('rpf'):[],obs=(f.obs||'').trim(),resp=(f.resp||'').trim(),sistema=f.sistema||'OTROS';
+  const fotOn=phxOn('rpf'),fotos=fotOn?phxGet('rpf'):[],obs=(f.obs||'').trim(),sistema=sistemas[0]||up(sisOtro)||'OTROS';
+  const so=(F.vbSup.selectedOptions&&F.vbSup.selectedOptions[0])||{dataset:{}},ov=old.vb||{};
+  // cualquier cambio vuelve a pedir el V°B° (la firma del supervisor anterior ya no vale)
+  const vb={st:'PENDIENTE',name:f.vbSup,uid:so.dataset.uid||'',pos:so.dataset.pos||f40Pos(f.vbSup),date:'',sig:'',note:'',sent:Date.now(),prev:ov.st==='OBSERVADO'?{note:ov.note||'',by:ov.name||'',date:ov.date||''}:(ov.prev||null)};
   const rec={...old,id:id||'ST-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),ts:old.ts||Date.now(),fleetId:e.id,flota:stFleetTxt(e),cod:e.code,
-    tipo:f.tipo,motivo:f.motivo,sistema,sistemas:[sistema],desc,tareas:[{d:desc,tec:resp,hh:tEf}],resp,respUid:old.respUid||me.uid,frente:up(f.frente),lugar:up(f.lugar),
+    tipo:f.tipo,motivo:f.motivo,motOtro:(f.motOtro||'').trim(),sistema,sistemas,sisOtro,desc,tareas:tareas0.map(x=>({d:x.d,tec:resp,hh:''})),mats,resp,respUid:old.respUid||me.uid,frente:up(f.frente),lugar:up(f.lugar),
     hp,hs,fp,fs,t,tEf,tDem:Math.max(0,Math.round((t-tEf)*100)/100),rdem:f.rdem,rpar:f.rpar,obs,pend:obs===(old.obs||'')?(old.pend||[]):[],
-    status:'CERRADA',src:old.src||'app',fmt:'RD',estFin:old.estFin||'OPERATIVO',ejec:{...(old.ejec||{}),name:resp,date:fs.slice(0,10)},conFotos:fotOn,fotos,photos:fotos.map(p=>p.src)};
+    status:'CERRADA',src:old.src||'app',fmt:'RD',f40:true,estFin:old.estFin||'OPERATIVO',ejec:{name:resp,pos:(f.respPos||'').trim(),date:fs.slice(0,10),sig:sigData()},vb,rev:null,conFotos:fotOn,fotos,photos:fotos.map(p=>p.src)};
+  if(rec.tareas[0])rec.tareas[0].hh=tEf;
   if(eng)rec.eng=eng;
   if(docBig(rec)){bad('El registro tiene demasiadas fotos o muy pesadas. Quita alguna e intenta otra vez.');return}
   const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;let extra='';
   if(!numOf('rp',rec.num))rec.num=(await takeNums('rp'))[0];
   if(rec.motivo==='ENGRASE'&&!old.grLogId){const gid='GR-'+Date.now().toString().slice(-8);put('grease',stGreaseFrom(rec,gid));rec.grLogId=gid;extra=' Se registró también en el Control diario de engrase.'}
   else if(rec.motivo==='ENGRASE'&&old.grLogId)extra=await rdEngUpdate(rec,old);
+  try{localStorage.setItem('f40Sup',f.vbSup)}catch(_){}
   put('stops',rec);if(hs>(Number(e.hours)||0))put('fleet',{...e,hours:hs});
-  repDate=fp.slice(0,10);hide();note('Registro '+rec.num+' guardado ('+t+' h).'+extra);
+  repDate=fp.slice(0,10);hide();
   if(cur==='rep'||cur==='back'||cur==='dash')render();
+  // al terminar: PDF del formato SGIF-FOR-MTTO-40 listo para enviar por WhatsApp
+  f40Open(rec.id,'✔ Registro '+rec.num+' guardado ('+t+' h). Pasa a V°B° de '+f.vbSup+'.'+extra);
 }
 // al editar un registro de engrase, se corrige también su fila del Control diario (creada desde este registro)
 async function rdEngUpdate(rec,old){
@@ -553,12 +607,12 @@ function openStopView(id){
   const s=sps.find(x=>x.id===id);if(!s)return;const w=stWarn(s),row=(l,v)=>`<div class="flex justify-between gap-3 text-sm border-t border-slate-700" style="padding:.4rem 0"><span class="text-slate-400">${l}</span><span class="text-slate-200" style="text-align:right;white-space:pre-line">${esc(v===''||v==null?'–':v)}</span></div>`;
   const b=backlogs.find(x=>x.id===s.bkRef),open=s.status==='ABIERTA';
   show(`<div class="flex justify-between items-start gap-2"><div><p class="mono text-xs text-slate-400">${esc(s.num||'')}${s.otNum?' · '+esc(s.otNum):''}</p><h3 class="font-bold"><span class="text-amber-400">${esc(s.cod)}</span> · ${esc(s.flota)}</h3><p class="text-xs text-slate-400">${stBadge(s.motivo)} ${open?'<b class="text-red-400">PARADA ABIERTA</b>':''}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>${w?`<p class="text-xs text-amber-400 mt-2">⚠️ ${esc(w)}</p>`:''}
-  <div class="mt-2">${row('Tipo de parada',s.tipo)}${row('Sistema intervenido',(s.sistemas||[]).join(', ')||s.sistema)}${s.comp?row('Componente',s.comp):''}${row('Ejecutado por',s.resp)}${row('Proyecto / frente',s.frente)}${row('Lugar',s.lugar)}${row('Parada',fmtDT(s.fp)+' · '+fmtH(s.hp)+' h')}${row('Salida',open?'En curso':fmtDT(s.fs)+' · '+fmtH(s.hs)+' h')}${row('Tiempo fuera de servicio (h)',s.t)}${s.tEf!==''&&s.tEf!=null?row('Tiempo efectivo / demora (h)',s.tEf+' / '+s.tDem):''}${row('Responsable de la parada',s.rpar)}${row('Responsable de la demora',s.rdem)}${s.estFin?row('Estado final',s.estFin):''}${s.rev&&s.rev.name?row('Revisado por',s.rev.name+' · '+fmtD(s.rev.date)):''}</div>
+  <div class="mt-2">${row('Tipo de parada',s.tipo)}${row('Sistema intervenido',(s.sistemas||[]).join(', ')||s.sistema)}${s.comp?row('Componente',s.comp):''}${row('Ejecutado por',s.resp)}${row('Proyecto / frente',s.frente)}${row('Lugar',s.lugar)}${row('Parada',fmtDT(s.fp)+' · '+fmtH(s.hp)+' h')}${row('Salida',open?'En curso':fmtDT(s.fs)+' · '+fmtH(s.hs)+' h')}${row('Tiempo fuera de servicio (h)',s.t)}${s.tEf!==''&&s.tEf!=null?row('Tiempo efectivo / demora (h)',s.tEf+' / '+s.tDem):''}${row('Responsable de la parada',s.rpar)}${row('Responsable de la demora',s.rdem)}${s.estFin?row('Estado final',s.estFin):''}${s.vb?row('V°B° supervisor',(F40_ST[s.vb.st]||{l:s.vb.st}).l.replace(/^\S+\s/,'')+' · '+(s.vb.name||'')+(s.vb.date?' · '+fmtD(s.vb.date):'')+(s.vb.st==='OBSERVADO'&&s.vb.note?' · '+s.vb.note:'')):s.rev&&s.rev.name?row('Revisado por',s.rev.name+' · '+fmtD(s.rev.date)):''}</div>
   ${s.sint?`<h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Síntoma / falla</h4><p class="text-sm text-slate-200" style="white-space:pre-line">${esc(s.sint)}</p>`:''}
   <h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Trabajos realizados</h4>${(s.tareas||[]).length?s.tareas.map((x,i)=>`<p class="text-sm text-slate-200">${i+1}. ${esc(x.d)}${x.tec?' <span class="text-slate-400">· '+esc(x.tec)+'</span>':''}${x.hh?' <span class="text-slate-400">· '+esc(x.hh)+' H-H</span>':''}</p>`).join(''):`<p class="text-sm text-slate-200" style="white-space:pre-line">${esc(s.desc||'–')}</p>`}
   ${s.obs?`<h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Observaciones y pendientes</h4><p class="text-sm text-slate-200" style="white-space:pre-line">${esc(s.obs)}</p>`:''}
   ${(s.photos||[]).length?`<div class="flex flex-wrap gap-2 mt-3">${s.photos.map(p=>`<img src="${esc(p)}" alt="Foto" class="w-24 h-24 object-cover rounded border border-slate-600">`).join('')}</div>`:''}${s.foto?`<p class="text-xs mt-3"><a class="underline text-blue-400" href="${esc(s.foto)}" target="_blank" rel="noopener">📷 Ver evidencia (enlace original)</a></p>`:''}
-  <div class="flex justify-end gap-2 mt-4 flex-wrap">${!open?`<button onclick="makePdfRpt('${s.id}')" class="btn bg-slate-700">📄 PDF</button>`:''}${b?`<button onclick="bkDetail('${b.id}')" class="btn bg-slate-700">🔧 Ver backlog</button>`:s.backlogId?`<button onclick="bkDetail('${s.backlogId}')" class="btn bg-slate-700">🔧 Ver backlog</button>`:''}${!open&&isSup()&&!b&&!(s.rev&&s.rev.name)?`<button onclick="rpRev('${s.id}')" class="btn bg-violet-500/20 text-violet-300">✍️ Firmar revisión</button>`:''}${!open&&stCan(s)?`<button onclick="openStop('${s.id}','edit')" class="btn bg-slate-700">✏️ Editar</button>`:''}${open&&stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500 text-slate-950">✅ Cerrar parada</button>`:''}<button onclick="hide()" class="btn bg-slate-700">Cerrar</button></div>`,'40rem');
+  <div class="flex justify-end gap-2 mt-4 flex-wrap">${!open?`<button onclick="makePdfRpt('${s.id}')" class="btn bg-slate-700">📄 PDF</button>`:''}${s.fmt==='RD'?`<button onclick="f40Open('${s.id}')" class="btn text-white" style="background:#25D366">📲 WhatsApp</button>`:''}${f40CanVal(s)?`<button onclick="f40Val('${s.id}')" class="btn bg-amber-500 text-slate-950">🛡️ Dar V°B°</button>`:''}${b?`<button onclick="bkDetail('${b.id}')" class="btn bg-slate-700">🔧 Ver backlog</button>`:s.backlogId?`<button onclick="bkDetail('${s.backlogId}')" class="btn bg-slate-700">🔧 Ver backlog</button>`:''}${!open&&isSup()&&!b&&!s.vb&&!(s.rev&&s.rev.name)?`<button onclick="rpRev('${s.id}')" class="btn bg-violet-500/20 text-violet-300">✍️ Firmar revisión</button>`:''}${!open&&stCan(s)?`<button onclick="openStop('${s.id}','edit')" class="btn bg-slate-700">✏️ Editar</button>`:''}${open&&stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500 text-slate-950">✅ Cerrar parada</button>`:''}<button onclick="hide()" class="btn bg-slate-700">Cerrar</button></div>`,'40rem');
 }
 function rpRev(id){
   const s=sps.find(x=>x.id===id);if(!s||!isSup())return;
@@ -587,7 +641,7 @@ function pdfKit(opt){
     const h=Math.max((minH||5)*S,...ln.map((l,i)=>l.length*fz(cells[i])*LH+1.8*S));K.need(h);let x=M;
     cells.forEach((c,i)=>{const w=ws[i],fs=fz(c);if(c.lab||c.fill){doc.setFillColor(...(c.fill||PDFC.lab));doc.rect(x,y,w,h,'F')}
       if(!c.nb){doc.setDrawColor(...PDFC.bd);doc.setLineWidth(.2);doc.rect(x,y,w,h)}
-      doc.setFont('helvetica',c.lab||c.b?'bold':'normal');doc.setFontSize(fs);doc.setTextColor(...PDFC.tx);
+      doc.setFont('helvetica',c.lab||c.b?'bold':'normal');doc.setFontSize(fs);doc.setTextColor(...(c.fc||PDFC.tx));
       const al=c.al||'left',lh=fs*LH,ty=c.top?y+1+lh*.8:y+(h-ln[i].length*lh)/2+lh*.78,tx=al==='center'?x+w/2:al==='right'?x+w-1:x+1;
       if(ln[i].length&&ln[i].some(Boolean))doc.text(ln[i],tx,ty,{align:al});x+=w});
     y+=h;return h};
@@ -597,6 +651,7 @@ function pdfKit(opt){
   // grupo de opciones en una fila: [etiqueta][casilla] repetido
   K.pairs=(items,sel,lw,cw)=>items.flatMap(it=>{const [v,l]=Array.isArray(it)?it:[it,it];return [{v:l,w:lw,al:'center',sz:6.3},K.chk(Array.isArray(sel)?sel.includes(v):sel===v,cw)]});
   const fit=(src,x,yy,w,h)=>{try{const p=doc.getImageProperties(src),k=Math.min(w/p.width,h/p.height),iw=p.width*k,ih=p.height*k;doc.addImage(src,/^data:image\/png/.test(src)?'PNG':'JPEG',x+(w-iw)/2,yy+(h-ih)/2,iw,ih)}catch(_){}};
+  K.fit=fit;K.y=()=>y;
   K.sigs=cols=>{
     const n=cols.length,w=CW/n,hH=7*S,bH=22*Math.max(S,.8),rH=5*S,fh=6.8*S;K.need(hH+bH+2*rH+1);let x=M;
     cols.forEach(c=>{doc.setDrawColor(...PDFC.bd);doc.setLineWidth(.2);doc.setFillColor(...PDFC.lab);doc.rect(x,y,w,hH,'FD');doc.setFont('helvetica','bold');doc.setFontSize(fh);doc.setTextColor(...PDFC.tx);
@@ -714,6 +769,7 @@ function makePdf(id){const b=backlogs.find(x=>x.id===id);if(b&&b.ot&&b.ot.num)ma
 /* PDF: REPORTE DE MANTENIMIENTO (F-MT-25) */
 function makePdfRpt(id){
   const s=sps.find(x=>x.id===id);if(!s)return;if(s.status==='ABIERTA'){note('La parada sigue abierta. Ciérrala para generar el reporte de mantenimiento.');return}
+  if(s.fmt==='RD'){f40Open(s.id);return} // registro de intervención: formato SGIF-FOR-MTTO-40
   const K=pdfKit();if(!K)return;const e=fleet.find(x=>x.id===s.fleetId)||{code:s.cod,category:s.flota},{lab,val,chk}=K,b=backlogs.find(x=>x.id===s.bkRef);
   const sys=s.sistemas||(s.sistema?[s.sistema]:[]),cs=s.causas||[],pr=s.pruebas||[],dH=s.hs!==''&&s.hp!==''&&s.hs!=null?Math.round((Number(s.hs)-Number(s.hp))*100)/100:'';
   K.title(s.fmt==='RD'?'REGISTRO DE INTERVENCIÓN DIARIA':'REPORTE DE MANTENIMIENTO',s.num||'');
