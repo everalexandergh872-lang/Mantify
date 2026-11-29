@@ -15,8 +15,21 @@ const STAT={PENDIENTE:'bg-amber-500/10 text-amber-400 border-amber-500/30',EN_PR
 const badge=(m,k)=>`<span class="bdg ${m[k]||''}">${esc(STL[k]||k.replace(/_/g,' '))}</span>`;
 function field(n,l,v='',x='',t='text'){return `<label class="block text-xs text-slate-400 font-semibold">${l}<input class="inp mt-1 font-normal" name="${n}" type="${t}" value="${esc(v)}" maxlength="500" ${x}></label>`}
 function sel(n,l,o,v){return `<label class="block text-xs text-slate-400 font-semibold">${l}<select class="inp mt-1 font-normal" name="${n}">${o.map(x=>{const [a,b]=Array.isArray(x)?x:[x,x];return `<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`}).join('')}</select></label>`}
-function show(h,w){const m=$('modal');m.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-4" style="${w?'max-width:'+w:''}">${h}</div>`;m.classList.remove('hidden');m.classList.add('flex');document.body.style.overflow='hidden'}
-function hide(){const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');document.body.style.overflow=''}
+function show(h,w){const m=$('modal');m.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-4" style="${w?'max-width:'+w:''}">${h}</div>`;m.classList.remove('hidden');m.classList.add('flex');document.body.style.overflow='hidden';_mDirty=false}
+function hide(){const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');document.body.style.overflow='';_mDirty=false;const c=$('m-conf');if(c)c.remove()}
+/* ---------- Cierre seguro del modal: un clic fuera no borra lo que ya se escribió ---------- */
+let _mDirty=false,_mDown=null;
+['input','change'].forEach(t=>document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('#modal'))_mDirty=true},true));
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#modal canvas'))_mDirty=true},true);
+function tryHide(){
+  if(!_mDirty){hide();return}
+  if($('m-conf'))return;
+  const d=document.createElement('div');d.id='m-conf';
+  d.className='fixed inset-0 flex items-center justify-center p-4 bg-black/70';d.style.zIndex=60;
+  d.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-4 w-full" style="max-width:24rem"><p class="font-semibold mb-1">¿Salir sin guardar?</p><p class="text-sm text-slate-400 mb-4">Los datos que escribiste en este formulario se perderán.</p><div class="flex justify-end gap-2"><button type="button" data-k="0" class="btn bg-red-500 text-white">Descartar</button><button type="button" data-k="1" class="btn bg-amber-500 text-slate-950">Seguir editando</button></div></div>`;
+  d.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k==='0')hide();else if(k==='1'||e.target===d)d.remove()};
+  document.body.appendChild(d);d.querySelector('[data-k="1"]').focus();
+}
 const btns=(cancel='hide()',ok='Guardar',c='bg-amber-500')=>`<div class="flex justify-end gap-2 pt-3 border-t border-slate-700" style="position:sticky;bottom:-1rem;background:#1e293b;padding-bottom:1rem;margin-top:.75rem;z-index:5"><button type="button" onclick="${cancel}" class="btn bg-slate-700">Cancelar</button><button class="btn ${c} text-slate-950">${ok}</button></div>`;
 
 

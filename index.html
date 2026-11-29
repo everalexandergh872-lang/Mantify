@@ -93,7 +93,7 @@
 
 <button id="fab" type="button" onclick="quickAdd()" aria-label="Registro rápido" style="position:fixed;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:35;width:54px;height:54px;border-radius:50%;background:#f59e0b;color:#0f172a;font-size:30px;font-weight:800;line-height:1;border:0;box-shadow:0 4px 14px rgba(0,0,0,.45)">+</button>
 <div id="login" style="display:none;position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;background:#0f172a;align-items:center;justify-content:center;padding:1rem;overflow:auto"></div>
-<div id="modal" class="fixed inset-0 z-50 bg-black/70 hidden items-end sm:items-center justify-center p-2" onclick="if(event.target===this)hide()"></div>
+<div id="modal" class="fixed inset-0 z-50 bg-black/70 hidden items-end sm:items-center justify-center p-2" onmousedown="_mDown=event.target" onclick="if(event.target===this&&_mDown===this)tryHide()"></div>
 
 <script src="backlog.js"></script>
 <script src="formatos.js"></script>
