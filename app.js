@@ -415,9 +415,20 @@ function fileOut(blob,name,title){
   let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:blob.type||'application/pdf'})]}))}catch(_){}
   show(`<h3 class="font-bold text-emerald-400 mb-1">${title}</h3><p class="text-xs text-slate-400 mb-4">${esc(name)}</p>
   <div class="grid gap-2">${canShare?'<button type="button" onclick="shareOT()" class="btn bg-emerald-500 text-slate-950">📲 Compartir (WhatsApp, correo…)</button>':''}<a href="${url}" download="${esc(name)}" class="btn bg-amber-500 text-slate-950 text-center" style="text-decoration:none">⬇️ Descargar</a>
+  <div class="grid gap-2" style="grid-template-columns:1fr 1fr"><button type="button" onclick="sendPdfVia('wa')" class="btn bg-emerald-600 text-white">💬 WhatsApp</button><button type="button" onclick="sendPdfVia('mail')" class="btn bg-sky-600 text-white">✉️ Correo</button></div>
   <a href="${url}" target="_blank" rel="noopener" class="btn bg-slate-700 text-center" style="text-decoration:none">🔍 Abrir en una pestaña nueva</a>
   <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>
   <p class="text-[11px] text-slate-500 mt-3">Si "Descargar" no hace nada, usa "Abrir en una pestaña nueva" y guarda desde ahí.</p>`);
+}
+/* Envío del PDF para cualquier perfil: en PC no hay "compartir archivos", así que se descarga
+   el PDF y se abre WhatsApp / el correo con el mensaje listo para adjuntarlo. */
+function sendPdfVia(k){
+  const p=window._pdf;if(!p)return;
+  const t='Mantify · '+p.name.replace(/\.pdf$/i,'').replace(/_/g,' ');
+  try{if(navigator.canShare&&navigator.canShare({files:[new File([p.blob],p.name,{type:'application/pdf'})]})){shareOT();return}}catch(_){}
+  const a=document.createElement('a');a.href=URL.createObjectURL(p.blob);a.download=p.name;document.body.appendChild(a);a.click();a.remove();
+  const msg=t+' (adjunta el PDF descargado: '+p.name+')';
+  window.open(k==='wa'?'https://wa.me/?text='+encodeURIComponent(msg):'mailto:?subject='+encodeURIComponent(t)+'&body='+encodeURIComponent(msg),'_blank');
 }
 function shareOT(){
   const p=window._pdf;if(!p)return;
@@ -970,7 +981,7 @@ function dashHello(){const d=new Date(),dn=['domingo','lunes','martes','miércol
 function dashQuick(){
   const big=(ic,l,f,c,bg)=>`<button onclick="${f}" style="display:flex;align-items:center;gap:.6rem;text-align:left;background:${bg};border:1px solid ${c}66;border-radius:.9rem;padding:.8rem .9rem;color:#f8fafc;min-height:56px"><span style="font-size:24px">${ic}</span><span style="font-size:14px;font-weight:700;line-height:1.2">${l}</span></button>`;
   const sm=(ic,l,f)=>`<button onclick="${f}" style="background:#1e293b;border:1px solid #334155;border-radius:.8rem;padding:.55rem .2rem;text-align:center;color:#e2e8f0;min-height:62px"><span style="display:block;font-size:20px;line-height:1.3">${ic}</span><span style="display:block;font-size:11px;line-height:1.2">${l}</span></button>`;
-  return `<div class="space-y-2"><div style="display:grid;gap:.5rem;grid-template-columns:1fr 1fr">${big('🛑','Iniciar parada',"openStop('','start')",'#ef4444','rgba(239,68,68,.14)')}${big('📝','Registrar intervención',"openStop('','full')",'#2dd4bf','rgba(45,212,191,.12)')}</div>
+  return `<div class="space-y-2"><div style="display:grid;gap:.5rem;grid-template-columns:1fr">${big('📝','Registrar intervención',"openStop('','full')",'#2dd4bf','rgba(45,212,191,.12)')}</div>
   <div style="display:grid;gap:.5rem;grid-template-columns:repeat(4,1fr)">${sm('🔧','Backlog',"qaBack()")}${sm('🛢️','Engrase',"qaPick('gr')")}${sm('📏','Neumáticos',"qaPick('tr')")}${sm('⏱️','Horómetro',"qaPick('hrs')")}</div></div>`}
 function dashValidar(){
   if(!isSup())return '';
@@ -992,7 +1003,7 @@ function renderDashSup(){$('v-dash').innerHTML=f40Dash()+misCard()+dashBk()+dash
 function quickAdd(){
   if(!fleet.length){note('Primero registra equipos en la pestaña Equipos.');return}
   const b=(ic,l,f)=>`<button onclick="${f}" class="btn bg-slate-700" style="padding:1rem .5rem;text-align:center"><span style="display:block;font-size:26px">${ic}</span><span style="display:block" class="text-xs">${l}</span></button>`;
-  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${b('🔧','Nuevo backlog','qaBack()')}${b('🛢️','Registrar engrase',"qaPick('gr')")}${b('📏','Medir neumáticos',"qaPick('tr')")}${b('⏱️','Actualizar horómetro',"qaPick('hrs')")}${b('🛑','Iniciar parada',"hide();openStop('','start')")}${b('📝','Registrar intervención',"hide();openStop('','full')")}</div>`,'24rem');
+  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${b('🔧','Nuevo backlog','qaBack()')}${b('🛢️','Registrar engrase',"qaPick('gr')")}${b('📏','Medir neumáticos',"qaPick('tr')")}${b('⏱️','Actualizar horómetro',"qaPick('hrs')")}${b('📝','Registrar intervención',"hide();openStop('','full')")}</div>`,'24rem');
 }
 function qaBack(){hide();openBack()}
 function qaPick(k){
@@ -1030,7 +1041,7 @@ function openEquip(id,t){
      ${c('Neumáticos','<b class="text-xl">'+mt.length+'/'+poss.length+'</b> <span class="text-xs text-slate-400">montados</span>',(cnt.CAMBIO?cnt.CAMBIO+' para cambiar · ':'')+(cnt.ALERTA?cnt.ALERTA+' en alerta · ':'')+(cnt.SINMED?cnt.SINMED+' por medir':''))}
      ${(()=>{const r=relMet([id],addDays(today(),-89),today(),false),f=relMet([id],addDays(today(),-89),today(),true);return c('Confiabilidad (90 días)','<b class="text-xl '+(r.disp==null?'':r.disp>=90?'text-emerald-400':r.disp>=80?'text-amber-400':'text-red-400')+'">'+(r.disp==null?'—':r.disp+'%')+'</b> <span class="text-xs text-slate-400">disponible</span>',`MTBF ${f.mtbf==null?'—':f.mtbf+' h'} · MTTR ${f.mttr==null?'—':f.mttr+' h'} · ${r.n} parada(s)`)})()}
      ${(()=>{const s=eqnSumOf('gr',e)||{},d0=addDays(today(),-365),bc=bks.filter(b=>b.status!=='ANULADO'&&(b.observationDate||'')>=d0).reduce((t,b)=>t+(Number(b.cost)||0),0),m=x=>Number(x||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});return c('Costos (12 meses)','<span class="text-sm">Backlogs <b>$ '+m(bc)+'</b></span>',`Engrase ${esc(s.mon||'S/')} ${m(s.cost12)} (${s.n12||0} reg.) · Neumáticos ${esc(s.neuMon||'S/')} ${m(s.neuCost12)}`)})()}</div>
-     <div class="flex gap-2 flex-wrap mt-3"><button onclick="hide();openBack();setTimeout(()=>{const s=document.querySelector('#modal select[name=fleetId]');if(s){s.value='${id}';s.onchange&&s.onchange()}},30)" class="btn bg-amber-500/20 text-amber-400">🔧 Nuevo backlog</button><button onclick="openStop('','start','${id}')" class="btn bg-slate-700">🛑 Iniciar parada</button><button onclick="openHours('${id}')" class="btn bg-slate-700">⏱️ Horómetro</button><button onclick="hide();eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700">🛢️ Engrase</button><button onclick="hide();eqnOpen('neumaticos','${esc(e.code)}')" class="btn bg-slate-700">📏 Medir</button></div>`;
+     <div class="flex gap-2 flex-wrap mt-3"><button onclick="hide();openBack();setTimeout(()=>{const s=document.querySelector('#modal select[name=fleetId]');if(s){s.value='${id}';s.onchange&&s.onchange()}},30)" class="btn bg-amber-500/20 text-amber-400">🔧 Nuevo backlog</button><button onclick="openHours('${id}')" class="btn bg-slate-700">⏱️ Horómetro</button><button onclick="hide();eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700">🛢️ Engrase</button><button onclick="hide();eqnOpen('neumaticos','${esc(e.code)}')" class="btn bg-slate-700">📏 Medir</button></div>`;
   }else if(eqTab==='bk'){
     const l=[...bks].sort((a,b)=>bkOpen(b)-bkOpen(a)||(b.observationDate||'').localeCompare(a.observationDate||''));
     body=l.map(b=>`<div class="${box} flex justify-between items-center gap-2"><div class="min-w-0"><b class="text-amber-400">${esc(bkNo(b))}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">${bkPrBadge(b.criticality)} ${bkStBadge(b.status)} · ${fmtD(b.observationDate)} · ${bkAge(b)} d${bkVenc(b)?' <b class="text-red-400">VENCIDO</b>':''}</p></div><div class="flex gap-1"><button onclick="openDetail('${b.id}')" class="btn bg-slate-700 !py-1">👁️</button>${bkOpen(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅</button>`:''}</div></div>`).join('')||dEmpty('Sin backlogs para este equipo.');
