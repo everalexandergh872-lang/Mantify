@@ -630,6 +630,12 @@ html.light .hp-op{background:#f8fafc;border-color:#cbd5e1}
  #hpf input[type=date],#hpf input[type=time],#hpf input[type=number]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left;min-height:44px;line-height:1.4}
  #hpf input[type=date]::-webkit-date-and-time-value,#hpf input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
  #hpf .g2>*,#hpf .g3>*,#hpf .fsec{min-width:0}
+ /* diálogo de firma / cierre (vive en #modal, no en #hpf): mismos ajustes para que fecha y hora no se salgan del recuadro */
+ #modal form input[type=date],#modal form input[type=time],#modal form input[type=number]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left;min-height:44px;line-height:1.4}
+ #modal form input[type=date]::-webkit-date-and-time-value,#modal form input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+ #modal form .g2>*,#modal form .g3>*,#modal form .fsec,#modal form label{min-width:0;max-width:100%}
+ #modal form .g3{grid-template-columns:minmax(0,1fr)}
+ #modal form .fsec{box-sizing:border-box;max-width:100%}
  #hpf .g3{grid-template-columns:1fr 1fr}#hpf .g3>:nth-child(3){grid-column:1/-1}
  /* detalle de la hoja */
  #hpd>.flex .btn{padding:.35rem .65rem;font-size:13px;min-height:40px}
