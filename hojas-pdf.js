@@ -20,18 +20,38 @@ function hpSigBlock(K,cols){
   K.row(cols.map(c=>({v:(c.name||'')+(c.pos?' - '+c.pos:''),w,al:'center',sz:6.8,b:true})),5);
   K.row(cols.map(c=>({v:c.dt||'',w,al:'center',sz:6.6})),5);
 }
+// una foto en su recuadro: imagen + numeración, clasificación, descripción, fecha/hora y usuario
+function hpPhotoCell(K,p,x,y,w,ih,ch,ctr,defDesc){
+  const {doc,t}=K;ctr.n++;
+  doc.setDrawColor(110,120,135);doc.setLineWidth(.2);doc.rect(x,y,w,ih);K.fit(p.data,x+2,y+2,w-4,ih-4);
+  doc.setFillColor(...PDFC.lab);doc.rect(x,y+ih,w,ch,'FD');doc.setTextColor(...PDFC.tx);
+  doc.setFont('helvetica','bold');doc.setFontSize(6.8);doc.text(t('FOTO '+String(ctr.n).padStart(2,'0')+'  |  '+(p.tipo==='RELEVO'?'RELEVO':p.tipo==='DESPUES'?'DESPUÉS':'ANTES')+(p.actN?'  |  ACTIVIDAD '+hpNn(p.actN):'')),x+2,y+ih+3.4);
+  doc.setFont('helvetica','normal');doc.setFontSize(6.4);
+  const ds=doc.splitTextToSize(t(p.desc||defDesc||''),w-4)[0]||'';doc.text(ds,x+2,y+ih+6.6);
+  doc.text(t(hpTs(p.ts)+'  |  '+(p.by||'')),x+2,y+ih+9.6);
+}
 // cuadrícula de fotos (2 por fila) con numeración, clasificación, descripción, fecha/hora y usuario
 function hpPhotoGrid(K,list,ctr,defDesc){
-  const {doc,CW,M,t}=K,w=CW/2,ih=62,ch=11.5;
+  const {CW,M}=K,w=CW/2,ih=62,ch=11.5;
   for(let i=0;i<list.length;i+=2){
     K.need(ih+ch+1.5);const y=K.y();
-    [0,1].forEach(j=>{const p=list[i+j];if(!p)return;const x=M+j*w;ctr.n++;
-      doc.setDrawColor(110,120,135);doc.setLineWidth(.2);doc.rect(x,y,w,ih);K.fit(p.data,x+2,y+2,w-4,ih-4);
-      doc.setFillColor(...PDFC.lab);doc.rect(x,y+ih,w,ch,'FD');doc.setTextColor(...PDFC.tx);
-      doc.setFont('helvetica','bold');doc.setFontSize(6.8);doc.text(t('FOTO '+String(ctr.n).padStart(2,'0')+'  |  '+(p.tipo==='RELEVO'?'RELEVO':p.tipo==='DESPUES'?'DESPUÉS':'ANTES')+(p.actN?'  |  ACTIVIDAD '+hpNn(p.actN):'')),x+2,y+ih+3.4);
-      doc.setFont('helvetica','normal');doc.setFontSize(6.4);
-      const ds=doc.splitTextToSize(t(p.desc||defDesc||''),w-4)[0]||'';doc.text(ds,x+2,y+ih+6.6);
-      doc.text(t(hpTs(p.ts)+'  |  '+(p.by||'')),x+2,y+ih+9.6)});
+    [0,1].forEach(j=>{const p=list[i+j];if(p)hpPhotoCell(K,p,M+j*w,y,w,ih,ch,ctr,defDesc)});
+    K.gap(ih+ch);
+  }
+}
+// ANTES (izquierda) y DESPUÉS (derecha) de una actividad en la MISMA fila: la foto N de ANTES con la foto N de DESPUÉS
+function hpPhotoPairs(K,an,de,ctr,n){
+  const {doc,t,CW,M}=K,w=CW/2,ih=62,ch=11.5,SUBF=[235,240,247];
+  K.need(5.2+ih+ch+1.5);
+  K.row([{v:'EVIDENCIAS ANTES ('+an.length+')',w:.5,fill:SUBF,b:true,al:'left',sz:7},{v:'EVIDENCIAS DESPUÉS ('+de.length+')',w:.5,fill:SUBF,b:true,al:'left',sz:7}],5.2);
+  const rows=Math.max(an.length,de.length,1);
+  for(let i=0;i<rows;i++){
+    K.need(ih+ch+1.5);const y=K.y();
+    [[an[i],'ANTES',0],[de[i],'DESPUÉS',1]].forEach(([p,lb,j])=>{
+      const x=M+j*w;
+      if(p)hpPhotoCell(K,p,x,y,w,ih,ch,ctr,'Evidencia '+lb+' - actividad '+hpNn(n));
+      else if(i===0){doc.setDrawColor(110,120,135);doc.setLineWidth(.2);doc.rect(x,y,w,ih+ch);doc.setFont('helvetica','normal');doc.setFontSize(6.6);doc.setTextColor(130,135,145);doc.text(t('Sin fotografías '+lb),x+w/2,y+(ih+ch)/2,{align:'center'});doc.setTextColor(...PDFC.tx)}
+    });
     K.gap(ih+ch);
   }
 }
@@ -128,8 +148,7 @@ function hpPdfBody(K,h,D,logo){
   acts.forEach((a,i)=>{
     const an=F.filter(x=>x.actId===a.id&&x.tipo==='ANTES'),de=F.filter(x=>x.actId===a.id&&x.tipo==='DESPUES');
     K.need(26);K.row([{v:'ACTIVIDAD '+hpNn(i+1)+': '+a.desc+(a.extra?'  (añadida durante la ejecución)':''),w:1,fill:PDFC.lab,b:true,al:'left',sz:7.2}],6);
-    SUB('EVIDENCIAS ANTES ('+an.length+')');if(an.length)hpPhotoGrid(K,an,ctr,'Evidencia ANTES - actividad '+hpNn(i+1));else K.row([{v:'Sin fotografías ANTES',w:1,sz:6.6,fc:[130,135,145]}],4.6);
-    SUB('EVIDENCIAS DESPUÉS ('+de.length+')');if(de.length)hpPhotoGrid(K,de,ctr,'Evidencia DESPUÉS - actividad '+hpNn(i+1));else K.row([{v:'Sin fotografías DESPUÉS',w:1,sz:6.6,fc:[130,135,145]}],4.6);
+    hpPhotoPairs(K,an,de,ctr,i+1);
     K.gap(2);
   });
   R.forEach(r=>{const ph=F.filter(x=>x.relId===r.id);if(!ph.length)return;K.need(26);K.row([{v:'RELEVO N° '+r.n+': ESTADO ACTUAL DEL EQUIPO ('+ph.length+')',w:1,fill:PDFC.lab,b:true,al:'left',sz:7.2}],6);hpPhotoGrid(K,ph,ctr,'Estado del equipo al relevo N° '+r.n);K.gap(2)});
