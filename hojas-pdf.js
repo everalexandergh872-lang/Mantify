@@ -98,6 +98,7 @@ function hpPdfBody(K,h,D,logo){
   if(fsup&&img('fin_sup'))K.fit(img('fin_sup'),M+CW*.66+2,y2+1,CW*.34-4,hf2-2);
   two('FECHA',isup?fmtD(hpIsoD(isup.at)):'','FECHA',fsup?fmtD(hpIsoD(fsup.at)):'');
   two('HORA',isup?hpTs(isup.at).slice(11):'','HORA',fsup?hpTs(fsup.at).slice(11):'');
+  K.gap(1.5);K.row([lab('ABIERTA POR',.14),val(hpOpenBy(h),.34),gp,lab('CERRADA POR',.14),val(hpCloseBy(h),.34)],6.2);
 
   // La hoja anulada deja constancia del motivo (único dato de la antigua sección complementaria que se conserva)
   if(h.status==='ANULADA'&&h.anulacion){K.need(20);K.gap(3);bar('HOJA ANULADA');K.row([{...val(h.anulacion.motivo+' ('+h.anulacion.by+', '+hpTs(h.anulacion.at)+')',1),top:1}],8);K.gap(2)}

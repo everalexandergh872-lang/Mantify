@@ -44,7 +44,7 @@ function hpClear(){hpF={...hpF,q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr
 function renderHp(){
   const el=$('v-hp');if(!el||!me)return;
   const todo=hpTodo().filter(x=>!['ejec','borrador'].includes(x.k)).length,sup=isSup(),jefe=hpJefe();
-  const subs=[['panel','📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Bandeja general ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],['hist','📚 Histórico de OT'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
+  const subs=[['panel','📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],['hist','📚 Histórico de OT'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
   const bar=`<div class="subbar">${subs.map(([k,l])=>`<button type="button" onclick="hpGo('${k}')" class="btn ${hpF.v===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   const warn=hpRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore de las hojas de parada.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden ver ni crear hojas.</p></div>`:'';
   const head=warn+`<div class="pghead"><div class="flex items-center gap-3 min-w-0"><span class="pgic">🛑</span><div class="min-w-0"><h2 class="text-xl font-bold">Hojas de parada</h2><p class="text-xs text-slate-400">${HP.cod} · Versión ${HP.ver} · vigente desde ${HP.vig}</p></div></div>
@@ -111,7 +111,7 @@ function hpExportCsv(){
 function hpCard(h,extra){
   const e=hpEq(h);
   return `<div class="bkcard" style="border-left:4px solid ${(HP_ST[h.status]||{}).c}" onclick="if(!event.target.closest('button'))hpOpen('${h.id}')"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">${esc(h.num)} · ${fmtD(h.fecha)}</span><p class="font-bold"><span class="text-amber-400">${esc(h.equipoCod||e.code)}</span> <span class="text-xs text-slate-400">${esc(h.flota||'')}</span></p></div>${hpPrB(h.prioridad)}</div>
-   <p class="text-xs text-slate-400 clamp2 mt-1">${esc(h.descripcion||'')}</p><div class="flex gap-1 flex-wrap items-center mt-2">${hpStBadge(h.status)}</div>${extra||''}</div>`;
+   <p class="text-xs text-slate-400 clamp2 mt-1">${esc(h.descripcion||'')}</p><div class="flex gap-1 flex-wrap items-center mt-2">${hpStBadge(h.status)}</div><p class="text-[11px] text-slate-500 mt-1">Abierta por <b>${esc(hpOpenBy(h)||'—')}</b>${hpCloseBy(h)?' · Cerrada por <b>'+esc(hpCloseBy(h))+'</b>':''}</p>${extra||''}</div>`;
 }
 function hpMiView(){
   const T=hpTodo(),act=T.filter(x=>!['ejec','borrador','bandeja'].includes(x.k)),eje=T.filter(x=>x.k==='ejec'),bor=T.filter(x=>x.k==='borrador');
@@ -171,7 +171,7 @@ const hpFlotas=()=>[...new Set(fleet.map(e=>e.category).filter(Boolean))].sort((
 function hpFormFlota(fl){const s=$('hp-eq');if(!s)return;const L=fleet.filter(e=>(e.category||'')===fl).sort((a,b)=>String(a.code).localeCompare(String(b.code)));
   s.innerHTML='<option value="">'+(fl?(L.length?'Selecciona el equipo':'Esta flota no tiene equipos'):'Primero elige la flota')+'</option>'+L.map(e=>`<option value="${esc(e.id)}">${esc(e.code)} · ${esc(e.brand||'')} ${esc(e.model||'')}</option>`).join('');s.value=''}
 function hpFormEq(fid){const e=fleet.find(x=>x.id===fid)||{};const hm=document.querySelector('#hpf [name=horom]');if(hm&&!hm.value&&e.hours!=null&&e.hours!=='')hm.value=e.hours}
-function hpFormModo(){const m=(document.querySelector('#hpf [name=modo]:checked')||{}).value;$('hp-supsel').style.display=m==='SUP'?'':'none'}
+function hpFormModo(){const el=$('hp-supsel');if(!el)return;const m=(document.querySelector('#hpf [name=modo]:checked')||{}).value;el.style.display=m==='SUP'?'':'none'}
 function hpForm(id,opt){
   opt=opt||{};const h=id?hpById(id):null;if(id&&!h)return;
   if(h&&!(hpCanEdit(h)||(opt.special&&hpJefe())))return note('No tienes permiso para editar esta hoja en su estado actual.');
@@ -180,13 +180,9 @@ function hpForm(id,opt){
   const ro=(x)=>!pre&&!opt.special?'disabled':'';
   const sups=techList().filter(u=>u.role==='supervisor'||u.role==='admin');
   const radio=(nm,val,lab,chk)=>`<label class="hp-rd"><input type="radio" name="${nm}" value="${esc(val)}" ${chk?'checked':''} ${nm==='mot'?'onchange="hpFormMot()"':nm==='modo'?'onchange="hpFormModo()"':''}><span>${esc(lab)}</span></label>`;
-  const asig=!h||(h.status==='BORRADOR')?`<div class="fsec"><div class="fsec-h"><span>8</span>Asignación inicial</div>
-      <div class="hp-op"><p class="text-xs text-slate-400 font-semibold">Responsable de la apertura</p><p class="text-sm"><b>${esc(me.name)}</b> · ${esc(me.position||hpRoleL(hpRole()))} <span class="chipm">${esc(hpRoleL(hpRole()))}</span></p><p class="text-[11px] text-slate-500 mb-2">Firma con tu firma registrada. Es obligatoria para aperturar la hoja; el borrador no la pide.</p>${sigBox('Firma del responsable de la apertura',1)}</div>
-      <div class="space-y-2 mt-3">
-      ${radio('modo','SUP','Asignar directamente a un supervisor',v.modo==='SUP')}
-      <div id="hp-supsel" style="display:${v.modo==='SUP'?'':'none'}"><select class="inp" name="supUid"><option value="">Selecciona el supervisor</option>${sups.map(u=>`<option value="${esc(u.uid)}" ${u.uid===v.supUid?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}</option>`).join('')}</select></div>
-      ${sup?radio('modo','AUTO','Yo seré el responsable de gestionar y ejecutar la actividad',v.modo==='AUTO'):''}
-      ${radio('modo','BANDEJA','Publicar en la bandeja general (cualquier supervisor puede asumirla)',v.modo==='BANDEJA')}</div></div>`:'';
+  // Sin asignación inicial: la hoja queda como trabajo libre; cualquier supervisor/jefe/planner la asume, designa al técnico y ambos firman el inicio
+  const asig=!h||(h.status==='BORRADOR')?`<div class="fsec"><div class="fsec-h"><span>8</span>Responsable de la apertura</div>
+      <div class="hp-op"><p class="text-sm"><b>${esc(me.name)}</b> · ${esc(me.position||hpRoleL(hpRole()))} <span class="chipm">${esc(hpRoleL(hpRole()))}</span></p><p class="text-[11px] text-slate-500 mb-2">Firma con tu firma registrada. Es obligatoria para aperturar la hoja; el borrador no la pide. Al aperturar, la hoja queda <b>libre</b>: todos los supervisores, el jefe y el planner la ven en Hojas de parada y un supervisor la asume.</p>${sigBox('Firma del responsable de la apertura',1)}</div></div>`:'';
   show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${opt.special?'🔐 Modificación especial':h?'✏️ Editar':'＋ Nueva'} hoja de parada</h3><p class="text-xs text-slate-400">${HP.cod} · ${h?esc(h.num):'el código correlativo se asigna al guardar ('+fmtNum('hp',numMax('hp')+1)+')'}</p></div><button type="button" onclick="${h?`hpOpen('${h.id}')`:'tryHide()'}" class="btn bg-slate-700 !py-1" aria-label="Cerrar">✕</button></div>
   <form id="hpf" onsubmit="hpFormSave(event,'${id||''}',${opt.special?1:0})" class="space-y-3 mt-3">
    ${opt.special?`<div class="fsec" style="border-color:#f59e0b88"><label class="block text-xs text-amber-400 font-semibold">Motivo de la modificación especial *<textarea class="inp mt-1 font-normal" name="motEsp" rows="2" maxlength="300" placeholder="Queda registrado en la auditoría" required></textarea></label></div>`:''}
@@ -224,7 +220,7 @@ async function hpFormSave(ev,id,special){
   const err=m=>hpShowErr('hp-ferr',m);
   const fid=g('fleetId')||(old?old.fleetId:'');if(!fid)return err('Selecciona el equipo.');
   const mot=g('mot'),sis=f.getAll('sis'),acts=[...form.querySelectorAll('#hp-fa .hp-r')].map(r=>({id:r.dataset.id||'',d:r.querySelector('input').value.trim()})).filter(x=>x.d),recs=f.getAll('rec').map(x=>String(x).trim()).filter(Boolean);
-  const modo=g('modo')||(old?old.modo:'BANDEJA');
+  const modo=(!old||old.status==='BORRADOR')?'BANDEJA':(old?old.modo:'BANDEJA'); // la apertura siempre deja la hoja libre (sin supervisor asignado)
   if(!draft){
     if((!old||hpPre(old)||special)&&(!g('fecha')||!g('hora')))return err('Indica la fecha y la hora de la parada.');
     if(!mot)return err('Selecciona el motivo de parada.');
@@ -324,7 +320,7 @@ function hpTabRes(h){
    ${hpI('Responsable',esc(h.resp))}${hpI('Turno (apertura)',esc(h.turnoAp))}${hpI('Fecha de parada',fmtD(h.fecha))}${hpI('Hora',esc(h.hora))}${hpI('Horómetro',h.horom!==''&&h.horom!=null?fmtH(h.horom):'')}
    ${hpI('Motivo de parada',esc(HP_MOT_L(h.motivo)+(h.motOtro?' - '+h.motOtro:'')))}${hpI('Síntoma',esc(h.sintoma))}${hpI('Prioridad',esc(h.prioridad))}${hpI('Área de trabajo',esc(h.area))}${hpI('Sistema / componente',esc(h.componente))}
    ${hpI('Sistemas',esc((h.sistemas||[]).map(s=>s==='OTRO'&&h.sisOtro?'OTRO: '+h.sisOtro:s).join(', ')))}${hpI('Abierta por',esc(a.name||'')+(a.role?' ('+hpRoleL(a.role)+')':''))}${hpI('Apertura',hpTs(a.at))}
-   ${hpI('Supervisor responsable',esc(h.supName)+(h.supUid&&!h.supAcepto?' (sin aceptar)':''))}${hpI('Técnico(s)',esc(hpTecs(h)))}${hpI('Fecha / turno asignado',h.fechaProg?fmtD(h.fechaProg)+' · '+esc(h.turno||''):'')}${hpI('Estado',hpStBadge(h.status))}</div></div>
+   ${hpI('Supervisor responsable',h.supUid?esc(h.supName)+(!h.supAcepto?' (sin aceptar)':''):'Libre · sin asumir')}${hpI('Técnico(s)',esc(hpTecs(h)))}${hpI('Fecha / turno asignado',h.fechaProg?fmtD(h.fechaProg)+' · '+esc(h.turno||''):'')}${hpI('Estado',hpStBadge(h.status))}${hpCloseBy(h)?hpI('Cerrada por',esc(hpCloseBy(h))):''}${hpCloseParts(h).length?hpI('Cierre',hpTs((hpCloseParts(h).slice(-1)[0]||{}).at)):''}</div></div>
   <div class="dcard"><p class="ilab">Descripción de la actividad o intervención</p><p class="text-sm whitespace-pre-wrap">${esc(h.descripcion||'—')}</p>${h.obs?`<p class="ilab mt-3">Observaciones generales</p><p class="text-sm whitespace-pre-wrap">${esc(h.obs)}</p>`:''}${h.obsSup?`<p class="ilab mt-3">Observaciones del supervisor</p><p class="text-sm whitespace-pre-wrap">${esc(h.obsSup)}</p>`:''}</div>
   <div class="dcard"><p class="ilab">Actividades (${acts.length})</p>${acts.length?`<ol class="mt-1" style="list-style:none;padding:0">${acts.map((x,i)=>`<li class="text-sm py-1 border-b border-slate-700 flex justify-between gap-2"><span><b class="mono">${hpNn(i+1)}</b> ${esc(x.desc)}${x.extra?' <span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">añadida en ejecución</span>':''}</span>${hpAeB(x.estado||'PENDIENTE')}</li>`).join('')}</ol>`:'<p class="text-sm text-slate-500">Sin actividades.</p>'}
    ${(h.recs||[]).length?`<p class="ilab mt-3">Recomendaciones técnicas</p><ol class="mt-1" style="list-style:decimal;padding-left:1.2rem">${h.recs.map(r=>`<li class="text-sm">${esc(r)}</li>`).join('')}</ol>`:''}</div>

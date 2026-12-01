@@ -19,7 +19,7 @@ const HP={cod:'SGG-FOR-MTTO-41',vig:'29/09/2025',ver:'00',tit:'SISTEMA DE GESTI�
 /* ---------- Estados de la hoja (11, en el orden pedido) ---------- */
 const HP_ST={
   BORRADOR:{l:'Borrador',c:'#94a3b8',i:'📝',d:'Aún no se aperturó'},
-  PENDIENTE_ASIGNACION:{l:'Pendiente de asignación',c:'#f59e0b',i:'⏳',d:'Falta que un supervisor asuma la responsabilidad'},
+  PENDIENTE_ASIGNACION:{l:'Libre · por asumir',c:'#f59e0b',i:'⏳',d:'Trabajo libre: cualquier supervisor, jefe o planner puede asumirlo'},
   PENDIENTE_PROGRAMACION:{l:'Pendiente de programación',c:'#fb923c',i:'🗓️',d:'El supervisor debe designar técnicos, fecha y turno'},
   ASIGNADA:{l:'Asignada',c:'#60a5fa',i:'👷',d:'Técnico y programación definidos'},
   PENDIENTE_INICIO:{l:'Pendiente de inicio',c:'#38bdf8',i:'✍️',d:'Falta alguna firma de inicio'},
@@ -81,6 +81,11 @@ const hpSupAct=h=>!!h&&isSup()&&(hpJefe()||hpIsSup(h)); // actúa como superviso
 const hpCanSee=h=>!!h&&(isSup()||hpMine(h)||hpIsTec(h));
 const hpCanWork=h=>!!h&&(hpIsTec(h)||hpSupAct(h)); // registra actividades y fotos
 const hpCanEdit=h=>!!h&&hpOpenSt(h)&&(hpJefe()||hpIsSup(h)||(hpMine(h)&&['BORRADOR','PENDIENTE_ASIGNACION'].includes(h.status)&&!h.supAcepto));
+// Quién abrió y quién cerró la hoja (siempre visible en lista, detalle y PDF)
+const hpOpenBy=h=>{const a=(h.firmas||{}).apertura||h.apertura||{};return a.name?a.name+(a.role?' ('+hpRoleL(a.role)+')':''):''};
+const hpCloseParts=h=>{if(!h||!['PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status))return [];const f=h.firmas||{},L=[];
+  if(f.fin_tec)L.push({n:f.fin_tec.name,r:'Técnico',at:f.fin_tec.at});if(f.fin_sup||h.cerradaPor)L.push({n:(f.fin_sup||{}).name||h.cerradaPor,r:'Supervisor',at:(f.fin_sup||{}).at||h.cerradaAt});return L};
+const hpCloseBy=h=>hpCloseParts(h).map(x=>x.n+' ('+x.r+')').join(' · ');
 const hpCanDelete=h=>!!h&&!!me&&isAdmin();
 const hpCanAnular=h=>!!h&&hpOpenSt(h)&&(hpJefe()||(hpMine(h)&&h.status==='BORRADOR'));
 const hpCanAssignSup=h=>!!h&&hpJefe()&&['PENDIENTE_ASIGNACION','PENDIENTE_PROGRAMACION','ASIGNADA','PENDIENTE_INICIO'].includes(h.status);
