@@ -114,7 +114,11 @@ async def main():
     # UI: panel y detalle en móvil
     await as_('j1'); await ev("tab('hp')"); await pg.wait_for_timeout(400); await pg.screenshot(path='/tmp/hp_panel.png',full_page=True)
     await ev(f"hpOpen('{hid}')"); await pg.wait_for_timeout(500); await pg.screenshot(path='/tmp/hp_det.png')
-    await ev("hide()"); await ev("hpForm()"); await pg.wait_for_timeout(400); await pg.screenshot(path='/tmp/hp_form.png')
+    await ev("hide()"); await ev("hpForm()"); await pg.wait_for_timeout(400)
+    chk('form: equipo deshabilitado de opciones hasta elegir flota',await ev("$('hp-eq').options.length")==1)
+    await pg.select_option('#hp-flota','CAMIÓN')
+    chk('form: filtra equipos por flota',await ev("[...$('hp-eq').options].map(o=>o.text).join('|')")=='Selecciona el equipo|KOM-HD-02 · KOM HD')
+    await pg.select_option('#hp-eq','f2'); await pg.screenshot(path='/tmp/hp_form.png')
     print('SUMMARY',len(OK),'ok',len(BAD),'fail',BAD)
     print('PAGE ERRORS',[e for e in errs if 'ERR_FAILED' not in e and 'firebase' not in e])
     await b.close()

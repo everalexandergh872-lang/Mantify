@@ -164,13 +164,17 @@ function hpDashCard(){ // tarjeta del Inicio
 const hpRow=(name,v,id)=>`<div class="flex gap-2 mt-1 hp-r" ${id?`data-id="${esc(id)}"`:''}><input class="inp" name="${name}" maxlength="400" value="${esc(v||'')}" placeholder="Describe el trabajo…"><button type="button" class="btn bg-red-500/20 !py-1" aria-label="Quitar" onclick="this.closest('.hp-r').remove()">✕</button></div>`;
 function hpAddRow(box,name){const b=$(box);b.insertAdjacentHTML('beforeend',hpRow(name,''));const i=b.querySelectorAll('input');i[i.length-1].focus()}
 function hpFormMot(){const m=(document.querySelector('#hpf [name=mot]:checked')||{}).value||'';$('hp-sint').style.display=HP_SINT.includes(m)?'':'none';$('hp-motot').style.display=m==='OTRO'?'':'none'}
-function hpFormEq(fid){const e=fleet.find(x=>x.id===fid)||{};$('hp-flota').value=e.category||'';const hm=document.querySelector('#hpf [name=horom]');if(hm&&!hm.value&&e.hours!=null&&e.hours!=='')hm.value=e.hours}
+const hpFlotas=()=>[...new Set(fleet.map(e=>e.category).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b)));
+// al elegir la flota, el selector de equipos muestra solo los equipos de esa flota
+function hpFormFlota(fl){const s=$('hp-eq');if(!s)return;const L=fleet.filter(e=>(e.category||'')===fl).sort((a,b)=>String(a.code).localeCompare(String(b.code)));
+  s.innerHTML='<option value="">'+(fl?(L.length?'Selecciona el equipo':'Esta flota no tiene equipos'):'Primero elige la flota')+'</option>'+L.map(e=>`<option value="${esc(e.id)}">${esc(e.code)} · ${esc(e.brand||'')} ${esc(e.model||'')}</option>`).join('');s.value=''}
+function hpFormEq(fid){const e=fleet.find(x=>x.id===fid)||{};const hm=document.querySelector('#hpf [name=horom]');if(hm&&!hm.value&&e.hours!=null&&e.hours!=='')hm.value=e.hours}
 function hpFormModo(){const m=(document.querySelector('#hpf [name=modo]:checked')||{}).value;$('hp-supsel').style.display=m==='SUP'?'':'none'}
 function hpForm(id,opt){
   opt=opt||{};const h=id?hpById(id):null;if(id&&!h)return;
   if(h&&!(hpCanEdit(h)||(opt.special&&hpJefe())))return note('No tienes permiso para editar esta hoja en su estado actual.');
   const pre=!h||hpPre(h),sup=isSup(),n=hpNow(),v=h||{fecha:n.fecha,hora:n.hora,resp:'EMPRESA',turnoAp:new Date().getHours()>=7&&new Date().getHours()<19?'DIA':'NOCHE',prioridad:'MEDIA',modo:sup?'AUTO':'BANDEJA'};
-  const progs=h?hpActs(h):[],eqs=[...fleet].sort((a,b)=>String(a.code).localeCompare(String(b.code),'es',{numeric:true}));
+  const progs=h?hpActs(h):[],curEq=fleet.find(e=>e.id===v.fleetId)||{},eqs=[...fleet].sort((a,b)=>String(a.code).localeCompare(String(b.code),'es',{numeric:true}));
   const ro=(x)=>!pre&&!opt.special?'disabled':'';
   const sups=techList().filter(u=>u.role==='supervisor'||u.role==='admin');
   const radio=(nm,val,lab,chk)=>`<label class="hp-rd"><input type="radio" name="${nm}" value="${esc(val)}" ${chk?'checked':''} ${nm==='mot'?'onchange="hpFormMot()"':nm==='modo'?'onchange="hpFormModo()"':''}><span>${esc(lab)}</span></label>`;
@@ -183,8 +187,8 @@ function hpForm(id,opt){
   <form id="hpf" onsubmit="hpFormSave(event,'${id||''}',${opt.special?1:0})" class="space-y-3 mt-3">
    ${opt.special?`<div class="fsec" style="border-color:#f59e0b88"><label class="block text-xs text-amber-400 font-semibold">Motivo de la modificación especial *<textarea class="inp mt-1 font-normal" name="motEsp" rows="2" maxlength="300" placeholder="Queda registrado en la auditoría" required></textarea></label></div>`:''}
    <div class="fsec"><div class="fsec-h"><span>1</span>Datos generales</div><div class="g2">
-     <label class="block text-xs text-slate-400 font-semibold">Equipo / código *<select class="inp mt-1 font-normal" name="fleetId" onchange="hpFormEq(this.value)" ${ro()} required><option value="">Selecciona el equipo</option>${eqs.map(e=>`<option value="${esc(e.id)}" ${e.id===v.fleetId?'selected':''}>${esc(e.code)} · ${esc(e.brand||'')} ${esc(e.model||'')}</option>`).join('')}</select></label>
-     <label class="block text-xs text-slate-400 font-semibold">Flota<input id="hp-flota" class="inp mt-1 font-normal" value="${esc(v.flota||'')}" readonly></label>
+     <label class="block text-xs text-slate-400 font-semibold">Flota *<select id="hp-flota" class="inp mt-1 font-normal" name="flotaSel" onchange="hpFormFlota(this.value)" ${ro()} required><option value="">Selecciona la flota</option>${hpFlotas().map(f=>`<option value="${esc(f)}" ${f===(curEq.category||v.flota||'')?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+     <label class="block text-xs text-slate-400 font-semibold">Equipo / código *<select id="hp-eq" class="inp mt-1 font-normal" name="fleetId" onchange="hpFormEq(this.value)" ${ro()} required><option value="">${curEq.category||v.flota?'Selecciona el equipo':'Primero elige la flota'}</option>${eqs.filter(e=>(e.category||'')===(curEq.category||v.flota||'')).map(e=>`<option value="${esc(e.id)}" ${e.id===v.fleetId?'selected':''}>${esc(e.code)} · ${esc(e.brand||'')} ${esc(e.model||'')}</option>`).join('')}</select></label>
      <label class="block text-xs text-slate-400 font-semibold">N° de parada<input class="inp mt-1 font-normal mono" value="${esc(h?h.num:'Automático')}" readonly></label>
      <label class="block text-xs text-slate-400 font-semibold">Indicar proveedor<input class="inp mt-1 font-normal" name="proveedor" maxlength="120" value="${esc(v.proveedor||'')}"></label>
      <label class="block text-xs text-slate-400 font-semibold">Área de trabajo<input class="inp mt-1 font-normal" name="area" maxlength="120" value="${esc(v.area||'')}" placeholder="Taller, frente, tajo…"></label>
