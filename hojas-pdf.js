@@ -173,17 +173,15 @@ async function hpMakePdf(id){
 }
 function hpSendDlg(id,ready){
   if(!ready||!hpPdfCur||hpPdfCur.id!==id){return hpMakePdf(id)}
-  const h=hpById(id),P=hpPdfCur,D=hpDest(),canShare=(()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([P.blob],P.name,{type:'application/pdf'})]}))}catch(_){return false}})();
+  const h=hpById(id),P=hpPdfCur;
   const env=(h.envios||[]).slice().reverse();
   show(`<h3 class="font-bold text-emerald-400">📄 Hoja de parada lista</h3><p class="text-xs text-slate-400 mb-3">${esc(P.name)} · ${P.pages} página(s) · ${(P.blob.size/1048576).toFixed(1)} MB</p>
-  <div class="grid gap-2"><a href="${P.url}" download="${esc(P.name)}" onclick="hpEnvio('${id}','descarga')" class="btn bg-amber-500 text-slate-950 text-center" style="text-decoration:none">⬇️ Descargar PDF</a>
-   <a href="${P.url}" target="_blank" rel="noopener" class="btn bg-slate-700 text-center" style="text-decoration:none">🔍 Visualizar en una pestaña nueva</a>${canShare?`<button type="button" onclick="hpShare('${id}')" class="btn bg-emerald-500 text-slate-950">📲 Compartir (WhatsApp, correo…)</button>`:''}</div>
+  ${pdfBtns(P,{onDl:`hpEnvio('${id}','descarga')`,onShare:()=>hpEnvio(id,'compartir')})}
   ${env.length?`<p class="ilab mt-3">Historial de envíos</p><div class="space-y-1 mt-1">${env.slice(0,6).map(e=>`<p class="text-xs"><b>${hpTs(e.ts)}</b> · ${esc(e.by)} · ${esc({correo:'correo',compartir:'compartido',descarga:'descargado'}[e.via]||e.via)}${(e.dest||[]).length?' → '+esc(e.dest.map(d=>d.email).join(', ')):''}</p>`).join('')}</div>`:''}
   <div class="flex justify-end mt-3"><button type="button" onclick="${hpDetId===id?`hpOpen('${id}','cie')`:'hide()'}" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`);
 }
 const hpMailBody=h=>['Hoja de parada '+h.num+' · '+HP.cod,'Equipo: '+(h.equipoCod||'')+(h.flota?' ('+h.flota+')':''),'Fecha de parada: '+fmtD(h.fecha)+' '+(h.hora||''),'Estado: '+HP_ST[h.status].l,'Supervisor: '+(h.supName||'-')+' · Técnico(s): '+(hpTecs(h)||'-'),'','Se adjunta el PDF de la hoja de parada.','','Enviado desde Mantify por '+(me?me.name:'')].join('\n');
 const hpEnvio=(id,via,dest)=>hpRegEnvio(id,{via,dest:dest||[],pdf:hpPdfCur?hpPdfCur.name:''});
-function hpShare(id){const P=hpPdfCur;if(!P)return;navigator.share({files:[new File([P.blob],P.name,{type:'application/pdf'})],title:P.name}).then(()=>hpEnvio(id,'compartir')).catch(()=>{})}
 async function hpMail(id){
   const h=hpById(id),P=hpPdfCur;if(!h||!P)return;const err=m=>{const e=$('hp-mailerr');if(e){e.textContent=m;e.classList.remove('hidden')}else note(m)};
   const ck=[...document.querySelectorAll('input[name=hpdest]:checked')].map(i=>({name:i.dataset.n,email:i.value}));

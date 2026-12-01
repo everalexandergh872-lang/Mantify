@@ -411,29 +411,38 @@ function sigData(){
   return out;
 }
 
-function fileOut(blob,name,title){
-  const url=URL.createObjectURL(blob);window._pdf={blob,name};
-  let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:blob.type||'application/pdf'})]}))}catch(_){}
-  show(`<h3 class="font-bold text-emerald-400 mb-1">${title}</h3><p class="text-xs text-slate-400 mb-4">${esc(name)}</p>
-  <div class="grid gap-2">${canShare?'<button type="button" onclick="shareOT()" class="btn bg-emerald-500 text-slate-950">📲 Compartir (WhatsApp, correo…)</button>':''}<a href="${url}" download="${esc(name)}" class="btn bg-amber-500 text-slate-950 text-center" style="text-decoration:none">⬇️ Descargar</a>
-  <div class="grid gap-2" style="grid-template-columns:1fr 1fr"><button type="button" onclick="sendPdfVia('wa')" class="btn bg-emerald-600 text-white">💬 WhatsApp</button><button type="button" onclick="sendPdfVia('mail')" class="btn bg-sky-600 text-white">✉️ Correo</button></div>
-  <a href="${url}" target="_blank" rel="noopener" class="btn bg-slate-700 text-center" style="text-decoration:none">🔍 Abrir en una pestaña nueva</a>
-  <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>
-  <p class="text-[11px] text-slate-500 mt-3">Si "Descargar" no hace nada, usa "Abrir en una pestaña nueva" y guarda desde ahí.</p>`);
+/* Opciones de todo PDF, iguales para todos los perfiles: Descargar PDF · Visualizar en una pestaña nueva · Compartir.
+   Las usan fileOut, la hoja de parada (hojas-pdf.js) y el reporte F40 (f40.js). */
+function pdfBtns(P,o){
+  o=o||{};window._pdfSh={blob:P.blob,name:P.name,text:o.text||'',onShare:o.onShare||null};
+  return `<div class="grid gap-2"><a href="${P.url}" download="${esc(P.name)}"${o.onDl?` onclick="${o.onDl}"`:''} class="btn bg-amber-500 text-slate-950 text-center" style="text-decoration:none">⬇️ Descargar PDF</a>
+   <a href="${P.url}" target="_blank" rel="noopener" class="btn bg-slate-700 text-center" style="text-decoration:none">🔍 Visualizar en una pestaña nueva</a>
+   <button type="button" onclick="pdfShare()" class="btn bg-emerald-500 text-slate-950">📲 Compartir (WhatsApp, correo…)</button></div>`;
 }
-/* Envío del PDF para cualquier perfil: en PC no hay "compartir archivos", así que se descarga
-   el PDF y se abre WhatsApp / el correo con el mensaje listo para adjuntarlo. */
-function sendPdfVia(k){
-  const p=window._pdf;if(!p)return;
-  const t='Mantify · '+p.name.replace(/\.pdf$/i,'').replace(/_/g,' ');
-  try{if(navigator.canShare&&navigator.canShare({files:[new File([p.blob],p.name,{type:'application/pdf'})]})){shareOT();return}}catch(_){}
+/* Compartir: en celular abre la lista del sistema con el PDF adjunto; en computadora (sin "compartir archivos")
+   descarga el PDF y abre WhatsApp con el mensaje listo para adjuntarlo. */
+function pdfShare(){
+  const p=window._pdfSh;if(!p)return;
+  const file=new File([p.blob],p.name,{type:'application/pdf'});let can=false;
+  try{can=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(_){}
+  if(can){navigator.share({files:[file],title:p.name,text:p.text||undefined}).then(()=>{if(p.onShare)p.onShare()}).catch(()=>{});return}
   const a=document.createElement('a');a.href=URL.createObjectURL(p.blob);a.download=p.name;document.body.appendChild(a);a.click();a.remove();
-  const msg=t+' (adjunta el PDF descargado: '+p.name+')';
-  window.open(k==='wa'?'https://wa.me/?text='+encodeURIComponent(msg):'mailto:?subject='+encodeURIComponent(t)+'&body='+encodeURIComponent(msg),'_blank');
+  const msg=(p.text||'Mantify · '+p.name.replace(/\.pdf$/i,'').replace(/_/g,' '))+'\n\n📎 Adjunta el PDF descargado: '+p.name;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank','noopener');
+  if(p.onShare)p.onShare();toast('PDF descargado: adjúntalo en WhatsApp o en tu correo');
 }
-function shareOT(){
-  const p=window._pdf;if(!p)return;
-  navigator.share({files:[new File([p.blob],p.name,{type:p.blob.type||'application/pdf'})],title:p.name}).catch(()=>{});
+function fileOut(blob,name,title){
+  const url=URL.createObjectURL(blob);
+  if(/\.pdf$/i.test(name)||blob.type==='application/pdf'){
+    show(`<h3 class="font-bold text-emerald-400 mb-1">${title}</h3><p class="text-xs text-slate-400 mb-4">${esc(name)}</p>
+    ${pdfBtns({blob,name,url})}
+    <div class="flex justify-end mt-3"><button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`);
+    return;
+  }
+  // archivos que no son PDF (Excel, CSV, respaldo): solo descarga
+  show(`<h3 class="font-bold text-emerald-400 mb-1">${title}</h3><p class="text-xs text-slate-400 mb-4">${esc(name)}</p>
+  <div class="grid gap-2"><a href="${url}" download="${esc(name)}" class="btn bg-amber-500 text-slate-950 text-center" style="text-decoration:none">⬇️ Descargar</a>
+  <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`);
 }
 
 const fmtD=s=>s?s.split('-').reverse().join('/'):'-';

@@ -103,40 +103,20 @@ function f40Msg(s){
     'Trabajos: '+String(s.desc||'').split('\n').filter(Boolean).slice(0,3).join('; ')+(String(s.desc||'').split('\n').filter(Boolean).length>3?'…':''),
     'Responsable: '+(s.resp||''),'V°B° Supervisor: '+vs].join('\n');
 }
-const f40Phone=v=>String(v||'').replace(/\D/g,'');
 // abre el PDF del registro (por id o el registro recién guardado) con las opciones de envío
 async function f40Open(idOrRec,msg){
   const s=typeof idOrRec==='object'?idOrRec:sps.find(x=>x.id===idOrRec);if(!s)return;
   const P=await f40Pdf(s);if(!P)return;
-  const url=URL.createObjectURL(P.blob),text=f40Msg(s);window._f40={...P,url,text,id:s.id};
-  let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([P.blob],P.name,{type:'application/pdf'})]}))}catch(_){}
-  let ph='';try{ph=localStorage.getItem('f40Ph')||''}catch(_){}
+  const url=URL.createObjectURL(P.blob),text=f40Msg(s);;
   const v=s.vb||{},stc=F40_ST[v.st];
   show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold text-emerald-400">📄 Reporte de mantenimiento listo</h3><p class="text-xs text-slate-400">${esc(P.name)}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   ${msg?`<p class="text-sm text-slate-200 mt-2">${esc(msg)}</p>`:''}
   ${stc?`<p class="text-xs mt-2" style="color:${stc.c}">${stc.l}${v.name?' · '+esc(v.name):''}${v.st==='OBSERVADO'&&v.note?' · '+esc(v.note):''}</p>`:''}
-  <label class="block text-xs text-slate-400 font-semibold mt-3">N° de WhatsApp del destinatario <span class="font-normal">(opcional, con código de país; ej. 51987654321)</span><input id="f40-ph" class="inp mt-1 font-normal" inputmode="tel" maxlength="20" placeholder="Vacío = eliges el chat en WhatsApp" value="${esc(ph)}"></label>
-  <div class="grid gap-2 mt-3">
-   <button type="button" onclick="f40Wa()" class="btn text-white" style="background:#25D366">📲 Enviar PDF por WhatsApp</button>
-   <button type="button" onclick="f40WaTxt()" class="btn bg-slate-700">💬 Abrir chat de WhatsApp con el resumen</button>
-   <a href="${url}" download="${esc(P.name)}" class="btn bg-amber-500 text-slate-950 text-center" style="text-decoration:none">⬇️ Descargar PDF</a>
-   <a href="${url}" target="_blank" rel="noopener" class="btn bg-slate-700 text-center" style="text-decoration:none">🔍 Ver PDF</a>
+  <div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:text})}</div>
+  <div class="grid gap-2 mt-2">
    ${f40CanVal(s)?`<button type="button" onclick="f40Val('${s.id}')" class="btn bg-violet-500/20 text-violet-300">🛡️ Dar V°B° ahora</button>`:''}
-   <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>
-  <p class="text-[11px] text-slate-500 mt-3">${canShare?'En el celular se abre la lista para compartir: elige <b>WhatsApp</b> y el chat o grupo; el PDF va adjunto con el resumen.':'En esta computadora el PDF se descarga y se abre WhatsApp con el resumen: arrastra o adjunta el PDF descargado en el chat.'}</p>`,'30rem');
+   <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`,'30rem');
 }
-function f40PhSave(){const i=$('f40-ph'),p=f40Phone(i&&i.value);try{localStorage.setItem('f40Ph',p)}catch(_){}return p}
-function f40WaUrl(p,text){return 'https://wa.me/'+(p||'')+'?text='+encodeURIComponent(text)}
-async function f40Wa(){
-  const P=window._f40;if(!P)return;const p=f40PhSave();
-  const file=new File([P.blob],P.name,{type:'application/pdf'});
-  let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(_){}
-  if(can){try{await navigator.share({files:[file],title:P.name,text:P.text});return}catch(e){if(e&&e.name==='AbortError')return}}
-  // sin "compartir archivos" (computadora): se descarga el PDF y se abre WhatsApp con el resumen
-  const a=document.createElement('a');a.href=P.url;a.download=P.name;document.body.appendChild(a);a.click();a.remove();
-  window.open(f40WaUrl(p,P.text+'\n\n📎 Adjunto: '+P.name),'_blank','noopener');
-}
-function f40WaTxt(){const P=window._f40;if(!P)return;window.open(f40WaUrl(f40PhSave(),P.text),'_blank','noopener')}
 
 /* ---------- V°B° del supervisor asignado ---------- */
 // valida el supervisor elegido en el registro (o el planner); nadie valida un reporte que registró él mismo
