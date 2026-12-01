@@ -1160,12 +1160,14 @@ function renderRep(){
    <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-1"><h3 class="font-semibold">📈 ${ST_MES[+ym.slice(5,7)-1]} ${ym.slice(0,4)}</h3>${M.length?`<p class="text-sm text-slate-300"><b>${M.length}</b> intervenciones · <b>${H}</b> h · <b>${Math.round(pl.length/M.length*100)}%</b> planificadas</p><p class="text-xs text-slate-400">${Object.keys(by).sort((a,b)=>by[b]-by[a]).map(k=>esc(k)+': '+Math.round(by[k]*10)/10+' h').join(' · ')}</p>`:'<p class="text-sm text-slate-500">Sin intervenciones cerradas este mes.</p>'}</div>`;
 }
 /* ---------- Formulario ---------- */
+// Lugar de intervención: texto libre (sin valor precargado; solo muestra lo ya guardado al editar)
+const stLug=(v,bare)=>{const i=`<input class="inp mt-1 font-normal" name="lugar" required maxlength="80" value="${esc(v||'')}" placeholder="Escribe el lugar de intervención">`;return bare?i:`<label class="block text-xs text-slate-400 font-semibold">Lugar de intervención *${i}</label>`};
 const stList=(id,a)=>`<datalist id="${id}">${[...new Set(a.filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
 function stEq(sel){
   const e=fleet.find(x=>x.id===sel.value),f=sel.form;if(!e)return;
   if(!f.dataset.edit||f.hp.value==='')f.hp.value=e.hours??'';
   const last=sps.filter(s=>s.fleetId===e.id).sort((a,b)=>(b.fp||'').localeCompare(a.fp||''))[0];
-  if(last){if(!f.frente.value)f.frente.value=last.frente||'';if(!f.lugar.value)f.lugar.value=last.lugar||''}
+  if(last){if(!f.frente.value)f.frente.value=last.frente||''}
 }
 function stMot(sel){const f=sel.form;f.tipo.value=sel.value==='MCI'?'NO PLANIFICADA':'PLANIFICADA'}
 function stBacklogFrom(s,e,id){
