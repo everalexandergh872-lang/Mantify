@@ -623,3 +623,26 @@ html.light .hp-op{background:#f8fafc;border-color:#cbd5e1}
  #v-hp .dcard{overflow-wrap:anywhere}
 }
 @media(max-width:360px){#hpf>.flex.justify-end{grid-template-columns:1fr}#hpf .flex.flex-wrap>.hp-rd{flex-basis:100%}}
+
+/* ===== Hojas de parada: segunda pasada para teléfono (fechas iOS, pestañas y datos del detalle) ===== */
+@media(max-width:639px){
+ /* fecha / hora: en iPhone el campo nativo se ensancha más que la tarjeta; se fuerza a su contenedor y alineado a la izquierda */
+ #hpf input[type=date],#hpf input[type=time],#hpf input[type=number]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left;min-height:44px;line-height:1.4}
+ #hpf input[type=date]::-webkit-date-and-time-value,#hpf input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+ #hpf .g2>*,#hpf .g3>*,#hpf .fsec{min-width:0}
+ #hpf .g3{grid-template-columns:1fr 1fr}#hpf .g3>:nth-child(3){grid-column:1/-1}
+ /* detalle de la hoja */
+ #hpd>.flex .btn{padding:.35rem .65rem;font-size:13px;min-height:40px}
+ #hpd .hp-step{gap:.3rem;scroll-snap-type:x proximity}#hpd .hp-s{min-width:auto;padding:.3rem .6rem;font-size:10.5px;scroll-snap-align:start;white-space:nowrap}
+ #hpd .subbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;overflow:visible}
+ #hpd .subbar .btn{white-space:normal!important;text-align:center;line-height:1.15;padding:.5rem .2rem!important;font-size:12px;min-height:44px;display:flex;align-items:center;justify-content:center}
+ /* datos en filas etiqueta / valor (más compactos que dos columnas de texto largo) */
+ #hpd .igrid{grid-template-columns:1fr;gap:0}
+ #hpd .igrid>div{display:grid;grid-template-columns:40% minmax(0,1fr);gap:.6rem;align-items:baseline;padding:.55rem 0;border-bottom:1px solid #334155}
+ #hpd .igrid>div:last-child{border-bottom:0}
+ #hpd .igrid .ilab{font-size:10px;line-height:1.25}
+ #hpd .igrid p:last-child{font-size:14px;overflow-wrap:anywhere;text-align:left}
+ #hpd .dcard{margin-top:.6rem}
+ #hpd .dcard .g2{grid-template-columns:1fr}
+}
+html.light #hpd .igrid>div{border-color:#e2e8f0}
