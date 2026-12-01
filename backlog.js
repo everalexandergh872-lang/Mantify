@@ -411,6 +411,22 @@ function svgCols(items){
   return `<svg viewBox="0 0 ${W} ${H}" class="chart">${[0,.5,1].map(f=>`<line x1="${pl}" x2="${W}" y1="${Y(mx*f)}" y2="${Y(mx*f)}" class="gl"/><text x="${pl-4}" y="${Y(mx*f)+3}" class="ax" text-anchor="end">${Math.round(mx*f)}</text>`).join('')}${items.map((x,i)=>`<rect x="${pl+gw*i+gw*.2}" y="${Y(x.v)}" width="${gw*.6}" height="${H-pb-Y(x.v)}" rx="3" fill="${x.c}"><title>${x.l}: ${x.v}</title></rect><text x="${pl+gw*i+gw/2}" y="${Y(x.v)-4}" class="ax" text-anchor="middle">${x.v}</text><text x="${pl+gw*i+gw/2}" y="${H-pb+15}" class="ax" text-anchor="middle">${x.l}</text>`).join('')}</svg>`;
 }
 
+/* KPIs de Hojas de parada (reemplazan los de OT en el panel de Control de flota) */
+function hpKpis(M){
+  const H=(typeof hojas!=='undefined'?hojas:[]).filter(h=>h.status!=='ANULADA'&&h.status!=='BORRADOR'&&hpCanSee(h)),n=L=>H.filter(h=>L.includes(h.status)).length;
+  const dayOf=t=>{if(!t)return '';const d=new Date(t),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+  const open=H.filter(hpOpenSt),gen=H.filter(h=>(h.fecha||dayOf((h.apertura||{}).at)).startsWith(M)),cl=H.filter(h=>h.status==='CERRADA'&&dayOf(h.cerradaAt).startsWith(M));
+  const done=H.filter(h=>h.status==='CERRADA'&&h.cerradaAt&&(h.apertura||{}).at),avg=done.length?Math.round(done.reduce((t,h)=>t+Math.max(0,h.cerradaAt-h.apertura.at),0)/done.length/864e5*10)/10:0;
+  const go=st=>"hpF.st='"+st+"';hpGo('panel')";
+  return kpi('Hojas abiertas',open.length,n(['PENDIENTE_ASIGNACION'])+' libres · '+n(['EN_EJECUCION','EN_RELEVO'])+' en ejecución','#60a5fa','🛑',go(''))
+   +kpi('Libres por asumir',n(['PENDIENTE_ASIGNACION']),'Esperan supervisor responsable','#f59e0b','⏳',go('PENDIENTE_ASIGNACION'))
+   +kpi('Por programar / iniciar',n(['PENDIENTE_PROGRAMACION','ASIGNADA','PENDIENTE_INICIO']),'Programación, técnicos o firmas de inicio','#fb923c','🗓️',go('PENDIENTE_PROGRAMACION'))
+   +kpi('En ejecución',n(['EN_EJECUCION','EN_RELEVO']),'Trabajos en curso (incluye relevos)','#10b981','🛠️',go('EN_EJECUCION'))
+   +kpi('Por verificar / cerrar',n(['PENDIENTE_VERIFICACION','FINALIZADA']),'Falta verificación o cierre del supervisor','#c084fc','🔍',go('PENDIENTE_VERIFICACION'))
+   +kpi('Generadas '+monL(M),gen.length,'Hojas de parada del mes','#f59e0b','🔥')
+   +kpi('Cerradas '+monL(M),cl.length,'Hojas cerradas en el mes','#22c55e','✅',go('CERRADA'))
+   +kpi('Días prom. de cierre',avg||'—','Apertura → cierre (histórico)','#cbd5e1','⏱️');
+}
 /* ---------- Dashboard de mantenimiento (planner y supervisor) ---------- */
 let dashM='';
 function dashMon(m){dashM=m;renderDash()}
@@ -438,8 +454,7 @@ function dashBk(){
   return `<div class="hero"><div class="min-w-0"><p class="hero-tag">🔧 Mantenimiento de equipos · ${esc(ROLE_N[me.role]||'')}</p><h2 class="hero-t">Control de flota - IF</h2>
 </div>
     <div class="monsel"><button type="button" onclick="dashMon('${monAdd(M,-1)}')">‹</button><div><p>Mes de análisis</p><select onchange="dashMon(this.value)">${months.map(m=>`<option value="${m}" ${m===M?'selected':''}>${monL(m)}</option>`).join('')}</select></div><button type="button" ${M>=today().slice(0,7)?'disabled':''} onclick="dashMon('${monAdd(M,1)}')">›</button></div></div>
-  <div class="kgrid">${kpi('Abiertos',open.length,open.filter(b=>b.ot&&b.ot.num).length+' con OT · '+open.filter(b=>!(b.ot&&b.ot.num)).length+' sin OT','#60a5fa','📋',"bkGo('list','OPEN')")}${kpi('Vencidos',venc.length,'Fuera de plazo (P1 4d · P2 7d · P3 24d · P4 45d)','#ef4444','⏰',"bkF.venc=true;bkF.st='';bkGo('list')")}${kpi('Espera repuestos',open.filter(b=>b.status==='ESPERA_REPUESTOS').length,'Con N° de requerimiento','#f97316','📦',"bkGo('list','ESPERA_REPUESTOS')")}${kpi('Espera servicio',open.filter(b=>b.status==='ESPERA_SERVICIO').length,'Terceros / taller','#a855f7','🛠️',"bkGo('list','ESPERA_SERVICIO')")}
-    ${kpi('Generados '+monL(M),gen.length,'Observaciones del mes','#f59e0b','🔥')}${kpi('Cerrados '+monL(M),cl.length,'Con reporte firmado','#22c55e','✅')}${kpi('Cierre en plazo',cl.length?Math.round(inT/cl.length*100)+'%':'—','Cerrados del mes dentro del plazo','#2dd4bf','🎯')}${kpi('Días prom. de cierre',avg||'—','Detección → cierre (histórico)','#cbd5e1','⏱️')}</div>
+  <div class="kgrid">${hpKpis(M)}</div>
   <div class="dgrid2">${ccard('🏆','Equipo con más fallas · '+monL(M),'Backlogs generados en el mes por equipo',top?`<div class="topeq"><div class="topeq-c"><p class="text-xs font-bold text-red-400">#1 DEL MES</p><p class="mono text-xl font-bold"><button type="button" class="lnk" onclick="openEquip('${te.id||''}')">${esc(te.code)}</button></p><p class="text-xs text-slate-400">${esc(te.brand)} ${esc(te.model)} · ${esc(te.category||'')}</p><div class="flex gap-4 mt-2"><div><b class="text-2xl text-red-400">${tl.length}</b><p class="text-[11px] text-slate-400">fallas</p></div><div><b class="text-2xl">${tl.filter(b=>b.criticality==='P1'||b.criticality==='P2').length}</b><p class="text-[11px] text-slate-400">P1 / P2</p></div><div><b class="text-2xl">${tl.filter(bkOpen).length}</b><p class="text-[11px] text-slate-400">abiertos</p></div></div><p class="text-xs text-slate-400 mt-2">Sistemas: ${Object.entries(tsys).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>esc(k)+' ('+v+')').join(', ')}</p></div>${hbars(eqR.slice(0,10).map(([k,v])=>({l:eqOf(k).code,v:v.length})),(i)=>i===0?'#ef4444':i<3?'#f97316':'#64748b')}</div>`:'<p class="text-sm text-slate-500">Sin backlogs generados en el mes.</p>')}
    ${ccard('⚙️','Sistema con más fallas · '+monL(M),'Pareto: barras = fallas, línea = % acumulado',(topSys?`<div class="crit"><span>⚙️</span><div class="min-w-0"><p class="text-xs font-bold text-amber-400">SISTEMA CRÍTICO DEL MES</p><p class="text-lg font-bold">${esc(topSys[0])}</p><p class="text-xs text-slate-400 truncate">${topSys[1]} fallas (${Math.round(topSys[1]/gen.length*100)} % del mes) · equipos: ${esc(topSysEq.slice(0,5).join(', '))}</p></div></div>`:'')+svgPareto(sysR.slice(0,8).map(([l,v])=>({l,v}))))}</div>
   <div class="dgrid2">${ccard('📦','Pendientes por repuestos','Con N° de requerimiento, días en espera y fecha estimada',pTbl(pR,'R'),`<span class="cnt" style="background:#f97316">${pR.length}</span>`)}${ccard('🛠️','Pendientes por servicios','Con N° de requerimiento, días en espera y fecha estimada',pTbl(pS,'S'),`<span class="cnt" style="background:#a855f7">${pS.length}</span>`)}</div>
