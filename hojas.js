@@ -72,13 +72,14 @@ const hpTs=t=>{if(!t)return '';const d=new Date(t),p=n=>String(n).padStart(2,'0'
 /* ---------- Perfiles ---------- */
 // Técnico · Supervisor (rol "supervisor") · Jefe de mantenimiento (planner/administrador, o supervisor cuyo cargo dice "Jefe")
 const hpRole=()=>!me?'':(isAdmin()||(me.role==='supervisor'&&/jefe/i.test(me.position||'')))?'jefe':me.role==='supervisor'?'supervisor':'tecnico';
+const hpRoleOf=u=>!u?'':(u.role==='admin'||(u.role==='supervisor'&&/jefe/i.test(u.position||'')))?'jefe':u.role==='supervisor'?'supervisor':'tecnico';
 const hpRoleL=r=>({jefe:'Jefe de mantenimiento',supervisor:'Supervisor',tecnico:'Técnico'}[r]||r||'');
 const hpJefe=()=>hpRole()==='jefe';
 const hpMine=h=>!!me&&!!h&&!!h.apertura&&h.apertura.uid===me.uid;
 const hpIsSup=h=>!!me&&!!h&&!!h.supUid&&h.supUid===me.uid;
 const hpIsTec=h=>!!me&&!!h&&(h.tecs||[]).some(t=>t.uid===me.uid);
 const hpSupAct=h=>!!h&&isSup()&&(hpJefe()||hpIsSup(h)); // actúa como supervisor responsable (o jefe)
-const hpCanSee=h=>!!h&&(isSup()||hpMine(h)||hpIsTec(h));
+const hpCanSee=h=>!!h&&(isSup()||hpMine(h)||hpIsTec(h)||(!!me&&((h.firmas||{}).apertura||{}).uid===me.uid));
 const hpCanWork=h=>!!h&&(hpIsTec(h)||hpSupAct(h)); // registra actividades y fotos
 const hpCanEdit=h=>!!h&&hpOpenSt(h)&&(hpJefe()||hpIsSup(h)||(hpMine(h)&&['BORRADOR','PENDIENTE_ASIGNACION'].includes(h.status)&&!h.supAcepto));
 // Quién abrió y quién cerró la hoja (siempre visible en lista, detalle y PDF)
@@ -179,12 +180,14 @@ function hpActErrors(h){
 }
 
 /* ---------- Creación y numeración ---------- */
-async function hpCreate(h,apSig){
+async function hpCreate(h,apSig,opener){
   const num=(await takeNums('hp'))[0];h={...h,id:num,num};
   const ap={at:Date.now(),uid:me.uid,name:me.name,pos:me.position||'',role:hpRole()};
-  // firma del responsable de la apertura (la registrada en su perfil): queda como hp_firmas con clave 'apertura'
-  let fx=null;if(apSig){const fid=num+'__apertura__'+ap.at;fx=clean({id:fid,hojaId:num,num,key:'apertura',uid:me.uid,name:me.name,pos:me.position||'',role:hpRole(),ts:ap.at,data:apSig});
-    h={...h,firmas:{...(h.firmas||{}),apertura:{uid:me.uid,name:me.name,pos:me.position||'',role:hpRole(),at:ap.at,fid}}}}
+  // firma del responsable de la apertura (la registrada en su perfil): queda como hp_firmas con clave 'apertura'.
+  // El planner puede registrar la apertura a nombre de otra persona con la firma que ella tiene registrada (queda anotado quién lo registró).
+  let fx=null;if(apSig){const op=opener||{uid:me.uid,name:me.name,pos:me.position||'',role:hpRole()},por=op.uid!==me.uid?{por:me.name,porUid:me.uid}:{},fid=num+'__apertura__'+ap.at;
+    fx=clean({id:fid,hojaId:num,num,key:'apertura',uid:op.uid,name:op.name,pos:op.pos||'',role:op.role,ts:ap.at,data:apSig,...por});
+    h={...h,firmas:{...(h.firmas||{}),apertura:{uid:op.uid,name:op.name,pos:op.pos||'',role:op.role,at:ap.at,fid,...por}}}}
   h={...h,apertura:ap,createdAt:Date.now(),createdBy:me.name,updatedAt:Date.now(),updatedBy:me.name};
   h=clean(h);const au=hpAuditDoc(h,'CREA','Hoja '+num+' creada ('+HP_ST[h.status].l+')');
   if(hpOnline()){

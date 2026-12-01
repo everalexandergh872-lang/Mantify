@@ -172,6 +172,18 @@ function hpFormFlota(fl){const s=$('hp-eq');if(!s)return;const L=fleet.filter(e=
   s.innerHTML='<option value="">'+(fl?(L.length?'Selecciona el equipo':'Esta flota no tiene equipos'):'Primero elige la flota')+'</option>'+L.map(e=>`<option value="${esc(e.id)}">${esc(e.code)} · ${esc(e.brand||'')} ${esc(e.model||'')}</option>`).join('');s.value=''}
 function hpFormEq(fid){const e=fleet.find(x=>x.id===fid)||{};const hm=document.querySelector('#hpf [name=horom]');if(hm&&!hm.value&&e.hours!=null&&e.hours!=='')hm.value=e.hours}
 function hpFormModo(){const el=$('hp-supsel');if(!el)return;const m=(document.querySelector('#hpf [name=modo]:checked')||{}).value;el.style.display=m==='SUP'?'':'none'}
+// ¿Quién aperturó? Cada persona abre con su propia firma; el planner puede elegir a otra persona del personal y se precarga la firma que ella tiene registrada
+const hpSigOf=uid=>uid===me.uid?mySig():((usersList.find(u=>u.uid===uid)||{}).signature||'');
+function hpAperPick(){
+  const mine=`<b>${esc(me.name)}</b> · ${esc(me.position||hpRoleL(hpRole()))} <span class="chipm">${esc(hpRoleL(hpRole()))}</span>`;
+  if(!isAdmin()||!usersList.length)return `<p class="text-sm">${mine}</p>`;
+  const L=usersList.filter(u=>u.active!==false&&u.uid!==me.uid&&u.role!=='admin').sort((a,b)=>String(a.name).localeCompare(String(b.name),'es'));
+  return `<label class="block text-xs text-slate-400 font-semibold">¿Quién aperturó la hoja? *<select class="inp mt-1 font-normal" name="aperUid" onchange="hpAperSel(this.value)"><option value="${esc(me.uid)}">Yo · ${esc(me.name)} (${esc(hpRoleL(hpRole()))})${mySig()?'':' — sin firma registrada'}</option>${L.map(u=>`<option value="${esc(u.uid)}">${esc(u.name)} · ${esc(u.position||'')} (${esc(hpRoleL(hpRoleOf(u)))})${u.signature?'':' — sin firma registrada'}</option>`).join('')}</select></label>`;
+}
+function hpAperSel(uid){
+  const u=uid===me.uid?me:(usersList.find(x=>x.uid===uid)||{}),sg=hpSigOf(uid);sigInit(sg);
+  const n=$('hp-aper-note');if(n)n.innerHTML=uid===me.uid?'Firma con tu firma registrada. Es obligatoria para aperturar la hoja; el borrador no la pide.':sg?`Se usa la firma registrada de <b>${esc(u.name)}</b>. Quedará anotado que la hoja fue registrada por ti a su nombre.`:`<span class="text-amber-400"><b>${esc(u.name)}</b> no tiene firma registrada: regístrala en Admin (✏️) para poder aperturar a su nombre.</span>`;
+}
 function hpForm(id,opt){
   opt=opt||{};const h=id?hpById(id):null;if(id&&!h)return;
   if(h&&!(hpCanEdit(h)||(opt.special&&hpJefe())))return note('No tienes permiso para editar esta hoja en su estado actual.');
@@ -182,7 +194,7 @@ function hpForm(id,opt){
   const radio=(nm,val,lab,chk)=>`<label class="hp-rd"><input type="radio" name="${nm}" value="${esc(val)}" ${chk?'checked':''} ${nm==='mot'?'onchange="hpFormMot()"':nm==='modo'?'onchange="hpFormModo()"':''}><span>${esc(lab)}</span></label>`;
   // Sin asignación inicial: la hoja queda como trabajo libre; cualquier supervisor/jefe/planner la asume, designa al técnico y ambos firman el inicio
   const asig=!h||(h.status==='BORRADOR')?`<div class="fsec"><div class="fsec-h"><span>8</span>Responsable de la apertura</div>
-      <div class="hp-op"><p class="text-sm"><b>${esc(me.name)}</b> · ${esc(me.position||hpRoleL(hpRole()))} <span class="chipm">${esc(hpRoleL(hpRole()))}</span></p><p class="text-[11px] text-slate-500 mb-2">Firma con tu firma registrada. Es obligatoria para aperturar la hoja; el borrador no la pide. Al aperturar, la hoja queda <b>libre</b>: todos los supervisores, el jefe y el planner la ven en Hojas de parada y un supervisor la asume.</p>${sigBox('Firma del responsable de la apertura',1)}</div></div>`:'';
+      <div class="hp-op">${hpAperPick()}<p class="text-[11px] text-slate-500 mb-2" id="hp-aper-note">Firma con tu firma registrada. Es obligatoria para aperturar la hoja; el borrador no la pide. Al aperturar, la hoja queda <b>libre</b>: todos los supervisores, el jefe y el planner la ven en Hojas de parada y un supervisor la asume.</p>${sigBox('Firma del responsable de la apertura',1)}</div></div>`:'';
   show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${opt.special?'🔐 Modificación especial':h?'✏️ Editar':'＋ Nueva'} hoja de parada</h3><p class="text-xs text-slate-400">${HP.cod} · ${h?esc(h.num):'el código correlativo se asigna al guardar ('+fmtNum('hp',numMax('hp')+1)+')'}</p></div><button type="button" onclick="${h?`hpOpen('${h.id}')`:'tryHide()'}" class="btn bg-slate-700 !py-1" aria-label="Cerrar">✕</button></div>
   <form id="hpf" onsubmit="hpFormSave(event,'${id||''}',${opt.special?1:0})" class="space-y-3 mt-3">
    ${opt.special?`<div class="fsec" style="border-color:#f59e0b88"><label class="block text-xs text-amber-400 font-semibold">Motivo de la modificación especial *<textarea class="inp mt-1 font-normal" name="motEsp" rows="2" maxlength="300" placeholder="Queda registrado en la auditoría" required></textarea></label></div>`:''}
@@ -234,7 +246,15 @@ async function hpFormSave(ev,id,special){
   }
   if(special&&!g('motEsp'))return err('Escribe el motivo de la modificación especial.');
   const needSig=!draft&&(!old||old.status==='BORRADOR');
-  if(needSig&&!sig.drawn)return err('Falta tu firma como responsable de la apertura: usa tu firma registrada o dibújala en el recuadro blanco.');
+  let opener=null;const aperUid=g('aperUid');
+  if(needSig&&aperUid&&aperUid!==me.uid){ // apertura a nombre de otra persona (solo planner): exige la firma que esa persona tiene registrada, nunca una dibujada
+    if(!isAdmin())return err('Solo el planner puede registrar la apertura a nombre de otra persona.');
+    const u=usersList.find(x=>x.uid===aperUid&&x.active!==false);if(!u)return err('No se encontró a la persona que aperturó la hoja.');
+    if(!u.signature)return err(u.name+' no tiene firma registrada: regístrala en Admin para aperturar a su nombre.');
+    if(sig.dirty||sig.src!==u.signature)return err('Para aperturar a nombre de '+u.name+' se usa su firma registrada: vuelve a elegirla en la lista.');
+    opener={uid:u.uid,name:u.name,pos:u.position||'',role:hpRoleOf(u)};
+  }
+  if(needSig&&!sig.drawn)return err('Falta la firma del responsable de la apertura: usa la firma registrada o dibújala en el recuadro blanco.');
   const apSig=needSig?sigData():'';
   const base={...hpFromEquipo(fid),proveedor:g('proveedor'),area:g('area'),componente:g('componente'),resp:g('resp')||'EMPRESA',turnoAp:g('turnoAp')||'DIA',prioridad:g('prioridad')||'MEDIA',
     ...( (!old||hpPre(old)||special)?{fecha:g('fecha'),hora:g('hora'),horom:g('horom')===''?'':Number(g('horom'))}:{}),motivo:mot,motOtro:mot==='OTRO'?g('motOtro'):'',sintoma:HP_SINT.includes(mot)?g('sintoma'):'',
@@ -248,7 +268,7 @@ async function hpFormSave(ev,id,special){
       const acc=!!sup&&(modo==='AUTO'||sup.uid===me.uid),acts_={};acts.forEach((a,i)=>{const aid=uid('a');acts_[aid]={id:aid,n:i+1,desc:a.d,estado:'PENDIENTE',extra:false,addedBy:me.name,addedUid:me.uid,addedAt:Date.now()}});
       const h={...base,acts:acts_,modo:sup?(acc?'AUTO':'SUP'):'BANDEJA',supUid:sup?sup.uid:'',supName:sup?sup.name:'',supPos:sup?(sup.position||''):'',supAcepto:acc,tecs:[],firmas:{},relevos:{}};
       h.status=draft?'BORRADOR':hpPreStatus(h);
-      const r=await hpRun(hpCreate(h,apSig));if(!r)return;toast('✅ '+r.num+(draft?' guardada como borrador':' aperturada'));hpOpen(r.id);
+      const r=await hpRun(hpCreate(h,apSig,opener));if(!r)return;toast('✅ '+r.num+(draft?' guardada como borrador':' aperturada'));hpOpen(r.id);
     }else{
       let extraF;const patch={...base};const diff=Object.keys(base).filter(k=>JSON.stringify(base[k])!==JSON.stringify(old[k]??(Array.isArray(base[k])?[]:'')));
       if(hpPre(old)){ // actividades programadas: actualizar, agregar y quitar (solo antes de iniciar)
@@ -261,8 +281,9 @@ async function hpFormSave(ev,id,special){
         let sup=null;if(modo==='SUP')sup=techList().find(u=>u.uid===g('supUid'));else if(modo==='AUTO'&&isSup())sup=me;
         const acc=!!sup&&(modo==='AUTO'||sup.uid===me.uid);Object.assign(patch,{modo:sup?(acc?'AUTO':'SUP'):'BANDEJA',supUid:sup?sup.uid:'',supName:sup?sup.name:'',supPos:sup?(sup.position||''):'',supAcepto:acc});
         if(!draft)patch.status=hpPreStatus({...old,...patch,supUid:patch.supUid,supAcepto:patch.supAcepto});
-        if(apSig){const now=Date.now(),fid=id+'__apertura__'+now,pos=me.position||'';patch['firmas.apertura']={uid:me.uid,name:me.name,pos,role:hpRole(),at:now,fid};
-          extraF=[{col:'hp_firmas',data:clean({id:fid,hojaId:old.id,num:old.num,key:'apertura',uid:me.uid,name:me.name,pos,role:hpRole(),ts:now,data:apSig})}]}
+        if(apSig){const now=Date.now(),fid=id+'__apertura__'+now,op=opener||{uid:me.uid,name:me.name,pos:me.position||'',role:hpRole()},por=op.uid!==me.uid?{por:me.name,porUid:me.uid}:{};
+          patch['firmas.apertura']={uid:op.uid,name:op.name,pos:op.pos||'',role:op.role,at:now,fid,...por};
+          extraF=[{col:'hp_firmas',data:clean({id:fid,hojaId:old.id,num:old.num,key:'apertura',uid:op.uid,name:op.name,pos:op.pos||'',role:op.role,ts:now,data:apSig,...por})}]}
       }
       const det=(special?'MODIFICACIÓN ESPECIAL ('+g('motEsp')+') · ':'')+(old.status==='BORRADOR'&&!draft?'Aperturó la hoja desde borrador · ':'')+(diff.length?'Cambió: '+[...new Set(diff)].join(', '):'Sin cambios en los datos');
       const r=await hpRun(hpSave(id,patch,special?'MODIF_ESPECIAL':old.status==='BORRADOR'&&!draft?'APERTURA':'EDITA',det,extraF));if(r===null)return;toast('✅ Cambios guardados');hpOpen(id);
@@ -313,7 +334,7 @@ function hpDetail(keep){
   if(sc&&m.firstElementChild)m.firstElementChild.scrollTop=sc;
 }
 const hpSigCard=(h,k,title)=>{const meta=(h.firmas||{})[k],img=meta?hpSigImg(hpD.firmas,meta):'';
-  return `<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 hp-sig"><p class="text-[11px] text-slate-400 font-semibold">${title}</p>${meta?`${img?`<img src="${esc(img)}" alt="Firma de ${esc(meta.name)}" class="mt-1">`:'<p class="text-xs text-slate-500 mt-1">Cargando firma…</p>'}<p class="text-xs mt-1"><b>${esc(meta.name)}</b>${meta.pos?' · '+esc(meta.pos):''}</p><p class="text-[11px] text-slate-400">${hpTs(meta.at)}</p>`:`<p class="text-xs text-amber-400 mt-2">⏳ Pendiente de firma</p>`}</div>`};
+  return `<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 hp-sig"><p class="text-[11px] text-slate-400 font-semibold">${title}</p>${meta?`${img?`<img src="${esc(img)}" alt="Firma de ${esc(meta.name)}" class="mt-1">`:'<p class="text-xs text-slate-500 mt-1">Cargando firma…</p>'}<p class="text-xs mt-1"><b>${esc(meta.name)}</b>${meta.pos?' · '+esc(meta.pos):''}</p><p class="text-[11px] text-slate-400">${hpTs(meta.at)}</p>${meta.por?`<p class="text-[11px] text-slate-500">Registrada por ${esc(meta.por)}</p>`:''}`:`<p class="text-xs text-amber-400 mt-2">⏳ Pendiente de firma</p>`}</div>`};
 function hpTabRes(h){
   const a=h.apertura||{},acts=hpActs(h);
   return `<div class="dcard"><div class="igrid">${hpI('Código / N° parada',esc(h.num))}${hpI('Equipo',esc(h.equipoCod))}${hpI('Flota',esc(h.flota))}${hpI('Proveedor',esc(h.proveedor))}

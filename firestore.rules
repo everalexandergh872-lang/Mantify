@@ -170,7 +170,8 @@ service cloud.firestore {
     // Firmas: imagen inmutable (nunca se sobrescribe ni se borra). Nadie firma por otra persona.
     match /hp_firmas/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && request.resource.data.uid == request.auth.uid
+      // la firma de apertura puede registrarla el planner a nombre de la persona que aperturó (con la firma que ella tiene registrada)
+      allow create: if isStaff() && (request.resource.data.uid == request.auth.uid || (isAdmin() && request.resource.data.key == 'apertura' && request.resource.data.get('porUid', '') == request.auth.uid))
         && request.resource.data.data is string && request.resource.data.data.size() < 400000;
       allow update: if false;
       allow delete: if isAdmin(); // solo al eliminar la hoja completa
