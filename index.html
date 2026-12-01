@@ -40,6 +40,7 @@
     <nav id="nav" class="text-sm">
       <button id="t-dash" onclick="tab('dash')" class="btn navb"><span class="ic">📊</span><span class="lbl">Inicio</span></button>
       <button id="t-back" onclick="tab('back')" class="btn navb"><span class="ic">🔧</span><span class="lbl">Backlogs</span></button>
+      <button id="t-hp" onclick="tab('hp')" class="btn navb"><span class="ic">🛑</span><span class="lbl">Hojas de parada</span></button>
       <button id="t-pm" onclick="tab('pm')" class="btn navb"><span class="ic">🗓️</span><span class="lbl">Preventivos</span></button>
       <button id="t-plan" onclick="tab('plan')" class="btn navb" style="display:none"><span class="ic">📅</span><span class="lbl">Planificación</span></button>
       <button id="t-gr" onclick="eqnRoute='engrase';tab('gr')" class="btn navb"><span class="ic">🛢️</span><span class="lbl">Engrase<span class="m-hide"> y Neumáticos</span></span></button>
@@ -50,7 +51,7 @@
       <button id="t-adm" onclick="tab('adm')" class="btn navb"><span class="ic">⚙️</span><span class="lbl">Admin</span></button>
       <button id="t-more" type="button" onclick="sideOpen()" class="btn navb text-slate-300" aria-label="Más opciones" aria-controls="side" aria-expanded="false"><span class="ic">☰</span><span class="lbl">Más</span></button>
     </nav>
-    <div class="gsearch lap-only"><input id="gsearch" type="search" placeholder="Buscar backlog, equipo, N° RQ u OT… (Enter)" onkeydown="if(event.key==='Enter'){gSearch(this.value);this.select()}" autocomplete="off"></div>
+    <div class="gsearch lap-only"><input id="gsearch" type="search" placeholder="Buscar backlog, equipo, N° RQ, OT u hoja de parada… (Enter)" onkeydown="if(event.key==='Enter'){gSearch(this.value);this.select()}" autocomplete="off"></div>
     <div id="userbox" class="flex items-center gap-2 text-xs" style="flex-shrink:0"></div>
   </div>
 </header>
@@ -58,6 +59,7 @@
 <main class="max-w-6xl mx-auto px-3 py-4">
   <section id="v-dash" class="space-y-4"></section>
   <section id="v-back" class="hidden space-y-3"></section>
+  <section id="v-hp" class="hidden space-y-3"></section>
   <section id="v-gr" class="hidden"></section>
   <section id="v-tr" class="hidden"></section>
   <div id="eqn-host" class="hidden">
@@ -98,6 +100,9 @@
 <script src="backlog.js"></script>
 <script src="formatos.js"></script>
 <script src="f40.js"></script>
+<script src="hojas.js"></script>
+<script src="hojas-ui.js"></script>
+<script src="hojas-pdf.js"></script>
 <script src="planner.js"></script>
 <script src="eqn-host.js"></script>
 <script src="app.js"></script>

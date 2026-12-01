@@ -19,6 +19,10 @@ service cloud.firestore {
     function isAdmin() { return role() == 'admin'; }
     function isSup()   { return role() == 'supervisor' || role() == 'admin'; }
     function isStaff() { return role() != 'none'; }
+    // Jefe de mantenimiento: el planner, o un supervisor cuyo cargo dice "Jefe" (el rol de la app es el mismo: supervisor)
+    function isJefe() {
+      return isAdmin() || (role() == 'supervisor' && profile().get('position', '').lower().matches('.*jefe.*'));
+    }
 
     // Quién cerró el trabajo: solo puede quedar igual o ser uno mismo (nadie firma por otro)
     function closeUidOk() {
@@ -100,10 +104,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Contadores de numeración correlativa (BL, OT, RP, PA): cualquiera del personal toma el siguiente número; nunca retrocede ni se borra.
+    // Contadores de numeración correlativa (BL, OT, RP, PA, HP): cualquiera del personal toma el siguiente número; nunca retrocede ni se borra.
     match /counters/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && id in ['bk', 'ot', 'rp', 'pa'] && request.resource.data.n is int && request.resource.data.n > 0;
+      allow create: if isStaff() && id in ['bk', 'ot', 'rp', 'pa', 'hp'] && request.resource.data.n is int && request.resource.data.n > 0;
       allow update: if isStaff() && request.resource.data.n is int && request.resource.data.n > resource.data.n;
     }
 
@@ -111,6 +115,76 @@ service cloud.firestore {
     match /staff/{id} {
       allow read: if isStaff();
       allow write: if isAdmin();
+    }
+
+    // ====== HOJAS DE PARADA (SGG-FOR-MTTO-41) ======
+    // Hoja: todo el personal la lee (la pantalla muestra a cada técnico solo las suyas); crean técnico, supervisor y jefe;
+    // las firmas, el cambio de supervisor/técnicos y los estados finales se controlan por perfil; nunca se borra.
+    function hpHojaAbierta(hid) {
+      return hid is string && hid.matches('^[A-Za-z0-9_-]+$')
+        && !(get(/databases/$(database)/documents/hp_hojas/$(hid)).data.status in ['CERRADA', 'ANULADA']);
+    }
+    function hpEnvioOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['envios', 'updatedAt', 'updatedBy']);
+    }
+    function hpStatusOk() {
+      let n = request.resource.data.status;
+      let o = resource.data.status;
+      return n in ['BORRADOR', 'PENDIENTE_ASIGNACION', 'PENDIENTE_PROGRAMACION', 'ASIGNADA', 'PENDIENTE_INICIO', 'EN_EJECUCION', 'EN_RELEVO', 'PENDIENTE_VERIFICACION', 'FINALIZADA', 'CERRADA', 'ANULADA']
+        && (n == o
+          // solo quien la abrió anula su propio borrador (las demás anulaciones son del jefe)
+          || (n == 'ANULADA' && o == 'BORRADOR' && resource.data.apertura.uid == request.auth.uid)
+          // el técnico solo mueve estados de inicio y culminación; relevo, finalizar y cerrar son del supervisor
+          || (n != 'ANULADA' && (isSup() || n in ['PENDIENTE_ASIGNACION', 'PENDIENTE_INICIO', 'EN_EJECUCION', 'PENDIENTE_VERIFICACION'])
+              && (n != 'CERRADA' || o == 'FINALIZADA')));
+    }
+    function hpSupOk() {
+      return request.resource.data.get('supUid', '') == resource.data.get('supUid', '')
+        || request.resource.data.get('supUid', '') == request.auth.uid      // asume o acepta
+        || resource.data.get('supUid', '') == request.auth.uid              // el responsable la devuelve a la bandeja
+        || (resource.data.status == 'BORRADOR' && resource.data.apertura.uid == request.auth.uid); // quien la abre la asigna
+    }
+    function hpTecsOk() {
+      return isSup() || request.resource.data.get('tecs', []) == resource.data.get('tecs', []);
+    }
+    match /hp_hojas/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.id == id
+        && request.resource.data.status in ['BORRADOR', 'PENDIENTE_ASIGNACION', 'PENDIENTE_PROGRAMACION']
+        && request.resource.data.apertura.uid == request.auth.uid;
+      allow update: if isStaff() && (
+        hpEnvioOnly()
+        || isJefe()
+        || (!(resource.data.status in ['CERRADA', 'ANULADA']) && hpStatusOk() && hpSupOk() && hpTecsOk()));
+      allow delete: if false;
+    }
+    // Fotografías: un documento por foto. Se cargan mientras la hoja está abierta; quitar solo su autor o un supervisor.
+    match /hp_fotos/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000
+        && hpHojaAbierta(request.resource.data.hojaId);
+      allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['desc']) && hpHojaAbierta(resource.data.hojaId);
+      allow delete: if isStaff() && hpHojaAbierta(resource.data.hojaId) && (resource.data.byUid == request.auth.uid || isSup());
+    }
+    // Firmas: imagen inmutable (nunca se sobrescribe ni se borra). Nadie firma por otra persona.
+    match /hp_firmas/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 400000;
+      allow update, delete: if false;
+    }
+    // Auditoría: solo se agrega; nadie la edita ni la borra.
+    match /hp_audit/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    // Destinatarios autorizados para el envío del PDF: los define el jefe de mantenimiento o el planner.
+    match /hp_config/{id} {
+      allow read: if isStaff();
+      allow create, update: if isJefe() && id == 'destinatarios';
+      allow delete: if isAdmin();
     }
 
     // Engrase y Neumáticos (módulo integrado, carpeta eqn/): los datos van agrupados en documentos "cubeta".

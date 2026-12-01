@@ -1,0 +1,121 @@
+import asyncio, http.server, threading, functools, sys, json
+from playwright.async_api import async_playwright
+ROOT='/home/claude/mantify'
+class Q(http.server.SimpleHTTPRequestHandler):
+  def log_message(self,*a):pass
+h=functools.partial(Q,directory=ROOT)
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',8765),h);threading.Thread(target=srv.serve_forever,daemon=True).start()
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch()
+    ctx=await b.new_context(viewport={'width':390,'height':800},accept_downloads=True)
+    pg=await ctx.new_page()
+    errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
+    async def route(r):
+      u=r.request.url
+      if u.endswith('/index.html') or u.endswith('8765/'):
+        import re
+        t=open(ROOT+'/index.html',encoding='utf8').read();t=re.sub(r'\s+integrity="[^"]+"','',t)
+        return await r.fulfill(body=t,content_type='text/html')
+      if 'jspdf' in u: return await r.fulfill(path=ROOT+'/eqn/libs/jspdf.umd.min.js',content_type='text/javascript')
+      if '127.0.0.1' in u: return await r.continue_()
+      return await r.abort()
+    await ctx.route('**/*',route)
+    await pg.goto('http://127.0.0.1:8765/index.html');await pg.wait_for_timeout(1500)
+
+    OK=[];BAD=[]
+    def chk(name,cond,extra=''):
+      (OK if cond else BAD).append(name); print(('PASS ' if cond else 'FAIL ')+name+(' '+str(extra) if (extra and not cond) else ''))
+    async def ev(js): return await pg.evaluate(js)
+    await ev("""(()=>{fleet=[{id:'f1',code:'CAT-D8-01',category:'TRACTOR',brand:'CAT',model:'D8',status:'ACTIVO',name:'D8',site:'Mina',hm:0},{id:'f2',code:'KOM-HD-02',category:'CAMIÓN',brand:'KOM',model:'HD',status:'ACTIVO',name:'HD',site:'Mina',hm:0}];
+      staffList=[{uid:'t1',name:'Tec Uno',role:'tecnico',position:'Mecánico',active:true},{uid:'t2',name:'Tec Dos',role:'tecnico',position:'Mecánico',active:true},
+      {uid:'s1',name:'Sup Uno',role:'supervisor',position:'Supervisor',active:true},{uid:'s2',name:'Sup Dos',role:'supervisor',position:'Supervisor',active:true},
+      {uid:'j1',name:'Jefe Mtto',role:'supervisor',position:'Jefe de Mantenimiento',active:true}]})()""")
+    U={'t1':"{uid:'t1',name:'Tec Uno',role:'tecnico',position:'Mecánico'}",'t2':"{uid:'t2',name:'Tec Dos',role:'tecnico',position:'Mecánico'}",
+       's1':"{uid:'s1',name:'Sup Uno',role:'supervisor',position:'Supervisor'}",'s2':"{uid:'s2',name:'Sup Dos',role:'supervisor',position:'Supervisor'}",
+       'j1':"{uid:'j1',name:'Jefe Mtto',role:'supervisor',position:'Jefe de Mantenimiento'}"}
+    async def as_(u): await ev("me="+U[u]+";hpUnwatch();render()")
+    SIG="'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='"
+    H=lambda extra='': "({fleetId:'f1',equipoCod:'CAT-D8-01',flota:'TRACTOR',proveedor:'',area:'Taller',componente:'Motor',resp:'EMPRESA',turnoAp:'DIA',prioridad:'ALTA',fecha:'2026-11-30',hora:'08:00',horom:1000,motivo:'MCI',motOtro:'',sintoma:'Fuga de aceite',sistemas:['MOTOR'],sisOtro:'',descripcion:'Cambio de sello',recs:['Revisar torque'],obs:'',acts:{a1:{id:'a1',n:1,desc:'Drenar aceite',estado:'PENDIENTE'},a2:{id:'a2',n:2,desc:'Cambiar sello',estado:'PENDIENTE'}},tecs:[],firmas:{},relevos:{},"+extra+"})"
+    # 1 apertura por técnico en bandeja
+    await as_('t1')
+    r=await ev("hpCreate("+H("modo:'BANDEJA',supUid:'',supName:'',supAcepto:false,status:'PENDIENTE_ASIGNACION'")+").then(h=>h.id)")
+    chk('apertura técnico -> código HP-',str(r).startswith('HP-'),r); hid=r
+    r2=await ev("hpCreate("+H("modo:'BANDEJA',supUid:'',supName:'',supAcepto:false,status:'PENDIENTE_ASIGNACION'")+").then(h=>h.id)")
+    chk('correlativo distinto',r2!=hid and r2>hid,(hid,r2))
+    chk('técnico no puede asumir', (await ev("isSup()"))==False)
+    # 2 dos supervisores compiten: el 1° toma, el 2° es rechazado
+    await as_('s1'); await ev(f"hpClaim('{hid}')")
+    st=await ev(f"hpById('{hid}')"); chk('sup1 asume -> PENDIENTE_PROGRAMACION',st['status']=='PENDIENTE_PROGRAMACION' and st['supUid']=='s1',st['status'])
+    await as_('s2'); await ev(f"hpClaim('{hid}')")
+    st=await ev(f"hpById('{hid}')"); chk('sup2 no puede quitársela',st['supUid']=='s1')
+    # hoja 2: asignada a s1 modo SUP directa por jefe
+    await as_('s1')
+    # 3 programación
+    bad=await ev(f"hpSaveProg('{hid}',{{tecs:[],fecha:'2026-11-30',turno:'DIA'}}).then(()=>hpById('{hid}').status)")
+    chk('programar sin técnico no avanza',bad=='PENDIENTE_PROGRAMACION',bad)
+    await ev(f"hpSaveProg('{hid}',{{tecs:[{{uid:'t1',name:'Tec Uno'}},{{uid:'t1',name:'Tec Uno'}}],fecha:'2026-11-30',turno:'DIA'}})")
+    st=await ev(f"hpById('{hid}')"); chk('programada -> ASIGNADA, técnicos sin duplicar',st['status']=='ASIGNADA' and len(st['tecs'])==1,st['status'])
+    # 4 firmas inicio: orden sup luego tec; estado intermedio
+    await as_('t2'); await ev(f"hpSign('{hid}','ini_tec',{SIG})")
+    chk('técnico no asignado no firma',(await ev(f"hpById('{hid}').firmas.ini_tec"))is None or not await ev(f"!!hpById('{hid}').firmas.ini_tec"))
+    await as_('s1'); await ev(f"hpSign('{hid}','ini_sup',{SIG})")
+    st=await ev(f"hpById('{hid}')"); chk('1 firma -> PENDIENTE_INICIO',st['status']=='PENDIENTE_INICIO',st['status'])
+    await as_('t1'); await ev(f"hpSign('{hid}','ini_tec',{SIG})")
+    st=await ev(f"hpById('{hid}')"); chk('2 firmas -> EN_EJECUCION',st['status']=='EN_EJECUCION' and st['inicioReal'],st['status'])
+    # 5 actividades
+    await ev(f"hpSaveAct('{hid}',{{id:'a1',desc:'Drenar aceite',estado:'EJECUTADA',ini:'2026-11-30T08:10',fin:'2026-11-30T09:00',resp:{{uid:'t1',name:'Tec Uno'}},obs:'ok'}})")
+    chk('act sin justificar NO_EJECUTADA rechazada',await ev(f"hpSaveAct('{hid}',{{id:'a9',desc:'x',estado:'NO_EJECUTADA'}})")==False)
+    await ev(f"hpSaveAct('{hid}',{{id:'a2',desc:'Cambiar sello',estado:'PARCIAL',ini:'2026-11-30T09:10',obs:'falta torque'}})")
+    await ev(f"hpSaveAct('{hid}',{{id:'a3',desc:'Limpieza adicional',estado:'EN_PROCESO',ini:'2026-11-30T09:30'}})")
+    st=await ev(f"hpById('{hid}')"); chk('3 actividades, 1 añadida marcada extra',len(st['acts'])==3 and st['acts']['a3']['extra'],list(st['acts']))
+    # fotos
+    await ev("""(async()=>{const mk=(c)=>new Promise(r=>{const k=document.createElement('canvas');k.width=1600;k.height=900;const x=k.getContext('2d');x.fillStyle=c;x.fillRect(0,0,1600,900);k.toBlob(b=>r(new File([b],'f.jpg',{type:'image/jpeg'})),'image/jpeg')});
+      window.__f=[await mk('#c33'),await mk('#3c3'),await mk('#33c')]})()""")
+    await ev(f"hpWatchLocal=hpWatchLocal;hpW={{id:'{hid}',un:[]}}")
+    await ev(f"hpAddPhotos('{hid}','a1','ANTES',[__f[0],__f[1]])")
+    await ev(f"hpAddPhotos('{hid}','a1','DESPUES',[__f[2]])")
+    await ev(f"hpAddPhotos('{hid}','a2','ANTES',__f)")
+    n=await ev("hpD.fotos.length"); chk('6 fotos guardadas por separado',n==6,n)
+    chk('fotos comprimidas (<900KB y 1280px)',await ev("hpD.fotos.every(f=>f.data.length<900000)"))
+    chk('foto con fecha y usuario',await ev("hpD.fotos.every(f=>f.ts&&f.by&&f.byUid)"),await ev("hpD.fotos[0]"))
+    await as_('t2'); b4=await ev("hpD.fotos.length"); await ev(f"hpAddPhotos('{hid}','a1','ANTES',[__f[0]])"); chk('técnico ajeno no sube fotos',await ev("hpD.fotos.length")==b4)
+    # 6 relevo
+    await as_('s1')
+    rid=await ev(f"hpRelevoCrear('{hid}',{{condEquipo:'Parado, sello cambiado a medias',seguridad:'Bloqueo LOTO activo',obs:'',recom:'Torquear',sig:{SIG}}},[])")
+    st=await ev(f"hpById('{hid}')"); chk('relevo -> EN_RELEVO',st['status']=='EN_RELEVO' and rid,st['status'])
+    await as_('s1'); await ev(f"hpRelevoRecibir('{hid}','{rid}',{{tecs:[{{uid:'t2',name:'Tec Dos'}}],turno:'NOCHE',sig:{SIG}}})")
+    chk('el mismo sup no recibe su relevo',(await ev(f"hpById('{hid}').status"))=='EN_RELEVO')
+    await as_('s2'); await ev(f"hpRelevoRecibir('{hid}','{rid}',{{tecs:[{{uid:'t2',name:'Tec Dos'}}],turno:'NOCHE',sig:{SIG},obs:'recibido'}})")
+    st=await ev(f"hpById('{hid}')"); chk('recibe -> EN_EJECUCION mismo código, sup2, turno NOCHE',st['status']=='EN_EJECUCION' and st['supUid']=='s2' and st['turno']=='NOCHE' and st['id']==hid,st)
+    chk('historial relevo conservado',st['relevos'][rid]['estado']=='RECIBIDO' and st['relevos'][rid]['supSal']['uid']=='s1')
+    # 7 cierre
+    await as_('t2')
+    await ev(f"hpSaveAct('{hid}',{{id:'a2',desc:'Cambiar sello',estado:'EJECUTADA',ini:'2026-11-30T21:00',fin:'2026-11-30T22:00',resp:{{uid:'t2',name:'Tec Dos'}}}})")
+    await ev(f"hpSaveAct('{hid}',{{id:'a3',desc:'Limpieza adicional',estado:'NO_EJECUTADA',just:'Sin material'}})")
+    await ev(f"hpSign('{hid}','fin_tec',{SIG},{{cierre:{{fecha:'2026-11-30',hora:'22:30',horom:1003,obs:'listo'}}}})")
+    st=await ev(f"hpById('{hid}')"); chk('técnico culmina -> PENDIENTE_VERIFICACION',st['status']=='PENDIENTE_VERIFICACION',st['status'])
+    await as_('s2'); await ev(f"hpSign('{hid}','fin_sup',{SIG},{{verifOk:true,obs:'ok'}})")
+    st=await ev(f"hpById('{hid}')"); chk('verifica -> FINALIZADA',st['status']=='FINALIZADA',st['status'])
+    await ev(f"hpCerrar('{hid}')")
+    st=await ev(f"hpById('{hid}')"); chk('cierra -> CERRADA con fecha',st['status']=='CERRADA' and st['cerradaAt'],st['status'])
+    await ev(f"hpSaveAct('{hid}',{{id:'a1',desc:'cambio',estado:'EJECUTADA',ini:'2026-11-30T08:10',fin:'2026-11-30T09:00'}})")
+    chk('hoja cerrada no admite cambios',(await ev(f"hpById('{hid}').acts.a1.desc"))=='Drenar aceite')
+    nf=await ev("hpLsGet('hp_firmas').length"); chk('firmas guardadas (4 inicio/cierre + 2 relevo)=6',nf==6,nf)
+    na=await ev("hpLsGet('hp_audit').length"); chk('auditoría registrada',na>=18,na)
+    # anulación: solo jefe
+    await as_('s1'); await ev(f"hpAnular('{r2}','x')"); chk('supervisor común no anula',(await ev(f"hpById('{r2}').status"))=='PENDIENTE_ASIGNACION')
+    await as_('j1'); await ev(f"hpAnular('{r2}','Duplicada')"); chk('jefe anula',(await ev(f"hpById('{r2}').status"))=='ANULADA')
+    # PDF
+    P=await ev(f"(async()=>{{const h=hpById('{hid}');const P=await hpPdf(h);const b=new Uint8Array(await P.blob.arrayBuffer());return {{pages:P.pages,name:P.name,size:b.length,b64:btoa(String.fromCharCode(...b.slice(0,8)))}}}})()")
+    chk('PDF generado',P['pages']>=3 and P['size']>5000,P)
+    pdf=await ev(f"(async()=>{{const P=await hpPdf(hpById('{hid}'));const b=new Uint8Array(await P.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}})()")
+    import base64;open('/tmp/hp.pdf','wb').write(base64.b64decode(pdf)); print('PDF pages',P['pages'])
+    # UI: panel y detalle en móvil
+    await as_('j1'); await ev("tab('hp')"); await pg.wait_for_timeout(400); await pg.screenshot(path='/tmp/hp_panel.png',full_page=True)
+    await ev(f"hpOpen('{hid}')"); await pg.wait_for_timeout(500); await pg.screenshot(path='/tmp/hp_det.png')
+    await ev("hide()"); await ev("hpForm()"); await pg.wait_for_timeout(400); await pg.screenshot(path='/tmp/hp_form.png')
+    print('SUMMARY',len(OK),'ok',len(BAD),'fail',BAD)
+    print('PAGE ERRORS',[e for e in errs if 'ERR_FAILED' not in e and 'firebase' not in e])
+    await b.close()
+asyncio.run(main())

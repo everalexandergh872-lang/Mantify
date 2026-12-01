@@ -49,4 +49,28 @@ await t('técnico NO crea reporte ya aprobado',assertFails(setDoc(doc(db('tec'),
 await t('otro supervisor NO aprueba (no asignado)',assertFails(updateDoc(doc(db('sup2'),'stops/r1'),{vb:{st:'APROBADO',uid:'sup2'}})));
 await t('supervisor asignado sí aprueba',assertSucceeds(updateDoc(doc(db('sup'),'stops/r1'),{vb:{st:'APROBADO',uid:'sup',name:'Sup'}})));
 await t('técnico edita y vuelve a pendiente',assertSucceeds(updateDoc(doc(db('tec'),'stops/r1'),{obs:'x',vb:{st:'PENDIENTE',uid:'sup',name:'Sup'}})));
+console.log(ok.join('\n'));
+
+// ---- Hojas de parada (hp_*) ----
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  await setDoc(doc(d,'users/jefe'),{role:'supervisor',position:'Jefe de Mantenimiento',active:true});
+  await setDoc(doc(d,'hp_hojas/HP-0001'),{id:'HP-0001',status:'PENDIENTE_ASIGNACION',apertura:{uid:'tec'},supUid:'',tecs:[]});
+  await setDoc(doc(d,'hp_hojas/HP-0002'),{id:'HP-0002',status:'CERRADA',apertura:{uid:'tec'},supUid:'sup',tecs:[]});});
+const hojaNueva={id:'HP-0009',status:'PENDIENTE_ASIGNACION',apertura:{uid:'tec'},supUid:'',tecs:[]};
+await t('hp: técnico abre hoja a su nombre',assertSucceeds(setDoc(doc(db('tec'),'hp_hojas/HP-0009'),hojaNueva)));
+await t('hp: nadie abre hoja a nombre de otro',assertFails(setDoc(doc(db('tec'),'hp_hojas/HP-0008'),{...hojaNueva,id:'HP-0008',apertura:{uid:'sup'}})));
+await t('hp: no se crea ya EN_EJECUCION',assertFails(setDoc(doc(db('tec'),'hp_hojas/HP-0007'),{...hojaNueva,id:'HP-0007',status:'EN_EJECUCION'})));
+await t('hp: supervisor asume la hoja',assertSucceeds(updateDoc(doc(db('sup'),'hp_hojas/HP-0001'),{supUid:'sup',status:'PENDIENTE_PROGRAMACION'})));
+await t('hp: otro supervisor no se la quita',assertFails(updateDoc(doc(db('sup2'),'hp_hojas/HP-0001'),{supUid:'sup2'})));
+await t('hp: técnico no cierra hoja',assertFails(updateDoc(doc(db('tec'),'hp_hojas/HP-0001'),{status:'CERRADA'})));
+await t('hp: hoja cerrada no se modifica',assertFails(updateDoc(doc(db('sup'),'hp_hojas/HP-0002'),{obs:'x'})));
+await t('hp: hoja nunca se borra',assertFails(deleteDoc(doc(db('jefe'),'hp_hojas/HP-0001'))));
+await t('hp: firma propia se guarda',assertSucceeds(setDoc(doc(db('tec'),'hp_firmas/f1'),{id:'f1',hojaId:'HP-0001',uid:'tec',data:'data:image/png;base64,AAA'})));
+await t('hp: nadie firma por otro',assertFails(setDoc(doc(db('tec'),'hp_firmas/f2'),{id:'f2',hojaId:'HP-0001',uid:'sup',data:'x'})));
+await t('hp: firma inmutable',assertFails(updateDoc(doc(db('tec'),'hp_firmas/f1'),{data:'y'})));
+await t('hp: foto en hoja abierta',assertSucceeds(setDoc(doc(db('tec'),'hp_fotos/p1'),{id:'p1',hojaId:'HP-0001',byUid:'tec',data:'data:image/jpeg;base64,AAA'})));
+await t('hp: foto en hoja cerrada rechazada',assertFails(setDoc(doc(db('tec'),'hp_fotos/p2'),{id:'p2',hojaId:'HP-0002',byUid:'tec',data:'x'})));
+await t('hp: auditoría solo se agrega',assertFails(updateDoc(doc(db('tec'),'hp_audit/a1'),{det:'x'})));
+await t('hp: destinatarios solo el jefe',assertFails(setDoc(doc(db('sup'),'hp_config/destinatarios'),{list:[]})));
+await t('hp: jefe define destinatarios',assertSucceeds(setDoc(doc(db('jefe'),'hp_config/destinatarios'),{list:[]})));
 console.log(ok.join('\n'));await env.cleanup();

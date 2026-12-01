@@ -569,3 +569,26 @@ html.light .eqa:hover{background:#f1f5f9}
  #v-pm>div:first-child>#bt-pm{grid-column:1/-1}
 }
 html:not(.light) .donut svg>circle:first-child{stroke:#334155} /* anillo base visible cuando no hay datos */
+
+/* ===== Hojas de parada (SGG-FOR-MTTO-41) ===== */
+.hp-filt{display:grid;gap:.5rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:640px){.hp-filt{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1024px){.hp-filt{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.hp-rd{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-size:13px;font-weight:600;padding:.4rem .65rem;border:1px solid #334155;border-radius:.5rem;background:rgba(15,23,42,.35);min-height:40px}
+.hp-rd input{width:20px;height:20px;accent-color:#f59e0b;flex:none}
+.hp-rd:has(input:checked){border-color:#f59e0b;background:rgba(245,158,11,.14)}
+.hp-rd small{font-weight:400;color:#94a3b8}
+.hp-step{display:flex;gap:.25rem;overflow-x:auto;padding:.25rem 0;scrollbar-width:none}.hp-step::-webkit-scrollbar{display:none}
+.hp-s{flex:1 0 auto;min-width:5.4rem;text-align:center;font-size:11px;padding:.35rem .4rem;border-radius:.5rem;border:1px solid #334155;color:#94a3b8;background:rgba(15,23,42,.35)}
+.hp-s.done{color:#34d399;border-color:#10b98155;background:#10b9811a}.hp-s.cur{color:#0f172a;background:#f59e0b;border-color:#f59e0b;font-weight:700}
+.hp-act{border:1px solid #334155;border-radius:.85rem;padding:.75rem;background:rgba(15,23,42,.35)}
+.hp-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.5rem}
+.hp-ph img{width:100%;height:5.5rem;object-fit:cover;border-radius:.4rem;border:1px solid #475569;cursor:zoom-in;background:#0f172a}
+.hp-sig img{background:#fff;border-radius:.4rem;padding:2px;height:3.6rem;object-fit:contain;max-width:100%}
+.hp-tl{border-left:2px solid #334155;margin-left:.4rem;padding-left:.8rem}
+.hp-tl>div{position:relative;padding-bottom:.75rem}
+.hp-tl>div::before{content:'';position:absolute;left:-1.1rem;top:.35rem;width:.55rem;height:.55rem;border-radius:50%;background:#f59e0b}
+html.light .hp-rd,html.light .hp-act,html.light .hp-s{background:#f8fafc;border-color:#d5dce6}
+html.light .hp-s.done{color:#047857;background:#d1fae5;border-color:#6ee7b7}html.light .hp-s.cur{color:#0f172a}
+html.light .hp-rd:has(input:checked){background:#fef3c7;border-color:#f59e0b}
+html.light .hp-ph img{border-color:#cbd5e1;background:#fff}

@@ -55,15 +55,15 @@ const monEnd=m=>{const [y,mo]=m.split('-').map(Number);return fmtISO(new Date(y,
 
 /* ---------- Menú lateral (laptop) y buscador ---------- */
 const SIDE=[['General',[['dash','📊','Dashboard']]],
-  ['Backlogs',[['back:list','🔧','Backlogs'],['back:mis','📋','Mis OT'],['back:board','🗂️','Tablero'],['back:req','📦','Repuestos y servicios'],['back:ot','📄','Órdenes de trabajo'],['back:fal','⚠️','Fallas recurrentes']]],
-  ['Mantenimiento',[['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
+  ['Backlogs',[['back:list','🔧','Backlogs'],['back:mis','📋','Mis OT'],['back:board','🗂️','Tablero'],['back:req','📦','Repuestos y servicios'],['back:fal','⚠️','Fallas recurrentes']]],
+  ['Mantenimiento',[['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
   ['Gestión',[['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;
   const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
   const vis=k=>{const t=$('t-'+k.split(':')[0]);return !t||t.style.display!=='none'};
   const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','req','ot','fal','mis'].includes(bkSub)))};
-  const mo=misOpen().length,bd=k=>k==='back:mis'&&mo?`<span class="sbdg" style="background:#d97706">${mo}</span>`:k==='back:list'&&venc?`<span class="sbdg">${venc}</span>`:k==='sup'&&val?`<span class="sbdg" style="background:#7e22ce">${val}</span>`:'';
+  const mo=misOpen().length,bd=k=>k==='back:mis'&&mo?`<span class="sbdg" style="background:#d97706">${mo}</span>`:k==='back:list'&&venc?`<span class="sbdg">${venc}</span>`:k==='sup'&&val?`<span class="sbdg" style="background:#7e22ce">${val}</span>`:k==='hp'&&hpBadge()?`<span class="sbdg" style="background:#d97706">${hpBadge()}</span>`:'';
   s.innerHTML=`<div class="side-brand">${SYM(34)}<div class="min-w-0"><b>mantify</b><span>Control de mantenimiento</span></div></div>
   <button type="button" class="side-new" onclick="openBack()">＋ Nuevo backlog</button>
   <nav class="side-nav">${SIDE.map(([g,items])=>{const it=items.filter(([k])=>vis(k));return it.length?`<p class="side-g">${g}</p>`+it.map(([k,ic,l])=>`<button type="button" class="side-i${act(k)?' on':''}" onclick="sideGo('${k}')"><span class="side-ic">${ic}</span><span class="side-l">${l}</span>${bd(k)}</button>`).join(''):''}).join('')}</nav>
@@ -80,13 +80,14 @@ function bkGo(sub,st){bkSub=sub||'list';if(st!=null){bkF.st=st;bkF.venc=false}if
 function gSearch(v){
   v=(v||'').trim();if(!v)return;const q=v.toLowerCase(),e=fleet.find(x=>String(x.code).toLowerCase()===q);
   if(e){openEquip(e.id);return}
+  const hp=(typeof hojas!=='undefined'?hojas:[]).find(x=>String(x.num||'').toLowerCase()===q);if(hp){tab('hp');hpOpen(hp.id);return}
   const b=backlogs.find(x=>String(x.id).toLowerCase()===q||String(x.num||'').toLowerCase()===q||(x.ot&&String(x.ot.num).toLowerCase()===q));if(b){bkDetail(b.id);return}
   bkF.q=v;bkF.st='';bkGo('list');
 }
 
 /* ---------- Vista Backlogs ---------- */
 let bkSub='list',bkF={q:'',st:'',pr:'',sy:'',fa:'',venc:false},bkDetId=null,bkView='list';
-const BK_SUBS=[['list','🔧 Backlogs'],['mis','📋 Mis OT'],['board','🗂️ Tablero'],['req','📦 Repuestos y servicios'],['ot','📄 Órdenes de trabajo'],['fal','⚠️ Fallas recurrentes']];
+const BK_SUBS=[['list','🔧 Backlogs'],['mis','📋 Mis OT'],['board','🗂️ Tablero'],['req','📦 Repuestos y servicios'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
 function bkSet(k,v){bkF[k]=k==='venc'?!bkF.venc:v;renderBack()}
 function bkFiltered(){
   const s=nk(bkF.q);

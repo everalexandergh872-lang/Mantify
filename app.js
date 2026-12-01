@@ -16,7 +16,7 @@ const badge=(m,k)=>`<span class="bdg ${m[k]||''}">${esc(STL[k]||k.replace(/_/g,'
 function field(n,l,v='',x='',t='text'){return `<label class="block text-xs text-slate-400 font-semibold">${l}<input class="inp mt-1 font-normal" name="${n}" type="${t}" value="${esc(v)}" maxlength="500" ${x}></label>`}
 function sel(n,l,o,v){return `<label class="block text-xs text-slate-400 font-semibold">${l}<select class="inp mt-1 font-normal" name="${n}">${o.map(x=>{const [a,b]=Array.isArray(x)?x:[x,x];return `<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`}).join('')}</select></label>`}
 function show(h,w){const m=$('modal');m.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-4" style="${w?'max-width:'+w:''}">${h}</div>`;m.classList.remove('hidden');m.classList.add('flex');document.body.style.overflow='hidden';_mDirty=false}
-function hide(){const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');document.body.style.overflow='';_mDirty=false;const c=$('m-conf');if(c)c.remove()}
+function hide(){const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');document.body.style.overflow='';_mDirty=false;const c=$('m-conf');if(c)c.remove();if(window.hpOnHide)hpOnHide()}
 /* ---------- Cierre seguro del modal: un clic fuera no borra lo que ya se escribió ---------- */
 let _mDirty=false,_mDown=null;
 ['input','change'].forEach(t=>document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('#modal'))_mDirty=true},true));
@@ -88,12 +88,12 @@ function putMany(col,list){
   const a=getStore(col);list.forEach(o=>{const i=a.findIndex(x=>x.id===o.id);i>=0?a[i]=o:a.push(o)});lsSet(col,a);render();return Promise.resolve();
 }
 /* ---------- Numeración correlativa automática (BL- backlogs · OT- órdenes de trabajo · RP- reporte de paradas · PA- N° de parada de la OT) ---------- */
-const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-'},loadedCols=new Set();
+const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-'},loadedCols=new Set();
 const numOf=(k,s)=>{const m=new RegExp('^'+NUM[k]+'(\\d+)$').exec(String(s||''));return m?+m[1]:0};
 const fmtNum=(k,n)=>NUM[k]+String(n).padStart(4,'0');
 const bkNo=b=>b?(b.num||b.id):'',pmOt=p=>p?(p.otNum||'OT-P'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
 function numMax(k){let n=0;const f=v=>{n=Math.max(n,numOf(k,v))};
-  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='pa')backlogs.forEach(b=>f(b.ot&&b.ot.parada));else if(k==='rp')sps.forEach(s=>f(s.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
+  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa')backlogs.forEach(b=>f(b.ot&&b.ot.parada));else if(k==='rp')sps.forEach(s=>f(s.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
   return n}
 // Reserva `cant` números seguidos. Un contador en Firestore (counters/{tipo}) evita que dos equipos tomen el mismo número;
 // sin conexión o sin la regla publicada, continúa desde el mayor número ya registrado.
@@ -136,7 +136,7 @@ function tab(t){
   if(t==='tr'){eqnRoute='neumaticos';t='gr'} // Engrase y Neumáticos es un solo apartado
   if($('t-'+t).style.display==='none')t='dash';
   cur=t;
-  for(const k of['dash','back','pm','plan','gr','tr','rep','fleet','sup','adm']){
+  for(const k of['dash','back','hp','pm','plan','gr','tr','rep','fleet','sup','adm']){
     $('v-'+k).classList.toggle('hidden',k!==t);
     $('t-'+k).className='btn navb '+(k===t?'bg-amber-500 text-slate-950':'text-slate-300 hover:bg-slate-700');
   }
@@ -149,7 +149,7 @@ function tab(t){
 function navEdge(){const n=$('nav');n.classList.toggle('more-r',n.scrollLeft+n.clientWidth<n.scrollWidth-4)}
 $('nav').addEventListener('scroll',navEdge,{passive:true});addEventListener('resize',navEdge);
 function renderDash(){if(isAdmin())renderDashAdm();else if(isSup())renderDashSup();else renderDashTec()}
-function render(){ renderSide();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
+function render(){ renderSide();hpRenderAll();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
   if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='rep')renderRep();else renderFleet(); supBadge() }
 function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
   $('t-sup').innerHTML='<span class="ic">🛡️'+(n?`<span class="bdg" style="border-width:1px;background:#7e22ce;color:#fff;border-color:#7e22ce;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Supervisor</span>'}
@@ -160,7 +160,7 @@ function bars(counts,colors,total){
   return Object.keys(counts).map(k=>{const n=counts[k],p=total?Math.round(n/total*100):0;
     return `<div><div class="flex justify-between text-xs mb-1"><span>${STL[k]||k.replace(/_/g,' ')}</span><span class="text-slate-400">${n} (${p}%)</span></div><div class="bg-slate-900 h-2 rounded-full overflow-hidden"><div class="${colors[k]} h-full" style="width:${p}%"></div></div></div>`}).join('');
 }
-function renderDashAdm(){$('v-dash').innerHTML=f40Dash()+misCard()+dashBk()+dashOther()}
+function renderDashAdm(){$('v-dash').innerHTML=f40Dash()+hpDashCard()+misCard()+dashBk()+dashOther()}
 
 function pmActs(p){return `${p.status==='PROGRAMADO'?`<button onclick="openClosePm('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar OT</button>`:''}
       <button onclick="makePdfPm('${p.id}')" title="Orden de trabajo PDF" class="btn bg-slate-700 !py-1">📄 OT</button><button onclick="openDetailPm('${p.id}')" class="btn bg-slate-700 !py-1">👁️</button>${sup(`<button onclick="openPm('${p.id}')" class="btn bg-slate-700 !py-1">✏️</button>`)}${(isAdmin()&&(p.status==='COMPLETADO'||p.status==='PENDIENTE_VALIDACION'))?`<button onclick="reopen('preventive','${p.id}')" title="Reabrir" class="btn bg-slate-700 !py-1">↩️</button>`:''}${adm(`<button onclick="delPm('${p.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}`}
@@ -995,9 +995,9 @@ const bkOpenSorted=()=>backlogs.filter(bkOpen).sort((a,b)=>(!!(b.rejectNote&&b.s
 const pmSoon=()=>pms.filter(p=>p.status==='PROGRAMADO'&&p.scheduledDate&&daysTo(p.scheduledDate)<=7).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
 function renderDashTec(){
   const wait=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&b.closeUid===me.uid).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION'&&p.closeUid===me.uid).length;
-  $('v-dash').innerHTML=dashHello()+misCard()+dashQuick()+dashKpis()+(wait?`<div class="bg-violet-500/10 border border-violet-500/30 rounded-xl p-3 text-sm text-violet-300">⏳ Tienes ${wait} cierre(s) esperando validación del supervisor.</div>`:'')+dashPend();
+  $('v-dash').innerHTML=dashHello()+hpDashCard()+misCard()+dashQuick()+dashKpis()+(wait?`<div class="bg-violet-500/10 border border-violet-500/30 rounded-xl p-3 text-sm text-violet-300">⏳ Tienes ${wait} cierre(s) esperando validación del supervisor.</div>`:'')+dashPend();
 }
-function renderDashSup(){$('v-dash').innerHTML=f40Dash()+misCard()+dashBk()+dashOther()}
+function renderDashSup(){$('v-dash').innerHTML=f40Dash()+hpDashCard()+misCard()+dashBk()+dashOther()}
 
 /* ---------- Registro rápido (+) ---------- */
 function quickAdd(){
@@ -1424,7 +1424,7 @@ function applyRole(){
 }
 function startApp(){
   hideLogin();applyRole();if(me.uid!=='local')toast('👋 Bienvenido(a), '+String(me.name).split(' ')[0]);
-  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>backlogs=d.map(bkNorm));listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>sps=d);
+  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>backlogs=d.map(bkNorm));listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>sps=d);listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);
   if(db)unsubs.push(db.collection('users').doc(me.uid).onSnapshot(d=>{if(!d.exists||d.data().active===false){nextLoginMsg='Tu acceso fue desactivado.';logout(true);return}
     const p=d.data();me.name=p.name||me.name;me.position=p.position||'';me.signature=p.signature||'';applyRole()},e=>console.error(e)));
   let lastPend=0;staffListen();
