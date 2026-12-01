@@ -52,7 +52,7 @@ const HP_AE={
 const HP_PR=['ALTA','MEDIA','BAJA'];
 const HP_PR_C={ALTA:'#ef4444',MEDIA:'#f59e0b',BAJA:'#60a5fa'};
 const HP_FIRMAS={ // quién firma cada recuadro del bloque "CONTROL DE INICIO Y CIERRE"
-  ini_tec:'Inicio · responsable de la apertura (técnico)',ini_sup:'V°B° Jefe / Supervisor · inicio',
+  apertura:'Apertura · responsable de la apertura',ini_tec:'Inicio · recepción y conformidad (técnico)',ini_sup:'V°B° Jefe / Supervisor · inicio',
   fin_tec:'Cierre · responsable de la conclusión (técnico)',fin_sup:'V°B° Jefe / Supervisor · cierre'};
 
 /* ---------- Datos en memoria ---------- */
@@ -173,21 +173,24 @@ function hpActErrors(h){
 }
 
 /* ---------- Creación y numeración ---------- */
-async function hpCreate(h){
+async function hpCreate(h,apSig){
   const num=(await takeNums('hp'))[0];h={...h,id:num,num};
   const ap={at:Date.now(),uid:me.uid,name:me.name,pos:me.position||'',role:hpRole()};
+  // firma del responsable de la apertura (la registrada en su perfil): queda como hp_firmas con clave 'apertura'
+  let fx=null;if(apSig){const fid=num+'__apertura__'+ap.at;fx=clean({id:fid,hojaId:num,num,key:'apertura',uid:me.uid,name:me.name,pos:me.position||'',role:hpRole(),ts:ap.at,data:apSig});
+    h={...h,firmas:{...(h.firmas||{}),apertura:{uid:me.uid,name:me.name,pos:me.position||'',role:hpRole(),at:ap.at,fid}}}}
   h={...h,apertura:ap,createdAt:Date.now(),createdBy:me.name,updatedAt:Date.now(),updatedBy:me.name};
   h=clean(h);const au=hpAuditDoc(h,'CREA','Hoja '+num+' creada ('+HP_ST[h.status].l+')');
   if(hpOnline()){
     const ref=hpRef(num);
-    try{await db.runTransaction(async t=>{const d=await t.get(ref);if(d.exists)throw hpErr('DUP');t.set(ref,h);t.set(db.collection('hp_audit').doc(au.id),au)})}
+    try{await db.runTransaction(async t=>{const d=await t.get(ref);if(d.exists)throw hpErr('DUP');t.set(ref,h);t.set(db.collection('hp_audit').doc(au.id),au);if(fx)t.set(db.collection('hp_firmas').doc(fx.id),fx)})}
     catch(e){
       if(e&&e.hp&&e.message==='DUP')throw hpErr('El código '+num+' ya existe (otro usuario lo creó al mismo tiempo). Vuelve a guardar para tomar el siguiente número.');
       if(e&&e.code==='permission-denied')throw hpErr('No tienes permiso para crear hojas de parada. Pide al planner publicar las reglas de Firestore actualizadas.');
       // sin conexión: se guarda en la cola local de Firestore y se envía al reconectar (el código es el id del documento: no se duplica)
-      const b=db.batch();b.set(ref,h);b.set(db.collection('hp_audit').doc(au.id),au);await b.commit();
+      const b=db.batch();b.set(ref,h);b.set(db.collection('hp_audit').doc(au.id),au);if(fx)b.set(db.collection('hp_firmas').doc(fx.id),fx);await b.commit();
     }
-  }else{if(hojas.some(x=>x.id===num))throw hpErr('El código '+num+' ya existe.');hojas.push(h);hpLsSet('hp_hojas',hojas);const a=hpLsGet('hp_audit');a.push(au);hpLsSet('hp_audit',a);render()}
+  }else{if(hojas.some(x=>x.id===num))throw hpErr('El código '+num+' ya existe.');hojas.push(h);hpLsSet('hp_hojas',hojas);const a=hpLsGet('hp_audit');a.push(au);hpLsSet('hp_audit',a);if(fx){const fs=hpLsGet('hp_firmas');fs.push(fx);hpLsSet('hp_firmas',fs)}render()}
   return h;
 }
 // el formato pide el código del equipo y la flota: se completan solos desde la flota registrada

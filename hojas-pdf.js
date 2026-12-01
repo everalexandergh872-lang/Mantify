@@ -80,12 +80,15 @@ function hpPdfBody(K,h,D,logo){
   two('FECHA',fmtD(h.fecha),'FECHA DE CIERRE',c.fecha?fmtD(c.fecha):'');
   two('HORA',h.hora||'','HORA DE CIERRE',c.hora||'');
   two('HORÓMETRO',h.horom!==''&&h.horom!=null?fmtH(h.horom):'','HORÓMETRO FINAL',c.horom!==''&&c.horom!=null?fmtH(c.horom):'');
-  two('RESPONSABLE',itec?itec.name:hpTecs(h),'RESPONSABLE',ftec?ftec.name:'');
-  two('CARGO',itec?(itec.pos||hpRoleL(itec.role)):((h.tecs||[])[0]||{}).pos||'','CARGO',ftec?(ftec.pos||hpRoleL(ftec.role)):'');
-  const y1=K.y(),hf=K.row([lab('FIRMA:',.14),{v:itec?'':'ESPACIO PARA FIRMA',w:.34,al:'center',fc:[150,155,165],sz:6.6},gp,lab('FIRMA:',.14),{v:ftec?'':'ESPACIO PARA FIRMA',w:.34,al:'center',fc:[150,155,165],sz:6.6}],22);
-  if(itec&&img('ini_tec'))K.fit(img('ini_tec'),M+CW*.14+2,y1+1,CW*.34-4,hf-2);
+  // responsable de la apertura = quien abrió la hoja (técnico o supervisor) con su firma registrada; en hojas antiguas, sin firma de apertura, se usa la del técnico
+  const fap=f.apertura,ini=fap||itec,iniK=fap?'apertura':'ini_tec';
+  two('RESPONSABLE',ini?ini.name:hpTecs(h),'RESPONSABLE',ftec?ftec.name:'');
+  two('CARGO',ini?(ini.pos||hpRoleL(ini.role)):((h.tecs||[])[0]||{}).pos||'','CARGO',ftec?(ftec.pos||hpRoleL(ftec.role)):'');
+  const y1=K.y(),hf=K.row([lab('FIRMA:',.14),{v:ini?'':'ESPACIO PARA FIRMA',w:.34,al:'center',fc:[150,155,165],sz:6.6},gp,lab('FIRMA:',.14),{v:ftec?'':'ESPACIO PARA FIRMA',w:.34,al:'center',fc:[150,155,165],sz:6.6}],22);
+  if(ini&&img(iniK))K.fit(img(iniK),M+CW*.14+2,y1+1,CW*.34-4,hf-2);
   if(ftec&&img('fin_tec'))K.fit(img('fin_tec'),M+CW*.66+2,y1+1,CW*.34-4,hf-2);
-  K.row([lab('FECHA Y HORA DE FIRMA',.14),val(itec?hpTs(itec.at):'',.34),gp,lab('FECHA Y HORA DE FIRMA',.14),val(ftec?hpTs(ftec.at):'',.34)],5.4);
+  K.row([lab('FECHA Y HORA DE FIRMA',.14),val(ini?hpTs(ini.at):'',.34),gp,lab('FECHA Y HORA DE FIRMA',.14),val(ftec?hpTs(ftec.at):'',.34)],5.4);
+  if(fap&&itec&&itec.uid!==fap.uid)K.row([lab('CONFORMIDAD TÉCNICO',.14),val(itec.name+' · '+hpTs(itec.at),.34),nb(.52)],5.4);
   K.gap(2);
   K.row([{v:'V°B° JEFE / SUPERVISOR DE MANTENIMIENTO / INICIO',w:.48,fill:N,fc:W,b:true,al:'center',sz:6.6},gp,{v:'V°B° JEFE / SUPERVISOR DE MANTENIMIENTO / CIERRE',w:.48,fill:N,fc:W,b:true,al:'center',sz:6.6}],5.4);
   two('NOMBRE',isup?isup.name:(h.supName||''),'NOMBRE',fsup?fsup.name:'');
@@ -96,25 +99,9 @@ function hpPdfBody(K,h,D,logo){
   two('FECHA',isup?fmtD(hpIsoD(isup.at)):'','FECHA',fsup?fmtD(hpIsoD(fsup.at)):'');
   two('HORA',isup?hpTs(isup.at).slice(11):'','HORA',fsup?hpTs(fsup.at).slice(11):'');
 
-  /* ---- Información complementaria de la gestión digital (fuera del formato original) ---- */
-  K.need(70);K.gap(3);bar('DATOS COMPLEMENTARIOS DE LA GESTIÓN');
-  const ap=h.apertura||{},v=h.verif||{};
-  K.row([lab('ÁREA DE TRABAJO',.18),val(h.area||'',.32),lab('SISTEMA / COMPONENTE',.2),val(h.componente||'',.3)],5.6);
-  K.row([lab('PRIORIDAD',.18),val(h.prioridad||'',.32,'center'),lab('ESTADO DE LA HOJA',.2),val(HP_ST[h.status].l,.3,'center')],5.6);
-  K.row([lab('ABIERTA POR',.18),val((ap.name||'')+(ap.role?' ('+hpRoleL(ap.role)+')':''),.32),lab('FECHA Y HORA DE APERTURA',.2),val(hpTs(ap.at),.3,'center')],5.6);
-  K.row([lab('SUPERVISOR RESPONSABLE',.18),val(h.supName||'',.32),lab('TÉCNICO(S) RESPONSABLE(S)',.2),val(hpTecs(h),.3)],5.6);
-  K.row([lab('FECHA DE EJECUCIÓN',.18),val(h.fechaProg?fmtD(h.fechaProg):'',.32,'center'),lab('TURNO ASIGNADO',.2),val(h.turno||'',.3,'center')],5.6);
-  K.row([lab('DESCRIPCIÓN DE LA ACTIVIDAD',.18),{...val(h.descripcion||'',.82),top:1}],12);
-  if(h.obsSup)K.row([lab('OBSERVACIONES DEL SUPERVISOR',.18),{...val(h.obsSup,.82),top:1}],8);
-  if(c.tecObs)K.row([lab('OBSERVACIONES DEL TÉCNICO (CIERRE)',.18),{...val(c.tecObs,.82),top:1}],8);
-  if(v.obs)K.row([lab('OBSERVACIONES FINALES (SUPERVISOR)',.18),{...val(v.obs,.82),top:1}],8);
-  if(h.status==='ANULADA'&&h.anulacion)K.row([lab('ANULACIÓN',.18),{...val(h.anulacion.motivo+' ('+h.anulacion.by+', '+hpTs(h.anulacion.at)+')',.82),top:1}],8);
-  K.gap(2);
-  K.need(30);bar('REGISTRO DE EJECUCIÓN POR ACTIVIDAD');
-  K.row([th('N°',.06),th('DESCRIPCIÓN DEL TRABAJO',.28),th('RESPONSABLE',.14),th('INICIO',.13),th('TÉRMINO',.13),th('ESTADO',.1),th('OBSERVACIONES / JUSTIFICACIÓN',.16)],5);
-  if(!acts.length)K.row([{v:'Sin actividades registradas',w:1,al:'center',sz:6.8}],5);
-  acts.forEach((a,i)=>K.row([val(hpNn(i+1),.06,'center'),{...val((a.extra?'(AÑADIDA DURANTE LA EJECUCIÓN) ':'')+a.desc,.28),sz:6.4},{...val((a.resp||{}).name||'',.14),sz:6.4},{...val(hpDT(a.ini),.13,'center'),sz:6.4},{...val(hpDT(a.fin),.13,'center'),sz:6.4},{v:HP_AE[a.estado||'PENDIENTE'].l,w:.1,al:'center',sz:6,fill:HP_AE_FILL[a.estado||'PENDIENTE']},{...val([a.obs,a.just&&('Just.: '+a.just)].filter(Boolean).join(' | '),.16),sz:6.2}],5));
-  K.gap(2);
+  // La hoja anulada deja constancia del motivo (único dato de la antigua sección complementaria que se conserva)
+  if(h.status==='ANULADA'&&h.anulacion){K.need(20);K.gap(3);bar('HOJA ANULADA');K.row([{...val(h.anulacion.motivo+' ('+h.anulacion.by+', '+hpTs(h.anulacion.at)+')',1),top:1}],8);K.gap(2)}
+  else K.gap(2);
   // Historial de relevos
   const R=hpRels(h);K.need(30);bar('HISTORIAL DE RELEVOS DE GUARDIA');
   if(!R.length)K.row([{v:'SIN RELEVOS DE GUARDIA REGISTRADOS',w:1,al:'center',sz:6.8}],5.4);

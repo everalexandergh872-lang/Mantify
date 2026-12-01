@@ -592,3 +592,34 @@ html.light .hp-rd,html.light .hp-act,html.light .hp-s{background:#f8fafc;border-
 html.light .hp-s.done{color:#047857;background:#d1fae5;border-color:#6ee7b7}html.light .hp-s.cur{color:#0f172a}
 html.light .hp-rd:has(input:checked){background:#fef3c7;border-color:#f59e0b}
 html.light .hp-ph img{border-color:#cbd5e1;background:#fff}
+
+/* ===== Hojas de parada: ajustes para teléfono (<640 px) ===== */
+.hp-op{border:1px dashed #475569;border-radius:.75rem;padding:.7rem;background:rgba(15,23,42,.35)}
+html.light .hp-op{background:#f8fafc;border-color:#cbd5e1}
+@media(max-width:639px){
+ #modal{padding:.4rem!important;align-items:flex-end!important}
+ #modal>div{max-width:100%!important;width:100%;max-height:94dvh;padding:.8rem;border-radius:1rem}
+ #hpf .fsec{padding:.7rem}
+ #hpf .fsec-h{font-size:.95rem;margin-bottom:.55rem}
+ #hpf .g2,#hpf .g3,#hpf .igrid{grid-template-columns:1fr}
+ /* opciones táctiles: una por línea, área de toque grande */
+ #hpf .space-y-2>.hp-rd,#hpf .space-y-2>div>.hp-rd{display:flex;width:100%;min-height:46px;font-size:14px;white-space:normal;line-height:1.25}
+ #hpf .flex.flex-wrap>.hp-rd{flex:1 1 calc(50% - .25rem);min-height:42px;font-size:13px;white-space:normal;line-height:1.2}
+ #hpf textarea.inp,#hpf select.inp,#hpf input.inp{min-height:44px}
+ #hpf #sigc{width:100%;height:150px;touch-action:none}
+ /* barra de acciones del formulario: botones a todo el ancho */
+ #hpf>.flex.justify-end{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+ #hpf>.flex.justify-end>.btn{width:100%;padding-left:.4rem;padding-right:.4rem;min-height:46px}
+ #hpf>.flex.justify-end>.btn:last-child{grid-column:1/-1}
+ /* detalle de la hoja */
+ .hp-step{margin:0 -.2rem}.hp-s{min-width:4.8rem;font-size:10.5px}
+ .hp-sig img{height:4.4rem}
+ .hp-ph{grid-template-columns:repeat(2,minmax(0,1fr))}.hp-ph img{height:7rem}
+ .hp-act{padding:.65rem}
+ .hp-filt{grid-template-columns:1fr 1fr}
+ #v-hp .dcard .flex.gap-1.flex-wrap>.btn,#v-hp .cact>.btn{min-height:40px}
+ #v-hp .kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #v-hp .dcard .igrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #v-hp .dcard{overflow-wrap:anywhere}
+}
+@media(max-width:360px){#hpf>.flex.justify-end{grid-template-columns:1fr}#hpf .flex.flex-wrap>.hp-rd{flex-basis:100%}}
