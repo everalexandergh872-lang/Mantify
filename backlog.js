@@ -97,16 +97,23 @@ function bkFiltered(){
    .sort((a,b)=>(bkOpen(b)-bkOpen(a))||(b.observationDate||'').localeCompare(a.observationDate||'')||String(b.id).localeCompare(String(a.id)));
 }
 // Detecta la firma registrada del solicitante al escribir su nombre
+// Supervisor / jefe de área que recibirá el backlog para su V°B° (el planner ya no interviene en el flujo)
+function bkSupSel(b){
+  const L=(typeof f40Sups==='function'?f40Sups():[]),cur=b.vbAsig||{},last=(()=>{try{return localStorage.getItem('bkSup')||''}catch(_){return ''}})();
+  const sel=cur.uid||(L.some(u=>u.uid===last)?last:'');
+  if(!L.length)return `<label class="block text-xs text-slate-400 font-semibold">Supervisor / jefe de área que da el V°B°<input class="inp mt-1 font-normal" name="vbAsig" maxlength="80" value="${esc(cur.name||'')}" placeholder="Nombre del supervisor"></label>`;
+  return `<label class="block text-xs text-slate-400 font-semibold">Supervisor / jefe de área que da el V°B° *<select class="inp mt-1 font-normal" name="vbAsig" required onchange="try{localStorage.setItem('bkSup',this.selectedOptions[0].dataset.uid||'')}catch(_){}"><option value="">— elegir supervisor —</option>${L.map(u=>`<option value="${esc(u.name)}" data-uid="${esc(u.uid||'')}" data-name="${esc(u.name)}" data-pos="${esc(u.position||'')}" ${u.uid===sel?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}</option>`).join('')}</select></label><p class="text-[11px] text-slate-500 mb-2">Al guardar, el backlog va directo a este supervisor para su V°B°.</p>`;
+}
 function bkSigName(name){
   if(!$('sigc'))return;const h=()=>$('sig-hint'),hit=sigOfName(name);
   if(hit){sigInit(hit.sig);const x=h();if(x){x.textContent='✔ Firma registrada de '+hit.name+' (detectada por el nombre, bloqueada). Para firmar de nuevo, usa Borrar.';x.className='text-[11px] text-emerald-400'}}
   else{if(sig.dirty&&sig.drawn)return;sigInit('');const x=h();if(x){x.textContent=String(name||'').trim()?'No hay firma registrada para ese nombre: el solicitante debe firmar en el recuadro.':'Escribe el nombre del solicitante para cargar su firma.';x.className='text-[11px] text-amber-400'}}
 }
 function bkAprBanner(){
-  const k=isAdmin()?'PLANNER':(me&&me.role==='supervisor')?'SUPERVISOR':'';const L=k?backlogs.filter(b=>bkApr(b)===k):[];
+  const k=(me&&me.role==='supervisor')?'SUPERVISOR':'';const L=k?backlogs.filter(bkCanVb):[];
   const mine=backlogs.filter(b=>bkApr(b)==='OBSERVADO'&&me&&nk(b.detectedBy)===nk(me.name));
   const row=b=>`<button type="button" onclick="bkDetail('${b.id}')" class="mvb"><b class="mono">${esc(bkNo(b))}</b> · ${esc(eqOf(b.fleetId).code)} · ${esc(b.component)}</button>`;
-  return (L.length?`<div class="dcard" style="border-color:${BK_APR[k].c}88"><p class="font-semibold">✍️ ${L.length} backlog(s) esperan tu V°B° ${k==='PLANNER'?'de planner':'de supervisor'}</p><div class="flex gap-1 flex-wrap mt-2">${L.slice(0,12).map(row).join('')}</div></div>`:'')
+  return (L.length?`<div class="dcard" style="border-color:${BK_APR[k].c}88"><p class="font-semibold">✍️ ${L.length} backlog(s) esperan tu V°B° de supervisor</p><div class="flex gap-1 flex-wrap mt-2">${L.slice(0,12).map(row).join('')}</div></div>`:'')
    +(mine.length?`<div class="dcard" style="border-color:#ef444488"><p class="font-semibold">↩️ ${mine.length} backlog(s) tuyos fueron observados: corrígelos y guárdalos con tu firma</p><div class="flex gap-1 flex-wrap mt-2">${mine.slice(0,12).map(row).join('')}</div></div>`:'');
 }
 function renderBack(){
@@ -172,7 +179,7 @@ function openBack(id){
   show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${id?'Editar backlog '+esc(bkNo(b)||id):'Nuevo backlog'}</h3><p class="text-xs text-slate-400">Formato de backlog (F-MT-21) · el N° se asigna solo</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <form onsubmit="saveBack(event,'${id||''}')" class="space-y-4 mt-3">
    ${fsec(1,'Datos del backlog',`<label class="block text-xs text-slate-400 font-semibold">Equipo *<select class="inp mt-1 font-normal" name="fleetId" required>${eqs.map(f=>`<option value="${f.id}" ${f.id===b.fleetId?'selected':''}>${esc(f.code)} · ${esc(f.category||'')} · ${esc(f.brand)} ${esc(f.model)}</option>`).join('')}</select></label>
-     <div class="g2">${field('observationDate','Fecha de detección *',b.observationDate||today(),`required max="${today()}" onchange="bkLimPrev()"`,'date')}<label class="block text-xs text-slate-400 font-semibold">Elaborado por (solicitante) *<input class="inp mt-1 font-normal" name="detectedBy" required maxlength="80" list="dl-solic" autocomplete="off" value="${esc(b.detectedBy||(id?'':me.name))}" oninput="clearTimeout(window._bks);window._bks=setTimeout(()=>bkSigName(this.value),350)"></label>${stList('dl-solic',techList().map(u=>u.name))}</div>
+     <div class="g2">${field('observationDate','Fecha de detección *',b.observationDate||today(),`required max="${today()}" onchange="bkLimPrev()"`,'date')}<label class="block text-xs text-slate-400 font-semibold">Elaborado por *<input class="inp mt-1 font-normal" name="detectedBy" required maxlength="80" list="dl-solic" autocomplete="off" value="${esc(b.detectedBy||(id?'':me.name))}" oninput="clearTimeout(window._bks);window._bks=setTimeout(()=>bkSigName(this.value),350)"></label>${stList('dl-solic',techList().map(u=>u.name))}</div>
      <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Ubicación${lst('ubic',prev('ubic'),b.ubic??(id?'':e0.location||''),'Ej. Tajo, taller, chancadora')}</label><label class="block text-xs text-slate-400 font-semibold">Proyecto${lst('proyecto',prev('proyecto'),b.proyecto,'Ej. Canteras y rellenos Tía María')}</label></div>
      <div class="g2">${field('hoursAt','Horómetro / km',b.hoursAt??(id?'':e0.hours??''),'min="0" step="any" inputmode="decimal"','number')}<label class="block text-xs text-slate-400 font-semibold">Lugar de inspección${lst('lugarInsp',[...ST_LUG,...prev('lugarInsp')],b.lugarInsp,'Campo, taller…')}</label></div>
      <div class="g2"><div><p class="text-xs text-slate-400 font-semibold mb-1">Responsabilidad</p>${fxOpts('respons',['EMPRESA','PROVEEDOR'],b.respons==='PROVEEDOR'?'PROVEEDOR':'EMPRESA','radio')}</div><label class="block text-xs text-slate-400 font-semibold">Fuente${lst('source',BK_SRC,b.source,'Elige o escribe')}</label></div>`)}
@@ -194,7 +201,7 @@ function openBack(id){
      <div class="g2">${field('scheduledDate','Fecha programada',b.scheduledDate,'','date')}${field('cost','Costo estimado ($)',b.cost||'','min="0" step="0.01" inputmode="decimal"','number')}</div>
      <div><div class="flex justify-between items-center gap-2 flex-wrap"><p class="text-xs text-slate-400 font-semibold">Requerimientos de repuestos y servicios</p><div class="flex gap-1"><button type="button" onclick="bkReqAdd('R')" class="btn bg-slate-700 !py-1">＋ Repuesto (RQ)</button><button type="button" onclick="bkReqAdd('S')" class="btn bg-slate-700 !py-1">＋ Servicio (OS)</button></div></div><div id="bk-reqs" class="space-y-2 mt-2"></div></div>`)}
    ${phxBox('bkf','Referencias, fotos y anexos (opcional, hasta 6)',b.photosBefore,b.conFotos!=null?b.conFotos:!!(b.photosBefore||[]).length,true)}
-   ${fsec(7,'Firma del solicitante',`${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por (solicitante)».</p>`)}
+   ${fsec(7,'Firma y V°B°',`${bkSupSel(b)}${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por».</p>`)}
    <p id="bk-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',id?'Guardar cambios':'Registrar backlog')}</form>`,'48rem');
   rwInit('bkparts',b.parts||[],[{k:'np',ph:'N° parte',f:1},{k:'d',ph:'Descripción',f:3},{k:'cant',ph:'Cant.',f:.6,t:'number'},{k:'med',ph:'Medida',f:.8}],3);
   phxRender('bkf');bkReqRender();bkLimPrev();
@@ -243,15 +250,18 @@ async function saveBack(ev,id){
   const a0=bkApr(old),need=!id||a0==='OBSERVADO';
   if(need&&!sig.drawn)return bad('Falta la firma del solicitante: escribe su nombre (si tiene firma registrada se carga sola) o firma en el recuadro.');
   n.elab={...(old.elab||{}),name:n.detectedBy,date:n.observationDate,sig:sig.drawn?sigData():((old.elab&&nk(old.elab.name)===nk(n.detectedBy)&&old.elab.sig)||'')};
-  if(need){n.apr='PLANNER';n.vbPl=null;n.vbSup=null;n.aprObs=null}
-  const ch=[];if(!id)ch.push('Backlog registrado y firmado por '+(n.detectedBy||me.name)+' · enviado al V°B° del planner');else if(a0==='OBSERVADO')ch.push('Corregido y firmado por '+n.detectedBy+' · reenviado al V°B° del planner');else{if(old.status!==n.status)ch.push('Estado: '+(BK_ST[old.status]||{}).l+' → '+BK_ST[n.status].l);ch.push('Datos del backlog editados');}
+  const so=(F.vbAsig&&F.vbAsig.selectedOptions&&F.vbAsig.selectedOptions[0])||null;
+  if(F.vbAsig&&F.vbAsig.tagName==='SELECT'&&!F.vbAsig.value&&need)return bad('Elige el supervisor / jefe de área que dará el V°B°.');
+  if(F.vbAsig&&F.vbAsig.value)n.vbAsig={uid:(so&&so.dataset.uid)||'',name:(so&&so.dataset.name)||F.vbAsig.value.trim(),pos:(so&&so.dataset.pos)||''};
+  if(need){n.apr='SUPERVISOR';n.vbPl=null;n.vbSup=null;n.aprObs=null}
+  const ch=[];if(!id)ch.push('Backlog registrado y firmado por '+(n.detectedBy||me.name)+' · enviado al V°B° del supervisor'+(n.vbAsig&&n.vbAsig.name?' '+n.vbAsig.name:''));else if(a0==='OBSERVADO')ch.push('Corregido y firmado por '+n.detectedBy+' · reenviado al V°B° del supervisor'+(n.vbAsig&&n.vbAsig.name?' '+n.vbAsig.name:''));else{if(old.status!==n.status)ch.push('Estado: '+(BK_ST[old.status]||{}).l+' → '+BK_ST[n.status].l);ch.push('Datos del backlog editados');}
   const nr=reqs.filter(r=>!(old.reqs||[]).some(o=>o.id===r.id));nr.forEach(r=>ch.push(`${RQ_T[r.type]} ${r.num} solicitado`));
   n.log=ch.reduce((lg,t)=>bkLog({log:lg},t),old.log||[]);
   if(docBig(n))return bad('El backlog tiene demasiadas fotos o muy pesadas. Quita alguna foto e intenta otra vez.');
   if(!numOf('bk',n.num)){const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;n.num=(await takeNums('bk'))[0]}
   put('backlogs',n);
   const e=fleet.find(x=>x.id===n.fleetId);if(e&&n.hoursAt!==''&&n.hoursAt>(Number(e.hours)||0))put('fleet',{...e,hours:n.hoursAt});
-  if(id&&bkDetId===id)bkDetail(id);else{hide();toast(id?'✔ Backlog actualizado':'✔ Backlog '+n.num+' registrado y enviado al planner para su V°B°')}
+  if(id&&bkDetId===id)bkDetail(id);else{hide();toast(id?'✔ Backlog actualizado':'✔ Backlog '+n.num+' registrado y enviado al supervisor para su V°B°')}
 }
 function delBack(id){if(!isAdmin())return;ask('¿Eliminar este backlog? Esta acción no se puede deshacer.',()=>{del('backlogs',id);bkDetId=null})}
 

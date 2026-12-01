@@ -140,25 +140,27 @@ function rpCard(b){
 function vbCard(b){
   const one=(t,v,k,can)=>`<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3"><p class="ilab">${t}</p>${v&&v.name?`<p class="text-sm"><b>${esc(v.name)}</b> · ${fmtD(v.date)}</p>${v.sig?`<img src="${esc(v.sig)}" alt="Firma" style="height:2.6rem" class="bg-white rounded mt-1">`:'<p class="text-xs text-slate-500">Sin firma</p>'}`:`<p class="text-sm text-slate-500">Pendiente</p>`}${can?`<button type="button" onclick="bkVb('${b.id}','${k}')" class="btn bg-slate-700 !py-1 mt-2">✍️ ${v&&v.name?'Volver a firmar':'Dar V°B°'}</button>`:''}</div>`;
   const e=b.elab||{name:b.detectedBy,date:b.observationDate},a=bkApr(b),st=BK_APR[a];
-  const canPl=isAdmin()&&a==='PLANNER',canSu=!!me&&me.role==='supervisor'&&a==='SUPERVISOR';
-  const dev=(canPl||canSu)?`<button type="button" onclick="bkObs('${b.id}')" class="btn bg-red-500/20 text-red-300 !py-1 mt-2">↩️ Observar / devolver</button>`:'';
+  const canSu=bkCanVb(b);
+  const dev=canSu?`<button type="button" onclick="bkObs('${b.id}')" class="btn bg-red-500/20 text-red-300 !py-1 mt-2">↩️ Observar / devolver</button>`:'';
   const one2=(t,v,k,can,lbl)=>one(t,v,k,false).replace(/<\/div>$/,'')+(can?`<button type="button" onclick="bkVb('${b.id}','${k}')" class="btn bg-emerald-500 text-slate-950 !py-1 mt-2">✍️ ${lbl}</button>`:'')+(can?dev:'')+'</div>';
+  const as=b.vbAsig&&b.vbAsig.name?b.vbAsig:null;
   return `<div class="dcard" ${st?`style="border-color:${st.c}88"`:''}><div class="flex justify-between items-center gap-2 flex-wrap"><p class="font-semibold">Aprobaciones del backlog</p>${st?`<span class="bdg" style="color:${st.c};background:${st.c}1f;border-color:${st.c}66">${st.l}</span>`:''}</div>
    ${a==='OBSERVADO'&&b.aprObs?`<p class="text-xs text-red-300 mt-1">↩️ Observado por ${esc(b.aprObs.by)} (${fmtD(b.aprObs.date)}): ${esc(b.aprObs.note)}. El solicitante debe corregirlo y guardarlo de nuevo con su firma.</p>`:''}
-   <p class="text-xs text-slate-400 mb-2">Flujo: técnico firma → V°B° planner → V°B° supervisor / jefe de área. Se imprimen en el PDF.</p>
-   <div class="g3">${one('Elaborado por (solicitante)',e,'elab',false)}${one2('V°B° Planner de mantenimiento',b.vbPl,'vbPl',canPl,'Dar V°B° y enviar al supervisor')}${one2('V°B° Supervisor / jefe de área',b.vbSup,'vbSup',canSu,'Dar V°B° (aprobar)')}</div></div>`;
+   <p class="text-xs text-slate-400 mb-2">Flujo: técnico firma → V°B° supervisor / jefe de área asignado. Se imprimen en el PDF.</p>
+   <div class="g2">${one('Elaborado por',e,'elab',false)}${one2('V°B° Supervisor / jefe de área'+(as&&!(b.vbSup&&b.vbSup.name)?' · '+esc(as.name):''),b.vbSup,'vbSup',canSu,'Dar V°B° (aprobar)')}</div></div>`;
 }
-const BK_APR={PLANNER:{l:'⏳ Por V°B° del planner',c:'#f59e0b'},SUPERVISOR:{l:'⏳ Por V°B° del supervisor',c:'#60a5fa'},APROBADO:{l:'✔ Aprobado',c:'#10b981'},OBSERVADO:{l:'↩️ Observado',c:'#ef4444'}};
-const bkApr=b=>b.apr||(b.vbSup&&b.vbSup.name?'APROBADO':'');
+const BK_APR={SUPERVISOR:{l:'⏳ Por V°B° del supervisor',c:'#60a5fa'},APROBADO:{l:'✔ Aprobado',c:'#10b981'},OBSERVADO:{l:'↩️ Observado',c:'#ef4444'}};
+// El planner ya no firma: los backlogs que quedaron "por V°B° del planner" pasan directo al supervisor
+const bkApr=b=>b.apr==='PLANNER'?'SUPERVISOR':(b.apr||(b.vbSup&&b.vbSup.name?'APROBADO':''));
+// ¿Puede esta persona dar el V°B° (o devolver)? Supervisor / jefe de área; si el backlog tiene supervisor asignado, solo él
+const bkCanVb=b=>!!me&&me.role==='supervisor'&&bkApr(b)==='SUPERVISOR'&&(!(b.vbAsig&&b.vbAsig.uid)||b.vbAsig.uid===me.uid);
 const bkAprBadge=b=>{const s=BK_APR[bkApr(b)];return s&&bkApr(b)!=='APROBADO'?`<span class="bdg" style="color:${s.c};background:${s.c}1f;border-color:${s.c}66">${s.l}</span>`:''};
 function bkVb(id,k){
   const b=backlogs.find(x=>x.id===id);if(!b)return;const a=bkApr(b);
-  if(k==='vbPl'&&!(isAdmin()&&a==='PLANNER')){note('Este backlog no está pendiente del V°B° del planner.');return}
-  if(k==='vbSup'&&!(me&&me.role==='supervisor'&&a==='SUPERVISOR')){note(a==='PLANNER'?'Primero debe dar su V°B° el planner.':'Solo el supervisor o jefe de área da este V°B°.');return}
+  if(k!=='vbSup'||!bkCanVb(b)){note(a==='SUPERVISOR'&&b.vbAsig&&b.vbAsig.name?'Este V°B° le corresponde a '+b.vbAsig.name+' (supervisor asignado).':'Solo el supervisor o jefe de área asignado da este V°B°.');return}
   if(!mySig()){ask('Para dar tu V°B° primero registra tu firma en tu perfil.',openMe,'✍️ Registrar firma','bg-amber-500 text-slate-950');return}
-  const pl=k==='vbPl';
-  put('backlogs',{...b,[k]:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},apr:pl?'SUPERVISOR':'APROBADO',aprObs:null,log:bkLog(b,pl?'V°B° del planner · '+me.name+' · enviado al supervisor / jefe de área':'V°B° del supervisor · '+me.name+' · backlog aprobado')});
-  toast(pl?'✔ V°B° dado. Enviado al supervisor.':'✔ Backlog aprobado');setTimeout(()=>bkDetail(id,true),60);
+  put('backlogs',{...b,vbSup:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},vbPl:null,apr:'APROBADO',aprObs:null,log:bkLog(b,'V°B° del supervisor · '+me.name+' · backlog aprobado')});
+  toast('✔ Backlog aprobado');setTimeout(()=>bkDetail(id,true),60);
 }
 function bkObs(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;
@@ -173,7 +175,7 @@ function bkObsGo(id){
 }
 
 /* ---------- Orden de trabajo (F-MT-24): aperturar / editar y asignar ---------- */
-// Backlogs con todas las firmas (técnico + V°B° planner + V°B° supervisor) que aún no tienen OT
+// Backlogs con todas las firmas (técnico + V°B° supervisor) que aún no tienen OT
 const bkOtOk=b=>!['PLANNER','SUPERVISOR','OBSERVADO'].includes(bkApr(b));
 const bkOtPend=()=>backlogs.filter(b=>bkOpen(b)&&bkApr(b)==='APROBADO'&&!(b.ot&&b.ot.num)).sort((a,c)=>String(a.criticality).localeCompare(String(c.criticality))||(a.observationDate||'').localeCompare(c.observationDate||''));
 function bkOtQueue(){
@@ -184,7 +186,7 @@ function bkOtQueue(){
 }
 function openOt(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;if(!isSup()){note('Solo el planner o un supervisor pueden aperturar o editar la OT.');return}
-  if(!(b.ot&&b.ot.num)&&['PLANNER','SUPERVISOR','OBSERVADO'].includes(bkApr(b))){note('Este backlog aún no está aprobado ('+BK_APR[bkApr(b)].l.replace(/^\S+\s/,'')+'). La OT se apertura cuando tenga la firma del técnico y los V°B° del planner y del supervisor.');return}
+  if(!(b.ot&&b.ot.num)&&['PLANNER','SUPERVISOR','OBSERVADO'].includes(bkApr(b))){note('Este backlog aún no está aprobado ('+BK_APR[bkApr(b)].l.replace(/^\S+\s/,'')+'). La OT se apertura cuando tenga la firma del técnico y el V°B° del supervisor.');return}
   const o=b.ot||{},e=eqOf(b.fleetId),T=pickList(),pers=o.pers||{};
   const lastP=[...backlogs.map(x=>x.ot&&x.ot.proy),...sps.map(s=>s.frente)].filter(Boolean);
   const tarDef=o.tareas||(b.actividad?b.actividad.split(/\n+/).map(s=>s.replace(/^[\s\-•\d.)]+/,'').trim()).filter(Boolean).map(d=>({d})):[{d:`Intervenir ${b.component.toLowerCase()} (${b.system.toLowerCase()})`}]);
@@ -588,7 +590,7 @@ function bkFromPend(s,e,p,id){
     description:d+'\n\n(Origen: reporte de mantenimiento '+s.num+(s.otNum?' · '+s.otNum:'')+' del '+fmtD(day)+' · '+s.resp+')',sintoma:'',causa:'',actividad:'',obsRec:'',
     parts:p.r?[{np:'',d:p.r,cant:'',med:''}]:[],observationDate:day,scheduledDate:'',cost:0,status:'REGISTRADO',detectedBy:s.resp,source:'Reporte de mantenimiento '+s.num,
     workType:p.r?BK_TYPE[3]:BK_TYPE[0],hoursAt:s.hs,ubic:'',proyecto:s.frente||'',lugarInsp:s.lugar||'',respons:'EMPRESA',rrhh:{},eqSop:[],conFotos:false,
-    elab:{name:s.resp,date:day,sig:(s.ejec||{}).sig||''},apr:'PLANNER',log:[{t:'Backlog creado desde el reporte '+s.num+' · enviado al V°B° del planner',ts:Date.now(),by:me?me.name:''}],photosBefore:[],photosAfter:[],closeDate:'',closeTech:'',closeNotes:'',origin:'reporte',stopId:s.id};
+    elab:{name:s.resp,date:day,sig:(s.ejec||{}).sig||''},apr:'SUPERVISOR',vbAsig:(s.vb&&s.vb.name)?{uid:s.vb.uid||'',name:s.vb.name,pos:s.vb.pos||''}:null,log:[{t:'Backlog creado desde el reporte '+s.num+' · enviado al V°B° del supervisor',ts:Date.now(),by:me?me.name:''}],photosBefore:[],photosAfter:[],closeDate:'',closeTech:'',closeNotes:'',origin:'reporte',stopId:s.id};
 }
 function openStopView(id){
   const s=sps.find(x=>x.id===id);if(!s)return;const w=stWarn(s),row=(l,v)=>`<div class="flex justify-between gap-3 text-sm border-t border-slate-700" style="padding:.4rem 0"><span class="text-slate-400">${l}</span><span class="text-slate-200" style="text-align:right;white-space:pre-line">${esc(v===''||v==null?'–':v)}</span></div>`;
@@ -663,16 +665,26 @@ const eqPlate=e=>e.plate||e.placa||'';
 
 /* PDF: FORMATO DE BACKLOG (F-MT-21) */
 // Arma el formato en una sola hoja (va compactando hasta que entre) y deja las fotos para la(s) hoja(s) siguiente(s)
-function makePdfBk(id){
+async function makePdfBk(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;let K=null;
-  for(const s of [1,.94,.88,.82,.76,.7,.64,.58]){K=pdfKit({s});if(!K)return;pdfBkBody(K,b);if(K.pages()===1)break}
+  const logo=await f40Logo().catch(()=>'');
+  for(const s of [1,.94,.88,.82,.76,.7,.64,.58]){K=pdfKit({s});if(!K)return;pdfBkBody(K,b,logo);if(K.pages()===1)break}
   const e=eqOf(b.fleetId),fot=(b.conFotos!==false)?(b.photosBefore||[]):[];
   if(fot.length){K.newPage();K.sec('REFERENCIAS, FOTOS, ANEXOS',72);K.photos(fot,false)}
   K.out('Backlog_'+bkNo(b)+'_'+e.code+'.pdf','📄 Backlog listo',bkNo(b)+' - '+e.code);
 }
-function pdfBkBody(K,b){
+// Cajetín del formato de backlog: logo | título | código, vigencia y versión
+const BK_CAJ={cod:'SGIF-FOR-MTTO-02',vig:'27/03/2025',ver:'01',tit:'SISTEMA DE GESTIÓN INVERSIONES FELÍCITA - BACKLOG DE MANTENIMIENTO'};
+function pdfCajetin(K,logo,C){
+  const {doc,M,CW,S}=K,y0=K.y(),h=K.row([{v:'',w:.24},{v:C.tit,w:.52,b:true,al:'center',sz:9.6},{v:'',w:.24}],17);
+  if(logo)K.fit(logo,M+2,y0+1.5,CW*.24-4,h-3);
+  const xr=M+CW*.76,wr=CW*.24;doc.setDrawColor(110,120,135);doc.setLineWidth(.2);
+  [[C.cod,1,8],['VIGENTE DESDE: '+C.vig,1,6.6],['Versión: '+C.ver,0,6.6]].forEach(([tx,b,fz],i)=>{const yy=y0+i*h/3;doc.rect(xr,yy,wr,h/3);doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(fz*Math.max(S,.85));doc.setTextColor(20,24,33);doc.text(K.t(tx),xr+wr/2,yy+h/6+1.1,{align:'center'})});
+  K.gap(2);
+}
+function pdfBkBody(K,b,logo){
   const e=eqOf(b.fleetId),{lab,val,chk}=K;
-  K.title('FORMATO DE BACKLOG',bkNo(b));
+  pdfCajetin(K,logo,BK_CAJ);
   K.row([lab('N° Backlog',.14),val(bkNo(b),.19,'center'),lab('Estado',.11),val((BK_ST[b.status]||{}).l||b.status,.22,'center'),lab('N° OT',.11),val(b.ot&&b.ot.num?b.ot.num:'',.23,'center')]);
   K.row([lab('Fecha detección',.14),val(fmtD(b.observationDate),.19,'center'),lab('Ubicación',.11),val(b.ubic||'',.22,'center'),lab('Proyecto',.11),val(b.proyecto||'',.23,'center')]);
   K.row([lab('Responsabilidad',.14),chk(b.respons!=='PROVEEDOR',.04),val('EMPRESA',.15),chk(b.respons==='PROVEEDOR',.04),val('PROVEEDOR',.15),{v:'',w:.48,nb:true}]);
@@ -700,8 +712,8 @@ function pdfBkBody(K,b){
   K.row([lab('ÍTEM',.07,'center'),lab('N° PARTE',.2,'center'),lab('DESCRIPCIÓN',.53,'center'),lab('CANT.',.1,'center'),lab('MEDIDA',.1,'center')]);
   K.pad(b.parts||[],6).forEach((p,i)=>K.row([val(i+1,.07,'center'),val(p?p.np:'',.2,'center'),val(p?p.d:'',.53),val(p?p.cant:'',.1,'center'),val(p?p.med:'',.1,'center')]));
   K.gap();K.sec('APROBACIONES',48);
-  const el=b.elab||{name:b.detectedBy,date:b.observationDate},vp=b.vbPl||{},vs=b.vbSup||{};
-  K.sigs([{h:'Elaborado por (Solicitante)',name:el.name,date:el.date,sig:el.sig},{h:'V°B° Planner de Mantenimiento',name:vp.name,date:vp.date,sig:vp.sig},{h:'V°B° Supervisor de Mantenimiento',name:vs.name,date:vs.date,sig:vs.sig}]);
+  const el=b.elab||{name:b.detectedBy,date:b.observationDate},vs=b.vbSup||{};
+  K.sigs([{h:'Elaborado por',name:el.name,date:el.date,sig:el.sig},{h:'V°B° Supervisor / Jefe de Área',name:vs.name,date:vs.date,sig:vs.sig}]);
 }
 
 /* PDF: ORDEN DE TRABAJO (F-MT-24) */
