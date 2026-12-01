@@ -85,7 +85,7 @@ function gSearch(v){
 
 /* ---------- Vista Backlogs ---------- */
 let bkSub='list',bkF={q:'',st:'',pr:'',sy:'',fa:'',venc:false},bkDetId=null,bkView='list';
-const BK_PRIV=['board','req','fal'];const bkCan=k=>!BK_PRIV.includes(k)||(typeof isSup==='function'&&isSup()); // Tablero, Repuestos y Fallas: solo planner y jefe (supervisor)
+const BK_PRIV=['board','req','fal'];const bkCan=k=>!BK_PRIV.includes(k)||(!!me&&(me.role==='admin'||(me.role==='supervisor'&&/jefe/.test(String(me.position||'').toLowerCase())))); // Tablero, Repuestos y Fallas: solo planner (admin) y jefe de mantenimiento (cargo con "jefe")
 const BK_SUBS=[['list','🔧 Backlogs'],['board','🗂️ Tablero'],['req','📦 Repuestos y servicios'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
 function bkSet(k,v){bkF[k]=k==='venc'?!bkF.venc:v;renderBack()}
 function bkFiltered(){
