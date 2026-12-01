@@ -81,6 +81,7 @@ const hpSupAct=h=>!!h&&isSup()&&(hpJefe()||hpIsSup(h)); // actúa como superviso
 const hpCanSee=h=>!!h&&(isSup()||hpMine(h)||hpIsTec(h));
 const hpCanWork=h=>!!h&&(hpIsTec(h)||hpSupAct(h)); // registra actividades y fotos
 const hpCanEdit=h=>!!h&&hpOpenSt(h)&&(hpJefe()||hpIsSup(h)||(hpMine(h)&&['BORRADOR','PENDIENTE_ASIGNACION'].includes(h.status)&&!h.supAcepto));
+const hpCanDelete=h=>!!h&&!!me&&isAdmin();
 const hpCanAnular=h=>!!h&&hpOpenSt(h)&&(hpJefe()||(hpMine(h)&&h.status==='BORRADOR'));
 const hpCanAssignSup=h=>!!h&&hpJefe()&&['PENDIENTE_ASIGNACION','PENDIENTE_PROGRAMACION','ASIGNADA','PENDIENTE_INICIO'].includes(h.status);
 const hpCanClaim=h=>!!h&&isSup()&&h.status==='PENDIENTE_ASIGNACION'&&(!h.supUid||h.supUid===me.uid||hpJefe());
@@ -298,6 +299,23 @@ async function hpCerrar(id){
     const f=h.firmas||{};if(!f.fin_tec||!f.fin_sup)throw hpErr('Faltan firmas de cierre.');
     return{patch:{status:'CERRADA',cerradaAt:Date.now(),cerradaPor:me.name},audit:hpAu('CIERRA','Cerró la hoja de parada')};
   }));
+}
+// Eliminar una hoja de parada (solo el planner): borra la hoja con sus fotos, firmas y auditoría. No se puede deshacer.
+async function hpDelete(id){
+  const h=hpById(id);if(!h)throw hpErr('La hoja no existe.');
+  if(!isAdmin())throw hpErr('Solo el planner puede eliminar hojas de parada.');
+  if(hpOnline()){
+    const refs=[];
+    for(const c of ['hp_fotos','hp_firmas','hp_audit']){const sn=await db.collection(c).where('hojaId','==',id).get();sn.forEach(d=>refs.push(d.ref))}
+    refs.push(hpRef(id)); // la hoja al final: si algo falla a medias, la hoja sigue existiendo y se puede reintentar
+    try{for(let i=0;i<refs.length;i+=400){const b=db.batch();refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit()}}
+    catch(e){if(e&&e.code==='permission-denied')throw hpErr('Las reglas de Firestore no permiten eliminar hojas. El planner debe publicar las reglas actualizadas (firestore.rules).');throw e}
+  }else{
+    hojas=hojas.filter(x=>x.id!==id);hpLsSet('hp_hojas',hojas);
+    ['hp_fotos','hp_firmas','hp_audit'].forEach(k=>hpLsSet(k,hpLsGet(k).filter(x=>x.hojaId!==id)));
+    render();
+  }
+  return true;
 }
 async function hpAnular(id,motivo){
   return hpRun(hpTx(id,h=>{

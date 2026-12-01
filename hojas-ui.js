@@ -87,6 +87,7 @@ function hpActsRow(h){ // botones de acción según permisos y estado
   if(hpSupAct(h)&&h.status==='FINALIZADA')L.push(hpBt('✅ Cerrar',`hpCerrarAsk('${id}')`,'bg-emerald-500/20 text-emerald-400','title="Cerrar la hoja"'));
   if(h.status==='PENDIENTE_VERIFICACION'&&hpSupAct(h))L.push(hpBt('🔍',`hpOpen('${id}','cie')`,'bg-violet text-white','title="Verificar y cerrar"'));
   L.push(hpBt('📄',`hpMakePdf('${id}')`,'','title="Exportar PDF"'));
+  if(hpCanDelete(h))L.push(hpBt('🗑️',`hpDeleteAsk('${id}')`,'bg-red-500/20 text-red-400','title="Eliminar hoja"'));
   return L.join('');
 }
 function hpResHtml(){
@@ -327,7 +328,7 @@ function hpTabRes(h){
   <div class="dcard"><p class="ilab">Descripción de la actividad o intervención</p><p class="text-sm whitespace-pre-wrap">${esc(h.descripcion||'—')}</p>${h.obs?`<p class="ilab mt-3">Observaciones generales</p><p class="text-sm whitespace-pre-wrap">${esc(h.obs)}</p>`:''}${h.obsSup?`<p class="ilab mt-3">Observaciones del supervisor</p><p class="text-sm whitespace-pre-wrap">${esc(h.obsSup)}</p>`:''}</div>
   <div class="dcard"><p class="ilab">Actividades (${acts.length})</p>${acts.length?`<ol class="mt-1" style="list-style:none;padding:0">${acts.map((x,i)=>`<li class="text-sm py-1 border-b border-slate-700 flex justify-between gap-2"><span><b class="mono">${hpNn(i+1)}</b> ${esc(x.desc)}${x.extra?' <span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">añadida en ejecución</span>':''}</span>${hpAeB(x.estado||'PENDIENTE')}</li>`).join('')}</ol>`:'<p class="text-sm text-slate-500">Sin actividades.</p>'}
    ${(h.recs||[]).length?`<p class="ilab mt-3">Recomendaciones técnicas</p><ol class="mt-1" style="list-style:decimal;padding-left:1.2rem">${h.recs.map(r=>`<li class="text-sm">${esc(r)}</li>`).join('')}</ol>`:''}</div>
-  <div class="flex gap-2 flex-wrap mt-3">${hpCanEdit(h)?hpBt('✏️ Editar datos',`hpForm('${h.id}')`):''}${hpJefe()&&!hpCanEdit(h)&&h.status!=='ANULADA'?hpBt('🔐 Modificación especial',`hpForm('${h.id}',{special:1})`):''}${hpCanAnular(h)?hpBt('🚫 Anular',`hpAnularDlg('${h.id}')`,'bg-red-500/20 text-red-400'):''}</div>`;
+  <div class="flex gap-2 flex-wrap mt-3">${hpCanEdit(h)?hpBt('✏️ Editar datos',`hpForm('${h.id}')`):''}${hpCanDelete(h)?hpBt('🗑️ Eliminar hoja',`hpDeleteAsk('${h.id}')`,'bg-red-500/20 text-red-400'):''}${hpJefe()&&!hpCanEdit(h)&&h.status!=='ANULADA'?hpBt('🔐 Modificación especial',`hpForm('${h.id}',{special:1})`):''}${hpCanAnular(h)?hpBt('🚫 Anular',`hpAnularDlg('${h.id}')`,'bg-red-500/20 text-red-400'):''}</div>`;
 }
 function hpTabProg(h){
   const acts=hpActs(h),pre=hpPre(h);
@@ -450,6 +451,9 @@ function hpCerrarAsk(id){
   const h=hpById(id);if(!h)return;const A=hpActs(h),F=hpD.id===id?hpD.fotos:null,miss=F?A.filter(a=>a.estado==='EJECUTADA'&&!F.some(f=>f.actId===a.id&&f.tipo==='DESPUES')).length:0;
   ask('¿Cerrar la hoja '+h.num+'? Después ya no se podrán registrar cambios.'+(miss?' Ojo: '+miss+' actividad(es) ejecutada(s) no tienen foto DESPUÉS.':''),async()=>{const r=await hpCerrar(id);if(r)toast('✅ Hoja cerrada');hpOpen(id,'cie')},'Cerrar hoja','bg-emerald-500 text-slate-950');
 }
+function hpDeleteAsk(id){const h=hpById(id);if(!h||!hpCanDelete(h))return;
+  ask('¿Eliminar definitivamente la hoja '+h.num+' ('+(h.equipoCod||'')+')? Se borran también sus fotos, firmas y auditoría. Esta acción no se puede deshacer.',async()=>{
+    if(hpBusy)return;hpBusy=true;try{const r=await hpRun(hpDelete(id));if(r){hpUnwatch();hide();toast('🗑️ Hoja '+h.num+' eliminada');render()}}finally{hpBusy=false}},'Eliminar hoja')}
 function hpAnularDlg(id){show(`<h3 class="font-bold text-lg">🚫 Anular hoja de parada</h3><p class="text-xs text-slate-400">La hoja y su historial se conservan, pero queda anulada.</p><form onsubmit="hpAnularGo(event,'${id}')" class="space-y-3 mt-3"><label class="block text-xs text-slate-400 font-semibold">Motivo de la anulación *<textarea class="inp mt-1 font-normal" name="m" rows="3" maxlength="500" required></textarea></label>${btns(`hpOpen('${id}')`,'Anular hoja','bg-red-500')}</form>`)}
 async function hpAnularGo(ev,id){ev.preventDefault();const r=await hpAnular(id,new FormData(ev.target).get('m'));if(r)toast('🚫 Hoja anulada');hpOpen(id)}
 
