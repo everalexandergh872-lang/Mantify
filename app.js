@@ -1004,7 +1004,7 @@ function renderDashSup(){$('v-dash').innerHTML=f40Dash()+hpDashCard()+dashBk()+d
 function quickAdd(){
   if(!fleet.length){note('Primero registra equipos en la pestaña Equipos.');return}
   const b=(ic,l,f)=>`<button onclick="${f}" class="btn bg-slate-700" style="padding:1rem .5rem;text-align:center"><span style="display:block;font-size:26px">${ic}</span><span style="display:block" class="text-xs">${l}</span></button>`;
-  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${b('🔧','Nuevo backlog','qaBack()')}${b('🛢️','Registrar engrase',"qaPick('gr')")}${b('📏','Medir neumáticos',"qaPick('tr')")}${b('⏱️','Actualizar horómetro',"qaPick('hrs')")}${b('📝','Registrar intervención',"hide();openStop('','full')")}</div>`,'24rem');
+  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${b('🔧','Nuevo backlog','qaBack()')}${b('🛢️','Registrar engrase',"qaPick('gr')")}${b('📏','Medir neumáticos',"qaPick('tr')")}${b('🛑','Hoja de parada',"hide();tab('hp')")}${b('📝','Registrar intervención',"hide();openStop('','full')")}</div>`,'24rem');
 }
 function qaBack(){hide();openBack()}
 function qaPick(k){
