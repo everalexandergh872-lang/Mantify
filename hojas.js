@@ -87,7 +87,7 @@ const hpOpenBy=h=>{const a=(h.firmas||{}).apertura||h.apertura||{};return a.name
 const hpCloseParts=h=>{if(!h||!['PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status))return [];const f=h.firmas||{},L=[];
   if(f.fin_tec)L.push({n:f.fin_tec.name,r:'Técnico',at:f.fin_tec.at});if(f.fin_sup||h.cerradaPor)L.push({n:(f.fin_sup||{}).name||h.cerradaPor,r:'Supervisor',at:(f.fin_sup||{}).at||h.cerradaAt});return L};
 const hpCloseBy=h=>hpCloseParts(h).map(x=>x.n+' ('+x.r+')').join(' · ');
-const hpCanDelete=h=>!!h&&!!me&&isAdmin();
+const hpCanDelete=h=>!!h&&!!me&&hpJefe(); // planner o jefe de mantenimiento
 const hpCanAnular=h=>!!h&&hpOpenSt(h)&&(hpJefe()||(hpMine(h)&&h.status==='BORRADOR'));
 const hpCanAssignSup=h=>!!h&&hpJefe()&&['PENDIENTE_ASIGNACION','PENDIENTE_PROGRAMACION','ASIGNADA','PENDIENTE_INICIO'].includes(h.status);
 const hpCanClaim=h=>!!h&&isSup()&&h.status==='PENDIENTE_ASIGNACION'&&(!h.supUid||h.supUid===me.uid||hpJefe());
@@ -311,7 +311,7 @@ async function hpCerrar(id){
 // Eliminar una hoja de parada (solo el planner): borra la hoja con sus fotos, firmas y auditoría. No se puede deshacer.
 async function hpDelete(id){
   const h=hpById(id);if(!h)throw hpErr('La hoja no existe.');
-  if(!isAdmin())throw hpErr('Solo el planner puede eliminar hojas de parada.');
+  if(!hpCanDelete(h))throw hpErr('Solo el planner o el jefe de mantenimiento pueden eliminar hojas de parada.');
   if(hpOnline()){
     const refs=[];
     for(const c of ['hp_fotos','hp_firmas','hp_audit']){const sn=await db.collection(c).where('hojaId','==',id).get();sn.forEach(d=>refs.push(d.ref))}

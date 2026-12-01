@@ -156,7 +156,7 @@ service cloud.firestore {
         hpEnvioOnly()
         || isJefe()
         || (!(resource.data.status in ['CERRADA', 'ANULADA']) && hpStatusOk() && hpSupOk() && hpTecsOk()));
-      allow delete: if isAdmin(); // solo el planner elimina una hoja (con sus fotos, firmas y auditoría)
+      allow delete: if isJefe(); // planner o jefe de mantenimiento eliminan una hoja (con sus fotos, firmas y auditoría)
     }
     // Fotografías: un documento por foto. Se cargan mientras la hoja está abierta; quitar solo su autor o un supervisor.
     match /hp_fotos/{id} {
@@ -165,7 +165,7 @@ service cloud.firestore {
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000
         && hpHojaAbierta(request.resource.data.hojaId);
       allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['desc']) && hpHojaAbierta(resource.data.hojaId);
-      allow delete: if isAdmin() || (isStaff() && hpHojaAbierta(resource.data.hojaId) && (resource.data.byUid == request.auth.uid || isSup()));
+      allow delete: if isJefe() || (isStaff() && hpHojaAbierta(resource.data.hojaId) && (resource.data.byUid == request.auth.uid || isSup()));
     }
     // Firmas: imagen inmutable (nunca se sobrescribe ni se borra). Nadie firma por otra persona.
     match /hp_firmas/{id} {
@@ -174,14 +174,14 @@ service cloud.firestore {
       allow create: if isStaff() && (request.resource.data.uid == request.auth.uid || (isAdmin() && request.resource.data.key == 'apertura' && request.resource.data.get('porUid', '') == request.auth.uid))
         && request.resource.data.data is string && request.resource.data.data.size() < 400000;
       allow update: if false;
-      allow delete: if isAdmin(); // solo al eliminar la hoja completa
+      allow delete: if isJefe(); // solo al eliminar la hoja completa
     }
     // Auditoría: solo se agrega; nadie la edita ni la borra.
     match /hp_audit/{id} {
       allow read: if isStaff();
       allow create: if isStaff() && request.resource.data.uid == request.auth.uid;
       allow update: if false;
-      allow delete: if isAdmin(); // solo al eliminar la hoja completa
+      allow delete: if isJefe(); // solo al eliminar la hoja completa
     }
     // Destinatarios autorizados para el envío del PDF: los define el jefe de mantenimiento o el planner.
     match /hp_config/{id} {
