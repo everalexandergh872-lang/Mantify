@@ -60,7 +60,7 @@ const SIDE=[['General',[['dash','📊','Dashboard']]],
 function renderSide(){
   const s=$('side');if(!s||!me)return;
   const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
-  const vis=k=>{const t=$('t-'+k.split(':')[0]);return !t||t.style.display!=='none'};
+  const vis=k=>{const [a,b]=k.split(':');if(a==='back'&&b&&!bkCan(b))return false;const t=$('t-'+a);return !t||t.style.display!=='none'};
   const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','req','ot','fal'].includes(bkSub)))};
   const bd=k=>k==='back:list'&&venc?`<span class="sbdg">${venc}</span>`:k==='sup'&&val?`<span class="sbdg" style="background:#7e22ce">${val}</span>`:k==='hp'&&hpBadge()?`<span class="sbdg" style="background:#d97706">${hpBadge()}</span>`:'';
   s.innerHTML=`<div class="side-brand">${SYM(34)}<div class="min-w-0"><b>mantify</b><span>Control de mantenimiento</span></div></div>
@@ -74,7 +74,7 @@ function sideOpen(){document.body.classList.add('side-open');const t=$('t-more')
 function sideClose(){document.body.classList.remove('side-open');const t=$('t-more');if(t)t.setAttribute('aria-expanded','false')}
 document.addEventListener('click',e=>{if(document.body.classList.contains('side-open')&&e.target.closest&&e.target.closest('#side button'))sideClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('side-open'))sideClose()});
-function bkGo(sub,st){bkSub=sub||'list';if(st!=null){bkF.st=st;bkF.venc=false}if(cur!=='back')tab('back');else render()}
+function bkGo(sub,st){bkSub=bkCan(sub||'list')?(sub||'list'):'list';if(st!=null){bkF.st=st;bkF.venc=false}if(cur!=='back')tab('back');else render()}
 function gSearch(v){
   v=(v||'').trim();if(!v)return;const q=v.toLowerCase(),e=fleet.find(x=>String(x.code).toLowerCase()===q);
   if(e){openEquip(e.id);return}
@@ -85,6 +85,7 @@ function gSearch(v){
 
 /* ---------- Vista Backlogs ---------- */
 let bkSub='list',bkF={q:'',st:'',pr:'',sy:'',fa:'',venc:false},bkDetId=null,bkView='list';
+const BK_PRIV=['board','req','fal'];const bkCan=k=>!BK_PRIV.includes(k)||(typeof isSup==='function'&&isSup()); // Tablero, Repuestos y Fallas: solo planner y jefe (supervisor)
 const BK_SUBS=[['list','🔧 Backlogs'],['board','🗂️ Tablero'],['req','📦 Repuestos y servicios'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
 function bkSet(k,v){bkF[k]=k==='venc'?!bkF.venc:v;renderBack()}
 function bkFiltered(){
@@ -110,7 +111,8 @@ function bkAprBanner(){
 }
 function renderBack(){
   const el=$('v-back');if(!el)return;
-  const subBar=`<div class="subbar">${BK_SUBS.map(([k,l])=>`<button type="button" onclick="bkGo('${k}')" class="btn ${bkSub===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
+  if(!bkCan(bkSub))bkSub='list';
+  const subBar=`<div class="subbar">${BK_SUBS.filter(([k])=>bkCan(k)).map(([k,l])=>`<button type="button" onclick="bkGo('${k}')" class="btn ${bkSub===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   if(bkSub==='req'){el.innerHTML=subBar+rqView();return}
   if(bkSub==='ot'){el.innerHTML=subBar+otView();return}
   if(bkSub==='fal'){el.innerHTML=subBar+falView();return}
