@@ -87,7 +87,6 @@ function hpPdfBody(K,h,D,logo){
   const y1=K.y(),hf=K.row([lab('FIRMA:',.14),{v:ini?'':'ESPACIO PARA FIRMA',w:.34,al:'center',fc:[150,155,165],sz:6.6},gp,lab('FIRMA:',.14),{v:ftec?'':'ESPACIO PARA FIRMA',w:.34,al:'center',fc:[150,155,165],sz:6.6}],22);
   if(ini&&img(iniK))K.fit(img(iniK),M+CW*.14+2,y1+1,CW*.34-4,hf-2);
   if(ftec&&img('fin_tec'))K.fit(img('fin_tec'),M+CW*.66+2,y1+1,CW*.34-4,hf-2);
-  K.row([lab('FECHA Y HORA DE FIRMA',.14),val(ini?hpTs(ini.at):'',.34),gp,lab('FECHA Y HORA DE FIRMA',.14),val(ftec?hpTs(ftec.at):'',.34)],5.4);
   if(fap&&itec&&itec.uid!==fap.uid)K.row([lab('CONFORMIDAD TÉCNICO',.14),val(itec.name+' · '+hpTs(itec.at),.34),nb(.52)],5.4);
   K.gap(2);
   K.row([{v:'V°B° JEFE / SUPERVISOR DE MANTENIMIENTO / INICIO',w:.48,fill:N,fc:W,b:true,al:'center',sz:6.6},gp,{v:'V°B° JEFE / SUPERVISOR DE MANTENIMIENTO / CIERRE',w:.48,fill:N,fc:W,b:true,al:'center',sz:6.6}],5.4);
@@ -98,7 +97,6 @@ function hpPdfBody(K,h,D,logo){
   if(fsup&&img('fin_sup'))K.fit(img('fin_sup'),M+CW*.66+2,y2+1,CW*.34-4,hf2-2);
   two('FECHA',isup?fmtD(hpIsoD(isup.at)):'','FECHA',fsup?fmtD(hpIsoD(fsup.at)):'');
   two('HORA',isup?hpTs(isup.at).slice(11):'','HORA',fsup?hpTs(fsup.at).slice(11):'');
-  K.gap(1.5);K.row([lab('ABIERTA POR',.14),val(hpOpenBy(h),.34),gp,lab('CERRADA POR',.14),val(hpCloseBy(h),.34)],6.2);
 
   // La hoja anulada deja constancia del motivo (único dato de la antigua sección complementaria que se conserva)
   if(h.status==='ANULADA'&&h.anulacion){K.need(20);K.gap(3);bar('HOJA ANULADA');K.row([{...val(h.anulacion.motivo+' ('+h.anulacion.by+', '+hpTs(h.anulacion.at)+')',1),top:1}],8);K.gap(2)}
