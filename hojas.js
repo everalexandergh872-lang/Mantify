@@ -79,7 +79,8 @@ const hpMine=h=>!!me&&!!h&&!!h.apertura&&h.apertura.uid===me.uid;
 const hpIsSup=h=>!!me&&!!h&&!!h.supUid&&h.supUid===me.uid;
 const hpIsTec=h=>!!me&&!!h&&(h.tecs||[]).some(t=>t.uid===me.uid);
 const hpSupAct=h=>!!h&&isSup()&&(hpJefe()||hpIsSup(h)); // actúa como supervisor responsable (o jefe)
-const hpCanSee=h=>!!h&&(isSup()||hpMine(h)||hpIsTec(h)||(!!me&&((h.firmas||{}).apertura||{}).uid===me.uid));
+// Todo el personal con sesión puede ver cada hoja para descargar el PDF y enviarlo (las acciones de edición siguen restringidas por perfil)
+const hpCanSee=h=>!!h&&!!me;
 const hpCanWork=h=>!!h&&(hpIsTec(h)||hpSupAct(h)); // registra actividades y fotos
 const hpCanEdit=h=>!!h&&hpOpenSt(h)&&(hpJefe()||hpIsSup(h)||(hpMine(h)&&['BORRADOR','PENDIENTE_ASIGNACION'].includes(h.status)&&!h.supAcepto));
 // Quién abrió y quién cerró la hoja (siempre visible en lista, detalle y PDF)
