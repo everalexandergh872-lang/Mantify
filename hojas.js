@@ -56,7 +56,7 @@ const HP_FIRMAS={ // quién firma cada recuadro del bloque "CONTROL DE INICIO Y 
   fin_tec:'Cierre · responsable de la conclusión (técnico)',fin_sup:'V°B° Jefe / Supervisor · cierre'};
 
 /* ---------- Datos en memoria ---------- */
-let hojas=[],hpCfg=[],hpD={id:'',fotos:[],firmas:[],audit:[]},hpW=null;
+let hpRulesErr=false,hojas=[],hpCfg=[],hpD={id:'',fotos:[],firmas:[],audit:[]},hpW=null;
 const hpById=id=>hojas.find(h=>h.id===id);
 const hpActs=h=>Object.values((h&&h.acts)||{}).sort((a,b)=>(a.n||0)-(b.n||0)||(a.addedAt||0)-(b.addedAt||0));
 const hpActIdx=(h,a)=>hpActs(h).findIndex(x=>x.id===a.id)+1;

@@ -57,7 +57,8 @@ const SAFE_ID=/^[\w.\-|]*$/,safeDoc=o=>!!o&&['id','fleetId','backlogId','grLogId
 function listen(col,assign){
   if(db){
     unsubs.push(db.collection(col).onSnapshot(s=>{assign(s.docs.map(d=>d.data()).filter(safeDoc));setSync(true,'Sincronizado en la nube');render();loadedCols.add(col);if(col==='backlogs'||col==='preventive'||col==='stops')numSweepSoon()},
-      e=>{console.error(e);const m={'permission-denied':'reglas de Firestore sin publicar o incorrectas','not-found':'la base de datos Firestore no está creada','failed-precondition':'la base de datos no está lista o falta crearla','unavailable':'sin conexión o bloqueada por la red','unauthenticated':'las reglas piden inicio de sesión'};setSync(false,'Error ('+(e.code||'desconocido')+'): '+(m[e.code]||'revisa Firebase'))}));
+      e=>{console.error(e);if(/^hp_/.test(col)&&e.code==='permission-denied'){hpRulesErr=true;if(typeof renderHp==='function'&&cur==='hp')renderHp();return} // las hojas de parada no deben marcar toda la app en error
+      const m={'permission-denied':'reglas de Firestore sin publicar o incorrectas','not-found':'la base de datos Firestore no está creada','failed-precondition':'la base de datos no está lista o falta crearla','unavailable':'sin conexión o bloqueada por la red','unauthenticated':'las reglas piden inicio de sesión'};setSync(false,'Error ('+(e.code||'desconocido')+'): '+(m[e.code]||'revisa Firebase'))}));
   }else{assign(lsGet(col).filter(safeDoc));setSync(false,'Modo local (sin sincronizar). Configura Firebase')}
 }
 const getStore=c=>c==='fleet'?fleet:c==='preventive'?pms:c==='grease'?grs:c==='greasePlans'?gpl:c==='tires'?trs:c==='tireParams'?trp:c==='stops'?sps:backlogs;
