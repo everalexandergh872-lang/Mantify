@@ -88,13 +88,13 @@ function putMany(col,list){
     return Promise.all(jobs).catch(e=>note('No se pudo guardar: '+e.message))}
   const a=getStore(col);list.forEach(o=>{const i=a.findIndex(x=>x.id===o.id);i>=0?a[i]=o:a.push(o)});lsSet(col,a);render();return Promise.resolve();
 }
-/* ---------- Numeración correlativa automática (BL- backlogs · OT- órdenes de trabajo · RP- reporte de paradas · PA- N° de parada de la OT) ---------- */
-const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-'},loadedCols=new Set();
+/* ---------- Numeración correlativa automática (BL- backlogs · HP- hojas de parada · RP- reporte de paradas; OT- y PA- son contadores antiguos que ya no se usan) ---------- */
+const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-'} /* ot y pa: contadores antiguos, ya no se usan */,loadedCols=new Set();
 const numOf=(k,s)=>{const m=new RegExp('^'+NUM[k]+'(\\d+)$').exec(String(s||''));return m?+m[1]:0};
 const fmtNum=(k,n)=>NUM[k]+String(n).padStart(4,'0');
-const bkNo=b=>b?(b.num||b.id):'',pmOt=p=>p?(p.otNum||'OT-P'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
+const bkNo=b=>b?(b.num||b.id):'',pmNo=p=>p?(p.hpNum||'PM-'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
 function numMax(k){let n=0;const f=v=>{n=Math.max(n,numOf(k,v))};
-  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa')backlogs.forEach(b=>f(b.ot&&b.ot.parada));else if(k==='rp')sps.forEach(s=>f(s.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
+  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
   return n}
 // Reserva `cant` números seguidos. Un contador en Firestore (counters/{tipo}) evita que dos equipos tomen el mismo número;
 // sin conexión o sin la regla publicada, continúa desde el mayor número ya registrado.
@@ -114,15 +114,11 @@ async function numSweep(){
   const by=f=>(a,b)=>f(a).localeCompare(f(b)),ts=v=>String(Number(v)||0).padStart(15,'0');
   const nb=backlogs.filter(b=>!numOf('bk',b.num)).sort(by(b=>(b.observationDate||'')+'|'+ts(b.log&&b.log[0]&&b.log[0].ts)+'|'+b.id));
   const ns=sps.filter(s=>!numOf('rp',s.num)).sort(by(s=>(s.fp||'')+'|'+ts(s.ts)+'|'+s.id));
-  const no=[...backlogs.filter(b=>b.ot&&b.ot.num&&!numOf('ot',b.ot.num)).map(b=>({d:b.ot.date||b.observationDate||'',b})),...pms.filter(p=>!numOf('ot',p.otNum)).map(p=>({d:p.scheduledDate||'',p}))].sort(by(x=>x.d+'|'+(x.b||x.p).id));
-  const npa=backlogs.filter(b=>b.ot&&b.ot.num&&!String(b.ot.parada||'').trim()).sort(by(b=>(b.ot.date||b.observationDate||'')+'|'+b.id));
-  if(!nb.length&&!ns.length&&!no.length&&!npa.length)return;
+  if(!nb.length&&!ns.length)return;
   numBusy=true;
   try{
     const upB={},upP=[];let upS=[];
     if(nb.length){const n=await takeNums('bk',nb.length);nb.forEach((b,i)=>{upB[b.id]={...b,num:n[i]}})}
-    if(no.length){const n=await takeNums('ot',no.length);no.forEach((x,i)=>{if(x.b){const o=upB[x.b.id]||x.b;upB[x.b.id]={...o,ot:{...o.ot,num:n[i],numAnt:o.ot.num}}}else upP.push({...x.p,otNum:n[i]})})}
-    if(npa.length){const n=await takeNums('pa',npa.length);npa.forEach((b,i)=>{const o=upB[b.id]||b;upB[b.id]={...o,ot:{...o.ot,parada:n[i]}}})}
     if(ns.length){const n=await takeNums('rp',ns.length);upS=ns.map((s,i)=>({...s,num:n[i]}))}
     await Promise.all([putMany('backlogs',Object.values(upB)),putMany('preventive',upP),putMany('stops',upS)]);
   }catch(e){console.error('Numeración',e)}finally{numBusy=false}
@@ -163,14 +159,14 @@ function bars(counts,colors,total){
 }
 function renderDashAdm(){$('v-dash').innerHTML=f40Dash()+hpDashCard()+dashBk()+dashOther()}
 
-function pmActs(p){return `${p.status==='PROGRAMADO'?`<button onclick="openClosePm('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar OT</button>`:''}
-      <button onclick="makePdfPm('${p.id}')" title="Orden de trabajo PDF" class="btn bg-slate-700 !py-1">📄 OT</button><button onclick="openDetailPm('${p.id}')" class="btn bg-slate-700 !py-1">👁️</button>${sup(`<button onclick="openPm('${p.id}')" class="btn bg-slate-700 !py-1">✏️</button>`)}${(isAdmin()&&(p.status==='COMPLETADO'||p.status==='PENDIENTE_VALIDACION'))?`<button onclick="reopen('preventive','${p.id}')" title="Reabrir" class="btn bg-slate-700 !py-1">↩️</button>`:''}${adm(`<button onclick="delPm('${p.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}`}
+function pmActs(p){return `${p.status==='PROGRAMADO'?`<button onclick="pmClose('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">${pmHoja(p)?'🛑 Hoja':'✅ Cerrar'}</button>`:''}
+      <button onclick="makePdfPm('${p.id}')" title="Preventivo PDF" class="btn bg-slate-700 !py-1">📄 PM</button><button onclick="openDetailPm('${p.id}')" class="btn bg-slate-700 !py-1">👁️</button>${sup(`<button onclick="openPm('${p.id}')" class="btn bg-slate-700 !py-1">✏️</button>`)}${(isAdmin()&&(p.status==='COMPLETADO'||p.status==='PENDIENTE_VALIDACION'))?`<button onclick="reopen('preventive','${p.id}')" title="Reabrir" class="btn bg-slate-700 !py-1">↩️</button>`:''}${adm(`<button onclick="delPm('${p.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}`}
 function fleetActs(e){return `<button onclick="openEquip('${e.id}')" class="btn bg-amber-500/20 text-amber-400 !py-1">📋 Ficha</button>${adm(`<button onclick="openFleet('${e.id}')" class="btn bg-slate-700 !py-1">✏️</button><button onclick="delFleet('${e.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}`}
 
 /* ---------- Vista de tabla (solo laptop, ≥1024 px) ---------- */
 function lapTbl(head,rows,empty){return rows.length?`<div class="ltw"><table class="ltbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p class="text-slate-500 text-sm">${empty}</p>`}
 function tblPm(l){$('tbl-pm').innerHTML=lapTbl(['Código','Equipo','Plan','Programado','Situación','Responsable','Actividades','Estado','Acciones'],l.map(p=>{const e=eqOf(p.fleetId),k=pmKey(p),a=actStats(p.acts);
-  return `<tr><td><b class="text-amber-400">${esc(pmOt(p))}</b></td><td><b>${esc(e.code)}</b><span class="lsub">${esc(e.brand)} ${esc(e.model)}</span></td><td class="font-semibold">${esc(p.plan)}${(p.rejectNote&&p.status==='PROGRAMADO')?`<span class="lsub text-red-400">⚠️ Devuelto: ${esc(p.rejectNote)}</span>`:''}</td><td class="nw">${fmtD(p.scheduledDate)}${p.scheduledHours!==''&&p.scheduledHours!=null?`<span class="lsub">a las ${fmtH(p.scheduledHours)}</span>`:''}</td><td class="${k==='VENCIDO'?'text-red-400 font-semibold':'text-slate-400'}">${p.status==='PROGRAMADO'?pmWhen(p):'—'}</td><td>${esc(p.responsible||'—')}</td><td class="nw text-slate-400">${p.acts?`${RES_ICO.OK} ${a.OK} · ${RES_ICO.OBS} ${a.OBS} · ${RES_ICO.NA} ${a.NA}`:`${(p.plannedActs||[]).length} programadas`}</td><td>${pmBadge(k)}</td><td><div class="lact">${pmActs(p)}</div></td></tr>`}),'Sin preventivos.')}
+  return `<tr><td><b class="text-amber-400">${esc(pmNo(p))}</b></td><td><b>${esc(e.code)}</b><span class="lsub">${esc(e.brand)} ${esc(e.model)}</span></td><td class="font-semibold">${esc(p.plan)}${(p.rejectNote&&p.status==='PROGRAMADO')?`<span class="lsub text-red-400">⚠️ Devuelto: ${esc(p.rejectNote)}</span>`:''}</td><td class="nw">${fmtD(p.scheduledDate)}${p.scheduledHours!==''&&p.scheduledHours!=null?`<span class="lsub">a las ${fmtH(p.scheduledHours)}</span>`:''}</td><td class="${k==='VENCIDO'?'text-red-400 font-semibold':'text-slate-400'}">${p.status==='PROGRAMADO'?pmWhen(p):'—'}</td><td>${esc(p.responsible||'—')}</td><td class="nw text-slate-400">${p.acts?`${RES_ICO.OK} ${a.OK} · ${RES_ICO.OBS} ${a.OBS} · ${RES_ICO.NA} ${a.NA}`:`${(p.plannedActs||[]).length} programadas`}</td><td>${pmBadge(k)}</td><td><div class="lact">${pmActs(p)}</div></td></tr>`}),'Sin preventivos.')}
 function tblFleet(l){const sc={OPERATIVO:'text-emerald-400',INOPERATIVO:'text-red-400',EN_MANTENIMIENTO:'text-amber-400'};
   $('tbl-fleet').innerHTML=lapTbl(['Código','Equipo','Categoría','Nº de serie','Horómetro','Ubicación','Estado','Backlogs','Preventivos','Acciones'],l.map(e=>{const n=backlogs.filter(b=>b.fleetId===e.id&&bkOpen(b)).length,pn=pms.filter(p=>p.fleetId===e.id&&p.status!=='COMPLETADO').length;
   return `<tr><td><b class="text-amber-400">${esc(e.code)}</b></td><td><button type="button" onclick="openEquip('${e.id}')" class="font-semibold lnk">${esc(e.brand)} ${esc(e.model)}</button></td><td>${esc(e.category)}</td><td class="text-slate-400">${esc(e.serialNumber)}</td><td class="nw num">${esc(e.hours)} h</td><td>${esc(e.location||'-')}</td><td class="nw font-semibold ${sc[e.status]||''}">${esc(String(e.status||'').replace('_',' '))}</td><td class="num"><b class="${n?'text-amber-400':'text-slate-500'}">${n}</b></td><td class="num"><b class="${pn?'text-blue-400':'text-slate-500'}">${pn}</b></td><td><div class="lact">${fleetActs(e)}</div></td></tr>`}),'Sin equipos registrados.')}
@@ -472,11 +468,11 @@ function openValidate(id){
   show(`<div class="flex justify-between items-start"><div><span class="text-xs font-bold text-amber-400">${esc(bkNo(b))}</span><h3 class="text-lg font-bold">${esc(b.component)}</h3>
   <p class="text-xs text-slate-400">${esc(e.code)} (${esc(e.brand)} ${esc(e.model)} · S/N ${esc(e.serialNumber)})</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <div class="grid grid-cols-2 gap-2 text-xs bg-slate-900 p-3 rounded-lg my-3"><div><span class="text-slate-400 block">Sistema</span>${esc(b.system)}</div><div><span class="text-slate-400 block">Prioridad</span>${bkPrBadge(b.criticality)}</div>
-  <div><span class="text-slate-400 block">Detectado</span>${fmtD(b.observationDate)}</div><div><span class="text-slate-400 block">Fecha límite</span>${fmtD(bkLimit(b))}</div>${b.ot?`<div><span class="text-slate-400 block">OT</span>${esc(b.ot.num)}</div>`:''}${b.downtimeH?`<div><span class="text-slate-400 block">Horas fuera de servicio</span>${esc(b.downtimeH)} h</div>`:''}</div>
+  <div><span class="text-slate-400 block">Detectado</span>${fmtD(b.observationDate)}</div><div><span class="text-slate-400 block">Fecha límite</span>${fmtD(bkLimit(b))}</div>${b.hpNum?`<div><span class="text-slate-400 block">Hoja de parada</span>${esc(b.hpNum)}</div>`:''}${b.downtimeH?`<div><span class="text-slate-400 block">Horas fuera de servicio</span>${esc(b.downtimeH)} h</div>`:''}</div>
   <p class="text-xs text-slate-400 uppercase mb-1">Hallazgo</p><p class="text-sm bg-slate-900/50 p-3 rounded-lg border border-slate-700">${esc(b.description)}</p>
   <div class="bg-emerald-950/30 border border-emerald-500/30 p-3 rounded-lg text-xs mt-3"><b class="text-emerald-400">Trabajo del técnico:</b> ${esc(b.closeTech)} · ${fmtD(b.closeDate)}${b.closeHours!=null&&b.closeHours!==''?` · Horómetro: <b>${esc(b.closeHours)}</b>`:''}${b.closeNotes?`<p class="mt-1 text-slate-300">${esc(b.closeNotes)}</p>`:'<p class="mt-1 text-slate-500">Sin notas de reparación.</p>'}</div>
   <h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Antes</h4><div class="flex flex-wrap gap-2">${ph(b.photosBefore)}</div>
-  ${b.repId&&stById(b.repId)?`<div class="flex gap-2 flex-wrap mt-3"><button type="button" onclick="makePdfRpt('${b.repId}')" class="btn bg-slate-700 !py-1">📄 Reporte ${esc(b.repNum||'')}</button>${b.ot&&b.ot.num?`<button type="button" onclick="makePdfOt('${b.id}')" class="btn bg-slate-700 !py-1">📄 ${esc(b.ot.num)}</button>`:''}</div>`:''}<h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Después (evidencia)</h4><div class="flex flex-wrap gap-2">${ph(bkAfter(b))}</div>
+  ${b.repId&&stById(b.repId)?`<div class="flex gap-2 flex-wrap mt-3"><button type="button" onclick="makePdfRpt('${b.repId}')" class="btn bg-slate-700 !py-1">📄 Reporte ${esc(b.repNum||'')}</button>${b.hpId&&bkHoja(b)?`<button type="button" onclick="hpMakePdf('${b.hpId}')" class="btn bg-slate-700 !py-1">📄 ${esc(b.hpNum||'Hoja')}</button>`:''}</div>`:''}<h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Después (evidencia)</h4><div class="flex flex-wrap gap-2">${ph(bkAfter(b))}</div>
   ${b.closeSignature?`<h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Firma del técnico</h4><img src="${esc(b.closeSignature)}" style="height:4rem" class="bg-white rounded">`:''}
   <form id="supf" onsubmit="return false" class="space-y-3 mt-4 pt-3 border-t border-slate-700"><p class="text-sm text-amber-400 font-semibold">Validación del supervisor</p>
     <div class="g2">${field('supName','Supervisor *',me.name,'required readonly')}${field('supDate','Fecha de validación *',today(),'required','date')}</div>
@@ -505,7 +501,7 @@ function decide(id,how){
 
 
 /* =====================================================================
-   MANTENIMIENTOS PREVENTIVOS (programación + OT de mantenimiento)
+   MANTENIMIENTOS PREVENTIVOS (programación + hoja de parada)
    ===================================================================== */
 const PM_ST={PROGRAMADO:'bg-blue-500/10 text-blue-400 border-blue-500/30',PENDIENTE_VALIDACION:'bdg-v',COMPLETADO:'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',VENCIDO:'bg-red-500/10 text-red-400 border-red-500/30'};
 const PM_L={PROGRAMADO:'PROGRAMADO',PENDIENTE_VALIDACION:'POR VALIDAR',COMPLETADO:'COMPLETADO',VENCIDO:'VENCIDO'};
@@ -537,11 +533,11 @@ const PM_PLANS=['Mantenimiento 250 h','Mantenimiento 500 h','Mantenimiento 1000 
 /* ---------- Lista ---------- */
 function renderPm(){
   const s=($('qpm').value||'').toLowerCase(),st=$('fpm').value,ord={VENCIDO:0,PROGRAMADO:1,PENDIENTE_VALIDACION:2,COMPLETADO:3};
-  const l=pms.filter(p=>{const e=eqOf(p.fleetId);return (!st||pmKey(p)===st)&&[p.id,p.otNum,e.code,p.plan,p.responsible].some(v=>String(v||'').toLowerCase().includes(s))})
+  const l=pms.filter(p=>{const e=eqOf(p.fleetId);return (!st||pmKey(p)===st)&&[p.id,p.hpNum,e.code,p.plan,p.responsible].some(v=>String(v||'').toLowerCase().includes(s))})
     .sort((a,b)=>(ord[pmKey(a)]-ord[pmKey(b)])||(a.scheduledDate||'').localeCompare(b.scheduledDate||''));
   $('list-pm').innerHTML=l.map(p=>{const e=eqOf(p.fleetId),k=pmKey(p),over=k==='VENCIDO',a=actStats(p.acts);
     return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
-      <div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="font-bold text-amber-400 text-sm">${esc(pmOt(p))}</span><p class="text-xs text-slate-400 truncate">${esc(e.code)} · ${esc(e.brand)} ${esc(e.model)}</p></div>${pmBadge(k)}</div>
+      <div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="font-bold text-amber-400 text-sm">${esc(pmNo(p))}</span><p class="text-xs text-slate-400 truncate">${esc(e.code)} · ${esc(e.brand)} ${esc(e.model)}</p></div>${pmBadge(k)}</div>
       <p class="font-semibold mt-2">${esc(p.plan)}</p>
       <p class="text-xs mt-1 text-slate-400">Programado: <b class="text-slate-200">${fmtD(p.scheduledDate)}</b>${p.scheduledHours!==''&&p.scheduledHours!=null?` · a las <b class="text-slate-200">${fmtH(p.scheduledHours)}</b>`:''}</p>
       ${p.status==='PROGRAMADO'?`<p class="text-xs mt-1 font-semibold ${over?'text-red-400':'text-slate-400'}">${pmWhen(p)}</p>`+pmHrsLine(p):''}
@@ -580,15 +576,49 @@ function openPm(id){if(!isSup())return;
 async function savePm(ev,id){
   ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target)),old0=pms.find(x=>x.id===id)||{},eq=eqOf(f.fleetId);
   const sb=ev.target.querySelector('button:not([type=button])');if(sb)sb.disabled=true;
-  const old=numOf('ot',old0.otNum)?old0:{...old0,otNum:(await takeNums('ot'))[0]};
+  const old=old0;
   let acts=(f.acts||'').split('\n').map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim()).filter(Boolean);if(!acts.length)acts=defActs(eq.category);
-  put('preventive',{status:'PROGRAMADO',...old,id:id||'PM-'+Date.now().toString().slice(-7),fleetId:f.fleetId,plan:f.plan.trim(),scheduledDate:f.scheduledDate,
-    scheduledHours:f.scheduledHours===''?'':Number(f.scheduledHours),responsible:(f.responsible||'').trim(),durH:f.durH===''||f.durH==null?'':Number(f.durH),plannedActs:acts,notes:(f.notes||'').trim()});
+  const pm={status:'PROGRAMADO',...old,id:id||'PM-'+Date.now().toString().slice(-7),fleetId:f.fleetId,plan:f.plan.trim(),scheduledDate:f.scheduledDate,
+    scheduledHours:f.scheduledHours===''?'':Number(f.scheduledHours),responsible:(f.responsible||'').trim(),durH:f.durH===''||f.durH==null?'':Number(f.durH),plannedActs:acts,notes:(f.notes||'').trim()};
+  // el preventivo genera su hoja de parada (borrador precargado) cuando se programa
+  if(!pmHoja(pm)&&['PROGRAMADO'].includes(pm.status)){const h=await hpRun(hpCreate(pmToHoja(pm),null,null));if(h){pm.hpId=h.id;pm.hpNum=h.num}}
+  put('preventive',pm);
   hide();
 }
 function delPm(id){if(!isAdmin())return;ask('¿Eliminar este mantenimiento preventivo? Esta acción no se puede deshacer.',()=>del('preventive',id))}
 
-/* ---------- Cierre de la OT (técnico) ---------- */
+/* ---------- Hoja de parada del preventivo ---------- */
+const pmHoja=p=>(p&&p.hpId&&typeof hpById==='function')?(hpById(p.hpId)||null):null;
+function pmToHoja(p){
+  const n=hpNow(),m=/PM\s*([1-4])/i.exec(p.plan||''),acts_={},hr=new Date().getHours();
+  (p.plannedActs||[]).slice(0,40).forEach((d,i)=>{const aid=uid('a');acts_[aid]={id:aid,n:i+1,desc:String(d).slice(0,400),estado:'PENDIENTE',extra:false,addedBy:me.name,addedUid:me.uid,addedAt:Date.now()}});
+  if(!Object.keys(acts_).length){const aid=uid('a');acts_[aid]={id:aid,n:1,desc:('Mantenimiento preventivo '+(p.plan||'')).trim(),estado:'PENDIENTE',extra:false,addedBy:me.name,addedUid:me.uid,addedAt:Date.now()}}
+  const obs=['Origen: mantenimiento preventivo '+(p.plan||p.id)+(p.scheduledDate?' · programado el '+fmtD(p.scheduledDate):''),p.responsible?'Responsable previsto: '+p.responsible+(p.durH?' · duración estimada '+p.durH+' h':''):(p.durH?'Duración estimada: '+p.durH+' h':''),p.notes?'Notas: '+p.notes:''].filter(Boolean).join('\n').slice(0,2000);
+  return {...hpFromEquipo(p.fleetId),proveedor:'',area:'',componente:String(p.plan||'').slice(0,160),resp:'EMPRESA',turnoAp:hr>=7&&hr<19?'DIA':'NOCHE',prioridad:'MEDIA',
+    fecha:p.scheduledDate||n.fecha,hora:n.hora,horom:p.scheduledHours===''||p.scheduledHours==null?'':Number(p.scheduledHours),
+    motivo:m?'MP'+m[1]:'',motOtro:'',sintoma:'',sistemas:[],sisOtro:'',descripcion:('Mantenimiento preventivo '+(p.plan||'')).trim().slice(0,1500),recs:[],obs,
+    acts:acts_,modo:'BANDEJA',supUid:'',supName:'',supPos:'',supAcepto:false,tecs:[],firmas:{},relevos:{},status:'BORRADOR',pmId:p.id};
+}
+// con hoja de parada abierta el preventivo se cierra al cerrar la hoja; sin hoja se cierra con su propio formulario
+function pmClose(id){const p=pms.find(x=>x.id===id);if(!p)return;const h=pmHoja(p);if(h&&hpOpenSt(h)){hide();hpOpen(h.id);return}openClosePm(id)}
+async function pmGenHp(id){
+  const p=pms.find(x=>x.id===id);if(!p||pmHoja(p))return;
+  const h=await hpRun(hpCreate(pmToHoja(p),null,null));if(!h)return;
+  put('preventive',{...p,hpId:h.id,hpNum:h.num});hide();toast('✔ Hoja de parada '+h.num+' creada como borrador');bkOpenHp(h.id);
+}
+// al cerrarse la hoja, el preventivo vinculado queda ejecutado y validado con lo registrado en la hoja
+async function pmOnHojaCerrada(id){
+  const h=hpById(id);if(!h||!h.pmId)return;const p=pms.find(x=>x.id===h.pmId);if(!p||p.status==='COMPLETADO')return;
+  const c=h.cierre||{},v=h.verif||{},ini=h.inicioReal||{},acts=hpActs(h).map(a=>({d:a.desc,res:a.estado==='EJECUTADA'?'OK':'OBS',note:a.estado==='EJECUTADA'?'':(a.just||(HP_AE[a.estado]||{}).l||''),extra:!!a.extra}));
+  const tsig=await hpFirmaImg(h,'fin_tec'),ssig=await hpFirmaImg(h,'fin_sup'),tech=((h.tecs||[])[0]||{}).name||c.name||'';
+  const t0=(ini.fecha||h.fecha||'')+'T'+(ini.hora||h.hora||'00:00'),t1=(c.fecha||ini.fecha||h.fecha||'')+'T'+(c.hora||'00:00'),dur=Math.max(0,stHrs(t0,t1)||0);
+  const hrs=c.horom===''||c.horom==null?(h.horom===''||h.horom==null?'':Number(h.horom)):Number(c.horom),eq=fleet.find(x=>x.id===p.fleetId);
+  if(eq&&hrs!==''&&hrs>(Number(eq.hours)||0))put('fleet',{...eq,hours:hrs});
+  put('preventive',{...p,execDate:c.fecha||ini.fecha||h.fecha,startTime:ini.hora||h.hora||'',endTime:c.hora||'',durationH:dur,closeHours:hrs,closeTech:tech,acts,parts:[],crew:(h.tecs||[]).map(x=>({n:x.name,h:0})),
+    closeNotes:c.tecObs||'',recommendations:(h.recs||[]).join('\n'),photosBefore:[],photosAfter:[],closeSignature:tsig,closePos:'',status:'COMPLETADO',supName:v.name||h.cerradaPor||'',supPos:h.supPos||'',supDate:(c.fecha||t1.slice(0,10)),supNotes:v.obs||'',supSignature:ssig});
+  toast('✔ Preventivo cerrado desde la hoja '+h.num);
+}
+/* ---------- Cierre del preventivo (técnico), cuando no tiene hoja de parada ---------- */
 let pmT={acts:[],parts:[],crew:[]};
 function pmRender(kind){
   const el=$('pm-'+kind);if(!el)return;
@@ -610,7 +640,7 @@ function openClosePm(id){
   pmT={acts:(p.acts&&p.acts.length?p.acts:(p.plannedActs&&p.plannedActs.length?p.plannedActs:defActs(e.category)).map(d=>({d,res:'',note:''}))).map(a=>({d:a.d,res:a.res||'',note:a.note||'',extra:!!a.extra})),
        parts:(p.parts||[]).map(r=>({...r})),crew:(p.crew&&p.crew.length?p.crew:[{n:techVal(''),h:''}]).map(r=>({...r}))};
   const H=t=>`<p class="text-sm font-semibold text-amber-400 mb-2">${t}</p>`;
-  show(`<h3 class="font-bold text-emerald-400">✅ Cierre de OT de mantenimiento</h3><p class="text-xs text-slate-400">${esc(pmOt(p))} · ${esc(p.plan)} · ${esc(e.code)} ${esc(e.brand)} ${esc(e.model)}</p>
+  show(`<h3 class="font-bold text-emerald-400">✅ Cierre de mantenimiento preventivo</h3><p class="text-xs text-slate-400">${esc(pmNo(p))} · ${esc(p.plan)} · ${esc(e.code)} ${esc(e.brand)} ${esc(e.model)}</p>
   <p class="text-xs text-amber-400 mb-3">Al confirmar, queda pendiente de validación del supervisor.</p>
   ${(p.rejectNote&&p.status==='PROGRAMADO')?`<p class="text-xs text-red-400 mb-3">⚠️ Devuelto por supervisor: ${esc(p.rejectNote)}</p>`:''}
   <form onsubmit="savePmClose(event,'${id}')" class="space-y-4">
@@ -646,7 +676,7 @@ function savePmClose(ev,id){
   put('preventive',{...p,execDate:f.execDate,startTime:f.startTime,endTime:f.endTime,durationH:Math.round(mins/60*100)/100,closeHours:hrs,closeTech:f.closeTech.trim(),
     acts:acts.map(a=>({d:a.d.trim(),res:a.res,note:a.note.trim(),extra:!!a.extra})),parts,crew,closeNotes:(f.closeNotes||'').trim(),recommendations:(f.recommendations||'').trim(),
     photosBefore:tmp.before,photosAfter:tmp.after,closeSignature:sigData(),closePos:posOf(f.closeTech),status:'PENDIENTE_VALIDACION',supName:'',supDate:'',supNotes:'',supSignature:''});
-  note('Cierre de la OT registrado. Quedó PENDIENTE POR VALIDACIÓN del supervisor.');
+  note('Cierre del preventivo registrado. Quedó PENDIENTE POR VALIDACIÓN del supervisor.');
 }
 
 /* ---------- Vista de detalle (también usada por el supervisor) ---------- */
@@ -669,19 +699,19 @@ function pmBodyHtml(p){
   ${(p.rejectNote&&p.status==='PROGRAMADO')?`<div class="bg-red-500/10 border border-red-500/30 p-3 rounded-lg text-xs mt-3"><b class="text-red-400">Devuelto por el supervisor${p.rejectBy?' ('+esc(p.rejectBy)+')':''}:</b><p class="mt-1 text-slate-300">${esc(p.rejectNote)}</p></div>`:''}`;
 }
 function pmHead(p){const e=eqOf(p.fleetId);
-  return `<div class="flex justify-between items-start"><div><span class="text-xs font-bold text-amber-400">${esc(pmOt(p))}</span><h3 class="text-lg font-bold">${esc(p.plan)}</h3>
+  return `<div class="flex justify-between items-start"><div><span class="text-xs font-bold text-amber-400">${esc(pmNo(p))}</span><h3 class="text-lg font-bold">${esc(p.plan)}</h3>
   <p class="text-xs text-slate-400">${esc(e.code)} (${esc(e.brand)} ${esc(e.model)} · S/N ${esc(e.serialNumber)})</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <div class="grid grid-cols-2 gap-2 text-xs bg-slate-900 p-3 rounded-lg my-3"><div><span class="text-slate-400 block">Estado</span>${pmBadge(pmKey(p))}</div><div><span class="text-slate-400 block">Programado</span>${fmtD(p.scheduledDate)}</div>
   <div><span class="text-slate-400 block">Horómetro programado</span>${fmtH(p.scheduledHours)}</div><div><span class="text-slate-400 block">Responsable</span>${esc(p.responsible||'-')}</div></div>
   ${p.notes?`<p class="text-sm bg-slate-900/50 p-3 rounded-lg border border-slate-700">${esc(p.notes)}</p>`:''}`}
 function openDetailPm(id){
   const p=pms.find(x=>x.id===id);if(!p)return;
-  show(`${pmHead(p)}${pmBodyHtml(p)}<div class="flex justify-end gap-2 mt-4 flex-wrap">${p.status==='PROGRAMADO'?`<button onclick="openClosePm('${p.id}')" class="btn bg-emerald-500 text-slate-950">✅ Cerrar OT</button>`:''}<button onclick="makePdfPm('${p.id}')" class="btn bg-amber-500 text-slate-950">📄 Generar OT (PDF)</button></div>`,'40rem');
+  show(`${pmHead(p)}${pmBodyHtml(p)}<div class="flex justify-end gap-2 mt-4 flex-wrap">${p.status==='PROGRAMADO'?`<button onclick="pmClose('${p.id}')" class="btn bg-emerald-500 text-slate-950">${pmHoja(p)?'🛑 Abrir hoja de parada':'✅ Cerrar preventivo'}</button>`:''}${!pmHoja(p)&&p.status==='PROGRAMADO'&&isSup()?`<button onclick="pmGenHp('${p.id}')" class="btn bg-slate-700">🛑 Generar hoja de parada</button>`:''}<button onclick="makePdfPm('${p.id}')" class="btn bg-amber-500 text-slate-950">📄 Preventivo (PDF)</button></div>`,'40rem');
 }
 
 /* ---------- Supervisor ---------- */
 function supPmCard(p){const e=eqOf(p.fleetId),a=actStats(p.acts);
-  return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-4"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="font-bold text-amber-400 text-sm">${esc(pmOt(p))}</span><p class="text-xs text-slate-400 truncate">${esc(e.code)} · ${esc(e.brand)} ${esc(e.model)}</p></div>${pmBadge('PENDIENTE_VALIDACION')}</div>
+  return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-4"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="font-bold text-amber-400 text-sm">${esc(pmNo(p))}</span><p class="text-xs text-slate-400 truncate">${esc(e.code)} · ${esc(e.brand)} ${esc(e.model)}</p></div>${pmBadge('PENDIENTE_VALIDACION')}</div>
   <p class="font-semibold mt-2">${esc(p.plan)}</p>
   <p class="text-xs mt-1 text-slate-400">Ejecutado por <b class="text-slate-200">${esc(p.closeTech)}</b> el <b class="text-slate-200">${fmtD(p.execDate)}</b> · Horómetro: <b class="text-slate-200">${fmtH(p.closeHours)}</b></p>
   <p class="text-xs mt-1 text-slate-400">${RES_ICO.OK} ${a.OK} · ${RES_ICO.OBS} ${a.OBS} · ${RES_ICO.NA} ${a.NA}</p>
@@ -705,10 +735,10 @@ function decidePm(id,how){
   const f=Object.fromEntries(new FormData(form)),p=pms.find(x=>x.id===id);if(!p)return;if(selfClosed(p)){supErr('No puedes validar un trabajo cerrado por ti. Debe validarlo otro supervisor o el planner.');return}
   const name=me.name,notes=(f.supNotes||'').trim();try{sessionStorage.setItem('supName',name)}catch(_){}
   if(how==='ok'){
-    if(!sig.drawn){supErr('Falta la firma del supervisor para aprobar y cerrar la OT.');return}
+    if(!sig.drawn){supErr('Falta la firma del supervisor para aprobar y cerrar el preventivo.');return}
     put('preventive',{...p,status:'COMPLETADO',supName:name,supPos:me.position||'',supDate:f.supDate,supNotes:notes,supSignature:sigData(),rejectNote:'',rejectBy:'',rejectDate:''});hide();
   }else{
-    if(!notes){supErr('Escribe en Observaciones el motivo por el que devuelves la OT al técnico.');return}
+    if(!notes){supErr('Escribe en Observaciones el motivo por el que devuelves el preventivo al técnico.');return}
     put('preventive',{...p,status:'PROGRAMADO',rejectNote:notes,rejectBy:name,rejectDate:f.supDate,closeSignature:'',supName:'',supDate:'',supNotes:'',supSignature:''});hide();
   }
 }
@@ -774,20 +804,20 @@ async function readImport(inp){
   if(ok.length){go.disabled=false;go.style.opacity='1';go.textContent='Importar '+ok.length}
 }
 async function doImportPm(){
-  if(!impRows.length)return;const n=impRows.length,nums=await takeNums('ot',n),list=impRows.map((o,i)=>({...o,otNum:nums[i]}));impRows=[];
+  if(!impRows.length)return;const list=impRows.map(o=>({...o}));impRows=[];
   putMany('preventive',list).then(()=>note(`Se importaron ${n} mantenimiento(s) preventivo(s).`));
 }
 
-/* ---------- PDF de la OT de mantenimiento preventivo ---------- */
+/* ---------- PDF del mantenimiento preventivo ---------- */
 function makePdfPm(id){
   const p=pms.find(x=>x.id===id);if(!p)return;
   const J=window.jspdf&&window.jspdf.jsPDF;
   if(!J){note('No se pudo cargar el generador de PDF. Revisa tu conexión a internet y recarga la página.');return}
-  const e=eqOf(p.fleetId),doc=new J({unit:'mm',format:'a4'}),W=210,M=15,done=!!p.acts,ot=pmOt(p);let y=0;
+  const e=eqOf(p.fleetId),doc=new J({unit:'mm',format:'a4'}),W=210,M=15,done=!!p.acts,ot=pmNo(p);let y=0;
   const pt=s=>String(s==null?'':s).replace(/[^\x20-\x7E -ÿ\n]/g,'');
   const need=h=>{if(y+h>280){doc.addPage();y=M+4}};
   doc.setFillColor(15,23,42);doc.rect(0,0,W,28,'F');doc.setTextColor(255,255,255);
-  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.text('ORDEN DE TRABAJO',M,13);
+  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.text('MANTENIMIENTO PREVENTIVO',M,13);
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Mantenimiento preventivo',M,20);
   doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(ot,W-M,13,{align:'right'});
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Emitida: '+fmtD(today()),W-M,20,{align:'right'});
@@ -819,7 +849,7 @@ function makePdfPm(id){
   photos('FOTOS ANTES',p.photosBefore);photos('FOTOS DESPUES / EVIDENCIA',p.photosAfter);
   if(p.supName){y+=1;sec('VALIDACION DEL SUPERVISOR');row('Supervisor:',p.supName);row('Fecha de validacion:',fmtD(p.supDate));if(p.supNotes){row('Observaciones:',p.supNotes)}}
   else if(p.status==='PENDIENTE_VALIDACION'){y+=1;sec('VALIDACION DEL SUPERVISOR');row('Estado:','Pendiente de validacion por el supervisor')}
-  if(p.rejectNote&&p.status==='PROGRAMADO'){y+=1;sec('OT DEVUELTA POR EL SUPERVISOR');row('Supervisor:',p.rejectBy);row('Fecha:',fmtD(p.rejectDate));para(p.rejectNote)}
+  if(p.rejectNote&&p.status==='PROGRAMADO'){y+=1;sec('PREVENTIVO DEVUELTO POR EL SUPERVISOR');row('Supervisor:',p.rejectBy);row('Fecha:',fmtD(p.rejectDate));para(p.rejectNote)}
   y+=4;need(52);sec('FIRMAS');y+=2;
   const bw=(W-2*M-10)/2,top=y;
   [['Tecnico responsable',done?p.closeTech:'',p.closeSignature,done?p.closePos:''],['Supervisor / Aprobacion',p.supName||'',p.supSignature,p.supName?p.supPos:'']].forEach(([lab,nom,img,cg],i)=>{
@@ -830,7 +860,7 @@ function makePdfPm(id){
     if(cg){doc.setFontSize(8);doc.setTextColor(100,116,139);doc.text(pt(cg),x+bw/2,top+48.5,{align:'center'})}
   });
   const n=doc.getNumberOfPages();for(let q=1;q<=n;q++){doc.setPage(q);doc.setFontSize(8);doc.setTextColor(100,116,139);doc.text(ot+'  |  Pagina '+q+' de '+n,W/2,290,{align:'center'})}
-  fileOut(doc.output('blob'),ot+'_'+String(e.code||'equipo').replace(/[^A-Za-z0-9_-]/g,'')+'.pdf','📄 Orden de trabajo lista');
+  fileOut(doc.output('blob'),ot+'_'+String(e.code||'equipo').replace(/[^A-Za-z0-9_-]/g,'')+'.pdf','📄 Preventivo listo');
 }
 
 /* =====================================================================
@@ -952,28 +982,28 @@ const SYM=(s)=>`<svg width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden=
 let pendF='all',pendLim=8;
 function pendSet(k){pendF=k;pendLim=8;renderDash();const e=$('pend');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'start'})}
 function pendMore(){pendLim+=10;renderDash()}
-const PT={ot:['MI OT','#fbbf24','rgba(245,158,11,.2)'],par:['PARADA','#f87171','rgba(239,68,68,.15)'],bk:['BACKLOG','#fbbf24','rgba(245,158,11,.15)'],pm:['PREVENTIVO','#60a5fa','rgba(59,130,246,.15)'],gr:['ENGRASE','#2dd4bf','rgba(45,212,191,.15)'],tr:['NEUMÁTICO','#fb923c','rgba(249,115,22,.15)'],val:['VALIDAR','#c4b5fd','rgba(139,92,246,.18)']};
+const PT={hp:['HOJA DE PARADA','#fbbf24','rgba(245,158,11,.2)'],par:['PARADA','#f87171','rgba(239,68,68,.15)'],bk:['BACKLOG','#fbbf24','rgba(245,158,11,.15)'],pm:['PREVENTIVO','#60a5fa','rgba(59,130,246,.15)'],gr:['ENGRASE','#2dd4bf','rgba(45,212,191,.15)'],tr:['NEUMÁTICO','#fb923c','rgba(249,115,22,.15)'],val:['VALIDAR','#c4b5fd','rgba(139,92,246,.18)']};
 const pTag=k=>`<span style="font-size:10px;font-weight:700;letter-spacing:.04em;color:${PT[k][1]};background:${PT[k][2]};border-radius:6px;padding:1px 6px;margin-right:.35rem">${PT[k][0]}</span>`;
 const pRow=(k,sev,l,r)=>({k,sev,html:`<div class="flex justify-between items-center gap-2 text-sm border-t border-slate-700" style="padding-top:.6rem;padding-bottom:.1rem"><div class="min-w-0" style="word-break:break-word">${l}</div><div class="flex gap-1 items-center" style="flex-shrink:0">${r}</div></div>`});
 function pendItems(){
   const L=[];
-  misOpen().forEach(b=>{const e=eqOf(b.fleetId);L.push(pRow('ot',0,`${pTag('ot')}<b class="mono">${esc(b.ot.num)}</b> · <b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">Asignada a ti · emitida ${fmtD(b.ot.date)}</p>`,`<button onclick="makePdfOt('${b.id}')" class="btn bg-slate-700 !py-1">📄</button><button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">📝 Reporte</button>`))});
+  (typeof hpTodo==='function'?hpTodo():[]).filter(x=>x.k!=='borrador').forEach(x=>L.push(pRow('hp',0,`${pTag('hp')}<b class="mono">${esc(x.h.num)}</b> · <b class="text-amber-400">${esc(x.h.equipoCod||hpEq(x.h).code)}</b><p class="text-xs text-slate-400">${esc(x.t)}</p>`,`<button onclick="hpOpen('${x.h.id}')" class="btn bg-amber-500 text-slate-950 !py-1">Abrir</button>`)));
   stOpen().forEach(s=>L.push(pRow('par',0,`${pTag('par')}<b class="text-amber-400">${esc(s.cod)}</b> <span class="text-slate-300">${esc(s.motivo||'')}</span><p class="text-xs text-slate-400">${esc(s.flota)} · desde ${fmtDT(s.fp)} · ${esc(s.resp)}</p>`,stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar</button>`:`<button onclick="openStopView('${s.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)));
   if(isSup()){
     backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').forEach(b=>{const e=eqOf(b.fleetId);L.push(pRow('val',1,`${pTag('val')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">Backlog ${esc(bkNo(b))} esperando validación</p>`,`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`))});
     pms.filter(p=>p.status==='PENDIENTE_VALIDACION').forEach(p=>{const e=eqOf(p.fleetId);L.push(pRow('val',1,`${pTag('val')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs text-slate-400">Preventivo esperando validación</p>`,`<button onclick="openValidatePm('${p.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`))});
   }
   bkOpenSorted().forEach(b=>{const e=eqOf(b.fleetId),d=delay(b),ret=b.rejectNote&&b.status==='EN_EJECUCION',sev=ret?0:b.criticality==='P1'?1:d?2:3;
-    L.push(pRow('bk',sev,`${pTag('bk')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs ${ret||d?'text-red-400':'text-slate-400'}">${ret?'⚠️ Devuelto: '+esc(b.rejectNote):(d?'+'+d+' d de atraso · ':'')+esc(PR_L[b.criticality]||b.criticality)+' · '+(STL[b.status]||b.status)}</p>`,(otCanClose(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar</button>`:`<button onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)))});
+    L.push(pRow('bk',sev,`${pTag('bk')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs ${ret||d?'text-red-400':'text-slate-400'}">${ret?'⚠️ Devuelto: '+esc(b.rejectNote):(d?'+'+d+' d de atraso · ':'')+esc(PR_L[b.criticality]||b.criticality)+' · '+(STL[b.status]||b.status)}</p>`,(!bkHoja(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar</button>`:`<button onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)))});
   pms.filter(p=>p.status==='PROGRAMADO'&&p.scheduledDate&&(pmOver(p)||daysTo(p.scheduledDate)<=7)).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate)).forEach(p=>{const e=eqOf(p.fleetId),o=pmOver(p);
-    L.push(pRow('pm',o?0:3,`${pTag('pm')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs ${o?'text-red-400':'text-slate-400'}">${fmtD(p.scheduledDate)} · ${pmWhen(p)}</p>`,`<button onclick="openClosePm('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar OT</button>`))});
+    L.push(pRow('pm',o?0:3,`${pTag('pm')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs ${o?'text-red-400':'text-slate-400'}">${fmtD(p.scheduledDate)} · ${pmWhen(p)}</p>`,`<button onclick="pmClose('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">${pmHoja(p)?'🛑 Hoja':'✅ Cerrar'}</button>`))});
   fleetIn('gr').map(e=>({e,g:grStatus(e)})).filter(x=>x.g.k==='VENCIDO'||x.g.k==='PROXIMO').forEach(({e,g})=>L.push(pRow('gr',g.k==='VENCIDO'?1:3,`${pTag('gr')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(e.brand)} ${esc(e.model)}</span>`,grBadge(g.k)+`<button onclick="eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700 !py-1">🛢️</button>`)));
   const ord={CAMBIO:1,ALERTA:2};trList().filter(x=>ord[x.h.k]!=null).forEach(({t,h:q})=>L.push(pRow('tr',ord[q.k],`${pTag('tr')}<b class="text-amber-400">${esc(q.e.code||'-')}</b> <span class="text-slate-300">${esc(t.pos)} · ${esc(t.code)}</span>${q.c!=null?` <span class="text-slate-400">${q.c} mm</span>`:''}`,trBadge(q.k))));
   return L.map((x,i)=>({...x,i})).sort((a,b)=>a.sev-b.sev||a.i-b.i);
 }
 function dashPend(){
   const all=pendItems(),cnt={all:all.length};all.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);
-  const chips=[['all','Todo'],['ot','Mis OT'],['par','Paradas'],['val','Validar'],['bk','Backlogs'],['pm','Preventivos'],['gr','Engrase'],['tr','Neumáticos']].filter(c=>c[0]==='all'||cnt[c[0]]);
+  const chips=[['all','Todo'],['hp','Hojas de parada'],['par','Paradas'],['val','Validar'],['bk','Backlogs'],['pm','Preventivos'],['gr','Engrase'],['tr','Neumáticos']].filter(c=>c[0]==='all'||cnt[c[0]]);
   if(!chips.some(c=>c[0]===pendF))pendF='all';
   const L=pendF==='all'?all:all.filter(x=>x.k===pendF);
   const chip=c=>`<button onclick="pendSet('${c[0]}')" style="flex-shrink:0;font-size:12px;font-weight:600;border-radius:999px;padding:.3rem .7rem;border:1px solid ${pendF===c[0]?'#2dd4bf':'#334155'};background:${pendF===c[0]?'rgba(45,212,191,.15)':'transparent'};color:${pendF===c[0]?'#5eead4':'#cbd5e1'}">${c[1]} <span style="opacity:.75">${cnt[c[0]]||0}</span></button>`;
@@ -1000,7 +1030,7 @@ function dashValidar(){
 const bkRow=b=>{const e=eqOf(b.fleetId),d=delay(b),ret=b.rejectNote&&b.status==='EN_EJECUCION';
   return dRow(`<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs ${ret?'text-red-400':d?'text-red-400':'text-slate-400'}">${ret?'⚠️ Devuelto: '+esc(b.rejectNote):(d?'+'+d+' d de atraso · ':'')+esc(PR_L[b.criticality]||b.criticality)+' · '+(STL[b.status]||b.status)}</p>`,bkOpen(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar</button>`:`<button onclick="openDetail('${b.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)};
 const pmRow=p=>{const e=eqOf(p.fleetId),o=pmOver(p);
-  return dRow(`<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs ${o?'text-red-400':'text-slate-400'}">${fmtD(p.scheduledDate)} · ${pmWhen(p)}</p>`,p.status==='PROGRAMADO'?`<button onclick="openClosePm('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar OT</button>`:`<button onclick="openDetailPm('${p.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)};
+  return dRow(`<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs ${o?'text-red-400':'text-slate-400'}">${fmtD(p.scheduledDate)} · ${pmWhen(p)}</p>`,p.status==='PROGRAMADO'?`<button onclick="pmClose('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">${pmHoja(p)?'🛑 Hoja':'✅ Cerrar'}</button>`:`<button onclick="openDetailPm('${p.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)};
 const bkOpenSorted=()=>backlogs.filter(bkOpen).sort((a,b)=>(!!(b.rejectNote&&b.status==='EN_EJECUCION'))-(!!(a.rejectNote&&a.status==='EN_EJECUCION'))||(CR_O[a.criticality]??3)-(CR_O[b.criticality]??3)||delay(b)-delay(a));
 const pmSoon=()=>pms.filter(p=>p.status==='PROGRAMADO'&&p.scheduledDate&&daysTo(p.scheduledDate)<=7).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
 function renderDashTec(){
@@ -1126,7 +1156,7 @@ function repMore(){repLim+=40;renderRep()}
 function stCard(s,showDate){
   const ab=s.status==='ABIERTA',w=stWarn(s),ln=(l,v)=>v!==''&&v!=null?`<span style="color:#64748b">${l}</span> ${esc(v)}`:'';
   const meta=[ln('Resp.',s.resp),ln('Frente',s.frente),ln('Lugar',s.lugar),ln('Horóm.',fmtH(s.hp)+(ab?'':' → '+fmtH(s.hs))),ln('Demora',s.rdem),ln('Parada',s.rpar)].filter(Boolean).join(' · ');
-  return `<div class="bg-slate-800 border ${ab?'border-red-500/50':'border-slate-700'} rounded-xl p-4 space-y-2" style="word-break:break-word"><div class="flex justify-between items-start gap-2"><div class="min-w-0">${s.num?`<span class="mono text-xs text-slate-400">${esc(s.num)}${s.otNum?' · '+esc(s.otNum):''}</span> `:''}<b class="text-amber-400">${esc(s.cod)}</b> <span class="text-xs text-slate-400">${esc(s.flota)}</span> ${stBadge(s.motivo)}${f40Chip(s)}${ab?' <span class="bdg" style="color:#f87171;background:rgba(239,68,68,.12);border-color:#f8717155">PARADA ABIERTA</span>':''}
+  return `<div class="bg-slate-800 border ${ab?'border-red-500/50':'border-slate-700'} rounded-xl p-4 space-y-2" style="word-break:break-word"><div class="flex justify-between items-start gap-2"><div class="min-w-0">${s.num?`<span class="mono text-xs text-slate-400">${esc(s.num)}${s.hpNum?' · '+esc(s.hpNum):''}</span> `:''}<b class="text-amber-400">${esc(s.cod)}</b> <span class="text-xs text-slate-400">${esc(s.flota)}</span> ${stBadge(s.motivo)}${f40Chip(s)}${ab?' <span class="bdg" style="color:#f87171;background:rgba(239,68,68,.12);border-color:#f8717155">PARADA ABIERTA</span>':''}
     <p class="text-xs text-slate-400 mt-1">${showDate?fmtD(s.fp.slice(0,10))+' · ':''}${s.fp.slice(11,16)}${ab?' → en curso':' → '+(s.fs||'').slice(11,16)+' · <b class="text-slate-200">'+s.t+' h</b>'} · ${esc(s.tipo==='PLANIFICADA'?'Planificada':'No planificada')} · ${esc(s.sistema||'')}</p></div>
     <div class="flex gap-1" style="flex-shrink:0"><button onclick="openStopView('${s.id}')" class="btn bg-slate-700 !py-1">👁️</button>${ab?'':`<button onclick="makePdfRpt('${s.id}')" class="btn bg-slate-700 !py-1" title="Reporte en PDF">📄</button>`}${ab&&stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅</button>`:''}${!ab&&stCan(s)?`<button onclick="openStop('${s.id}','edit')" class="btn bg-slate-700 !py-1">✏️</button>`:''}${adm(`<button onclick="delStop('${s.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}</div></div>
     <p class="text-sm text-slate-200" style="white-space:pre-line">${esc((s.desc||'').trim()||'–')}</p>${s.obs&&s.obs.trim()?`<p class="text-xs" style="color:#fcd34d;white-space:pre-line">📌 ${esc(s.obs.trim())}</p>`:''}
@@ -1460,12 +1490,12 @@ const csvCell=v=>{const t=typeof v==='string';v=v==null?'':String(v);if(t&&/^[=+
 const toCsv=rows=>'﻿'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
 function exportCsv(kind){
   let rows,name;
-  if(kind==='back'){name='backlogs';rows=[['N° backlog','Equipo','Familia','Fecha detección','Detectado por','Fuente','Horómetro/km','Sistema','Componente','Observación','Prioridad','Tipo','Requiere parada','Estado','Fecha límite','Vencido','Días abierto','Días fuera de plazo','HH estimadas','N° requerimiento','OT','Responsable OT','Fecha programada','Fecha cierre','Técnico','Horas fuera de servicio','Supervisor','Fecha validación','Costo']];
-    backlogs.forEach(b=>{const e=eqOf(b.fleetId);rows.push([bkNo(b),e.code,e.category,b.observationDate,b.detectedBy,b.source,b.hoursAt,b.system,b.component,b.description,PR_L[b.criticality]||b.criticality,b.workType,b.needsStop?'Sí':'No',stLabel(b.status),bkLimit(b),bkVenc(b)?'Sí':'No',bkAge(b),bkLate(b),b.hh,b.rqMain,b.ot?b.ot.num:'',b.ot?b.ot.resp:'',b.scheduledDate,b.closeDate,b.closeTech,b.downtimeH,b.supName,b.supDate,b.cost])})}
+  if(kind==='back'){name='backlogs';rows=[['N° backlog','Equipo','Familia','Fecha detección','Detectado por','Fuente','Horómetro/km','Sistema','Componente','Observación','Prioridad','Tipo','Requiere parada','Estado','Fecha límite','Vencido','Días abierto','Días fuera de plazo','HH estimadas','N° requerimiento','Hoja de parada','Responsable','Fecha programada','Fecha cierre','Técnico','Horas fuera de servicio','Supervisor','Fecha validación','Costo']];
+    backlogs.forEach(b=>{const e=eqOf(b.fleetId);rows.push([bkNo(b),e.code,e.category,b.observationDate,b.detectedBy,b.source,b.hoursAt,b.system,b.component,b.description,PR_L[b.criticality]||b.criticality,b.workType,b.needsStop?'Sí':'No',stLabel(b.status),bkLimit(b),bkVenc(b)?'Sí':'No',bkAge(b),bkLate(b),b.hh,b.rqMain,b.hpNum||'',(bkHoja(b)||{}).supName||'',b.scheduledDate,b.closeDate,b.closeTech,b.downtimeH,b.supName,b.supDate,b.cost])})}
   else if(kind==='rq'){name='requerimientos';rows=[['Tipo','N° requerimiento','Descripción','Proveedor','Solicitado','Llegada estimada','Estado','Días de espera','Atrasado','Backlog','Equipo','Componente','Estado del backlog']];
     rqRows().forEach(({b,r})=>{const e=eqOf(b.fleetId);rows.push([RQ_T[r.type],r.num,r.desc,r.provider,r.reqDate,r.estDate,RQ_ST[r.st].l,rqWait(r),rqLate(r)?'Sí':'No',bkNo(b),e.code,b.component,stLabel(b.status)])})}
   else if(kind==='pm'){name='preventivos';rows=[['Código','Equipo','Plan','Fecha programada','Estado','Fecha ejecución','Horómetro cierre','Técnico','Duración (h)','Act. realizadas','Act. observadas','Horas-hombre','Supervisor','Fecha validación']];
-    pms.forEach(p=>{const e=eqOf(p.fleetId),a=actStats(p.acts);rows.push([pmOt(p),e.code,p.plan,p.scheduledDate,PM_LONG[p.status]||p.status,p.execDate,p.closeHours,p.closeTech,p.durationH,p.acts?a.OK:'',p.acts?a.OBS:'',(p.crew||[]).reduce((t,r)=>t+(Number(r.h)||0),0),p.supName,p.supDate])})}
+    pms.forEach(p=>{const e=eqOf(p.fleetId),a=actStats(p.acts);rows.push([pmNo(p),e.code,p.plan,p.scheduledDate,PM_LONG[p.status]||p.status,p.execDate,p.closeHours,p.closeTech,p.durationH,p.acts?a.OK:'',p.acts?a.OBS:'',(p.crew||[]).reduce((t,r)=>t+(Number(r.h)||0),0),p.supName,p.supDate])})}
   else if(kind==='tr'){name='neumaticos';rows=[['Código','Marca','Diseño','Medida','Tipo','Estado','Equipo','Posición','Cocada nueva (mm)','Cocada actual (mm)','Última medición','Recorrido','Costo ($)','Costo por hora ($)','Recapados']];
     trs.forEach(t=>{const e=eqOf(t.fleetId),c=trCph(t);rows.push([t.code,t.brand,t.design,t.size,t.type,TR_L[t.status]||t.status,t.status==='MONTADO'?e.code:'',t.status==='MONTADO'?t.pos:'',t.cocadaInit,t.lastCocada,t.lastReadDate,Math.round(trRun(t)),(Number(t.cost)||0)+(Number(t.retreadCost)||0),c?c.toFixed(2):'',t.retreads||0])})}
   else if(kind==='trm'){name='mediciones_cocada';rows=[['Neumático','Equipo','Posición','Fecha','Horómetro','Tipo','Medidas (mm)','Mínima (mm)','Diferencia (mm)','psi','Técnico','Observación']];
@@ -1710,7 +1740,7 @@ function delUser(id){
   const u=usersList.find(x=>x.uid===id);if(!u||!isAdmin()||id===me.uid)return;
   if(u.role==='admin'&&usersList.filter(x=>x.role==='admin'&&x.active!==false&&!x.pending).length<=1&&u.active!==false){note('No puedes eliminar al único planner activo.');return}
   show(`<h3 class="font-bold text-red-400">🗑️ Eliminar a ${esc(u.name)}</h3><p class="text-xs text-slate-400 mb-3">${esc(u.position||ROLE_S[u.role]||'')} · Usuario: <b class="text-slate-200">${esc(u.username||u.email)}</b></p>
-  <div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm space-y-1"><p>• Ya no podrá ingresar a la app (si tiene la sesión abierta, se cierra).</p><p>• Se borran su perfil, su usuario y su firma registrada.</p><p>• <b>Se conservan</b> los backlogs, cierres, firmas en las OT e historial que registró.</p></div>
+  <div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm space-y-1"><p>• Ya no podrá ingresar a la app (si tiene la sesión abierta, se cierra).</p><p>• Se borran su perfil, su usuario y su firma registrada.</p><p>• <b>Se conservan</b> los backlogs, cierres, firmas en las hojas de parada e historial que registró.</p></div>
   <p class="text-xs text-slate-400 mt-3">Si solo quieres bloquearlo por un tiempo, usa <b>Desactivar</b>.</p>
   <label class="block text-xs text-slate-400 font-semibold mt-3">Para confirmar escribe <b class="text-red-400">ELIMINAR</b><input id="du-ok" class="inp mt-1 font-normal" autocomplete="off" autocapitalize="characters" oninput="$('du-go').disabled=this.value.trim().toUpperCase()!=='ELIMINAR';$('du-go').style.opacity=$('du-go').disabled?'.5':'1'"></label>
   <p id="du-msg" class="text-xs text-red-400 hidden mt-2"></p>

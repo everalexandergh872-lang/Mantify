@@ -302,12 +302,15 @@ async function hpReturn(id,motivo){
   }));
 }
 async function hpCerrar(id){
-  return hpRun(hpTx(id,h=>{
+  const r=await hpRun(hpTx(id,h=>{
     if(!hpSupAct(h))throw hpErr('Solo el supervisor responsable o el jefe pueden cerrar la hoja.');
     if(h.status!=='FINALIZADA')throw hpErr('Solo se cierra una hoja FINALIZADA (verificada y con ambas firmas de cierre).');
     const f=h.firmas||{};if(!f.fin_tec||!f.fin_sup)throw hpErr('Faltan firmas de cierre.');
     return{patch:{status:'CERRADA',cerradaAt:Date.now(),cerradaPor:me.name},audit:hpAu('CIERRA','Cerró la hoja de parada')};
   }));
+  // la hoja cerrada cierra el backlog o el preventivo de origen y genera su reporte
+  if(r){try{await bkOnHojaCerrada(id);await pmOnHojaCerrada(id)}catch(e){console.error(e);note('La hoja se cerró, pero no se pudo cerrar el backlog o preventivo vinculado: '+((e&&e.message)||e))}}
+  return r;
 }
 // Eliminar una hoja de parada (solo el planner): borra la hoja con sus fotos, firmas y auditoría. No se puede deshacer.
 async function hpDelete(id){

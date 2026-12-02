@@ -1,9 +1,10 @@
 /* =====================================================================
-   FORMATOS: Backlog (F-MT-21), Orden de trabajo (F-MT-24) y
-   Reporte de mantenimiento (F-MT-25), con sus PDF en la misma estructura
-   (sin cajetín). Flujo: Backlog → (opcional) OT asignada a un técnico →
-   el técnico cierra la OT con el Reporte de mantenimiento → validación.
-   También: directorio de personal, "Mis OT" y tema de fondo blanco.
+   FORMATOS: Backlog (F-MT-21) y Reporte de mantenimiento (F-MT-25),
+   con sus PDF en la misma estructura (sin cajetín).
+   Flujo: Backlog → hoja de parada (SGG-FOR-MTTO-41, módulo Hojas de parada)
+   → al cerrarse la hoja, el backlog se cierra y se genera su reporte.
+   La antigua orden de trabajo (OT) fue reemplazada por la hoja de parada.
+   También: directorio de personal y tema de fondo blanco.
    Se carga ANTES de app.js: aquí solo hay declaraciones.
    ===================================================================== */
 
@@ -68,7 +69,7 @@ const docBig=o=>{try{return JSON.stringify(o).length>950000}catch(_){return fals
 const fxDT=s=>s?fmtD(String(s).slice(0,10))+(String(s).length>10?' '+String(s).slice(11,16):''):'';
 const stById=id=>id?sps.find(s=>s.id===id):null;
 
-/* ---------- Directorio del personal (para asignar OT) ---------- */
+/* ---------- Directorio del personal (para asignar hojas de parada) ---------- */
 // El planner publica una copia sin datos sensibles (nombre, cargo, perfil) en staff/{uid}; así los supervisores también pueden asignar.
 let staffList=[],staffOk=false;
 function staffListen(){
@@ -101,36 +102,15 @@ function techList(){
 const pickList=()=>techList().filter(u=>u.role!=='admin');
 const pickNames=()=>pickList().map(u=>u.name);
 
-/* ---------- OT asignadas ("Mis OT") ---------- */
-const otTech=o=>o?(o.techName||o.resp||''):'';
-const myOt=b=>!!(b&&b.ot&&b.ot.num&&me&&(b.ot.techUid?b.ot.techUid===me.uid:(!!otTech(b.ot)&&nk(otTech(b.ot))===nk(me.name))));
-const otCanClose=b=>!!b&&(isSup()||!b.ot||myOt(b)||(!b.ot.techUid&&!otTech(b.ot)));
-// también ve la OT quien figura como responsable de alguna de sus tareas (pero solo el técnico asignado la cierra)
-const myOtTask=b=>!!(b&&b.ot&&b.ot.num&&me&&(b.ot.tareas||[]).some(t=>t.r&&nk(t.r)===nk(me.name)));
-const misOts=()=>backlogs.filter(b=>myOt(b)||myOtTask(b));
-// actividades asignadas en la OT (las del usuario resaltadas)
-function otActs(o,max){
-  const T=(o.tareas||[]).filter(t=>t.d);if(!T.length)return '<p class="text-xs text-slate-500 mt-1">Sin actividades detalladas en la OT.</p>';
-  const L=max?T.slice(0,max):T,mine=t=>t.r&&me&&nk(t.r)===nk(me.name);
-  return `<div class="mt-2 bg-slate-900/50 border border-slate-700 rounded-lg p-2"><p class="text-[11px] text-slate-400 font-semibold mb-1">🛠️ Actividades asignadas (${T.length})</p><ol class="space-y-1" style="list-style:decimal;padding-left:1.1rem">${L.map(t=>`<li class="text-xs ${mine(t)?'text-amber-300':'text-slate-200'}">${esc(t.d)}${t.r||t.h?`<span class="text-slate-400"> · ${esc(t.r||'')}${t.r&&t.h?' · ':''}${t.h?esc(t.h)+' h':''}</span>`:''}${t.e?` <span class="chipm">${esc(t.e)}</span>`:''}</li>`).join('')}</ol>${max&&T.length>max?`<p class="text-[11px] text-slate-500 mt-1">… y ${T.length-max} más</p>`:''}</div>`;
-}
-const misOpen=()=>misOts().filter(bkOpen);
-function otNotify(){
-  if(!me||me.uid==='local'||!loadedCols.has('backlogs'))return;
-  const k='otSeen_'+me.uid,ids=misOpen().map(b=>b.ot.num);let seen=null;
-  try{seen=JSON.parse(localStorage.getItem(k)||'null')}catch(_){}
-  if(Array.isArray(seen)){const nw=ids.filter(n=>!seen.includes(n));if(nw.length)toast(nw.length===1?'📋 Te asignaron la '+nw[0]+'. Revísala en "Mis OT".':'📋 Tienes '+nw.length+' OT nuevas asignadas. Revisa "Mis OT".')}
-  try{localStorage.setItem(k,JSON.stringify(ids))}catch(_){}
-}
+/* ---------- Hoja de parada del backlog (reemplaza a la antigua orden de trabajo) ---------- */
+const bkHoja=b=>(b&&b.hpId&&typeof hpById==='function')?(hpById(b.hpId)||null):null;
 /* ---------- Tarjetas del detalle del backlog ---------- */
 const bkAfter=b=>{const r=stById(b&&b.repId);return r&&(r.photos||[]).length?r.photos:(b&&b.photosAfter)||[]};
-function otCard(b){
-  const o=b.ot&&b.ot.num?b.ot:null,open=bkOpen(b),info=(l,x)=>`<div><p class="ilab">${l}</p><p>${x}</p></div>`;
-  return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="ilab">Orden de trabajo (F-MT-24)</p>${o?`<p class="text-lg font-bold mono">${esc(o.num)} <span class="text-sm font-normal text-slate-400">emitida el ${fmtD(o.date)}</span></p>`:`<p class="text-sm text-slate-400">${open?'Aún no tiene OT. El planner o el supervisor deciden si se apertura.':'Se cerró sin OT.'}</p>`}</div>
-   <div class="flex gap-1 flex-wrap">${open&&isSup()&&(o||bkOtOk(b))?`<button onclick="openOt('${b.id}')" class="btn ${o?'bg-slate-700':'bg-amber-500 text-slate-950'} !py-1">${o?'✏️ Editar OT':'＋ Aperturar OT'}</button>`:''}${o?`<button onclick="makePdfOt('${b.id}')" class="btn bg-slate-700 !py-1">📄 PDF</button>`:''}${o&&open&&otCanClose(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">📝 Cerrar con reporte</button>`:''}</div></div>
-   ${o?`<div class="igrid mt-3">${info('Asignada a',`<b class="${myOt(b)?'text-amber-400':''}">${esc(otTech(o)||'—')}</b>${myOt(b)?' (tú)':''}`)}${info('Elaborado por',esc(o.by||'—'))}${info('Turno',esc(o.turno||'—'))}${info('Lugar',esc(o.lugar||o.place||'—'))}
-     ${info('Parada',esc(fxDT(o.fp)||'—'))}${info('Tipo de parada',esc(o.tipoPar||'—'))}${info('Motivo',esc((o.mot||[]).map(FX_MOT_L).join(', ')||'—'))}${info('Estado OT',bkOpen(b)?'<span class="text-amber-400">Abierta</span>':'<span class="text-emerald-400">Cerrada</span>')}</div>
-     ${(o.tareas||[]).length?`<p class="ilab mt-3">Tareas a ejecutar</p>${o.tareas.map((t,i)=>`<p class="text-sm">${i+1}. ${esc(t.d)}${t.r?' <span class="text-slate-400">· '+esc(t.r)+'</span>':''}${t.h?' <span class="text-slate-400">· '+esc(t.h)+' h</span>':''}</p>`).join('')}`:o.acts?`<p class="ilab mt-3">Actividades</p><p class="text-sm whitespace-pre-line">${esc(o.acts)}</p>`:''}`:''}</div>`;
+function hpCard(b){
+  const h=bkHoja(b),open=bkOpen(b),st=h?(HP_ST[h.status]||{}):{};
+  return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="ilab">Hoja de parada (SGG-FOR-MTTO-41)</p>${h?`<p class="text-lg font-bold mono">${esc(h.num)} <span class="text-sm font-normal" style="color:${st.c||'#94a3b8'}">${esc(st.l||h.status)}</span></p>`:`<p class="text-sm text-slate-400">${open?'Aún no tiene hoja de parada. El planner o el supervisor la generan cuando el backlog está aprobado.':'Se cerró sin hoja de parada.'}</p>`}</div>
+   <div class="flex gap-1 flex-wrap">${!h&&open&&isSup()&&bkHpOk(b)?`<button onclick="bkGenHp('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1">＋ Generar hoja de parada</button>`:''}${h?`<button onclick="hide();hpOpen('${h.id}')" class="btn bg-slate-700 !py-1">🛑 Abrir hoja</button><button onclick="hpMakePdf('${h.id}')" class="btn bg-slate-700 !py-1">📄 PDF</button>`:''}</div></div>
+   ${h?`<div class="igrid mt-3"><div><p class="ilab">Estado</p><p>${esc(st.l||h.status)}</p></div><div><p class="ilab">Supervisor</p><p>${esc(h.supName||'— libre —')}</p></div><div><p class="ilab">Técnicos</p><p>${esc((h.tecs||[]).map(t=>t.name).join(', ')||'—')}</p></div><div><p class="ilab">Programada</p><p>${h.fechaProg?fmtD(h.fechaProg)+(h.turno?' · '+esc(h.turno):''):'—'}</p></div></div>${open?'<p class="text-[11px] text-slate-500 mt-2">Este backlog se cierra solo cuando se cierra su hoja de parada: el sistema genera el reporte de mantenimiento con lo ejecutado.</p>':''}`:''}</div>`;
 }
 function rpCard(b){
   const r=stById(b.repId);if(!r)return '';
@@ -174,108 +154,72 @@ function bkObsGo(id){
   toast('↩️ Backlog devuelto al solicitante');setTimeout(()=>bkDetail(id),60);
 }
 
-/* ---------- Orden de trabajo (F-MT-24): aperturar / editar y asignar ---------- */
-// Backlogs con todas las firmas (técnico + V°B° supervisor) que aún no tienen OT
-const bkOtOk=b=>!['PLANNER','SUPERVISOR','OBSERVADO'].includes(bkApr(b));
-const bkOtPend=()=>backlogs.filter(b=>bkOpen(b)&&bkApr(b)==='APROBADO'&&!(b.ot&&b.ot.num)).sort((a,c)=>String(a.criticality).localeCompare(String(c.criticality))||(a.observationDate||'').localeCompare(c.observationDate||''));
-function bkOtQueue(){
-  if(!isSup())return '';const L=bkOtPend(),W=backlogs.filter(b=>bkOpen(b)&&['PLANNER','SUPERVISOR'].includes(bkApr(b))).length;
+/* ---------- Generar la hoja de parada desde un backlog aprobado ---------- */
+// Backlogs con todas las firmas (técnico + V°B° supervisor) que aún no tienen hoja de parada
+const bkHpOk=b=>!['PLANNER','SUPERVISOR','OBSERVADO'].includes(bkApr(b));
+const bkHpPend=()=>backlogs.filter(b=>bkOpen(b)&&bkApr(b)==='APROBADO'&&!bkHoja(b)).sort((a,c)=>String(a.criticality).localeCompare(String(c.criticality))||(a.observationDate||'').localeCompare(c.observationDate||''));
+function bkHpQueue(){
+  if(!isSup())return '';const L=bkHpPend(),W=backlogs.filter(b=>bkOpen(b)&&['PLANNER','SUPERVISOR'].includes(bkApr(b))).length;
   if(!L.length&&!W)return '';
-  return `<div class="dcard" style="border-color:#10b98188"><div class="flex justify-between items-center gap-2 flex-wrap"><p class="font-semibold">✅ Backlogs aprobados por aperturar OT (${L.length})</p>${W?`<span class="text-xs text-slate-400">${W} en proceso de firmas</span>`:''}</div>
-   ${L.length?`<div class="space-y-1 mt-2">${L.slice(0,20).map(b=>{const e=eqOf(b.fleetId);return `<div class="flex justify-between items-center gap-2 text-sm py-1 border-b border-slate-700"><button type="button" class="min-w-0 text-left lnk" onclick="bkDetail('${b.id}')"><b class="mono">${esc(bkNo(b))}</b> · <b class="text-amber-400">${esc(e.code)}</b> · ${esc(b.component)} <span class="text-xs text-slate-400">${esc(PR_L[b.criticality]||'')} · aprobado ${fmtD((b.vbSup||{}).date)}</span></button><button type="button" onclick="openOt('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1" style="white-space:nowrap">＋ Aperturar OT</button></div>`}).join('')}${L.length>20?`<p class="text-xs text-slate-400">… y ${L.length-20} más</p>`:''}</div>`:'<p class="text-xs text-slate-400 mt-1">Ninguno por ahora: los backlogs aparecen aquí cuando tienen las tres firmas.</p>'}</div>`;
+  return `<div class="dcard" style="border-color:#10b98188"><div class="flex justify-between items-center gap-2 flex-wrap"><p class="font-semibold">✅ Backlogs aprobados por generar hoja de parada (${L.length})</p>${W?`<span class="text-xs text-slate-400">${W} en proceso de firmas</span>`:''}</div>
+   ${L.length?`<div class="space-y-1 mt-2">${L.slice(0,20).map(b=>{const e=eqOf(b.fleetId);return `<div class="flex justify-between items-center gap-2 text-sm py-1 border-b border-slate-700"><button type="button" class="min-w-0 text-left lnk" onclick="bkDetail('${b.id}')"><b class="mono">${esc(bkNo(b))}</b> · <b class="text-amber-400">${esc(e.code)}</b> · ${esc(b.component)} <span class="text-xs text-slate-400">${esc(PR_L[b.criticality]||'')} · aprobado ${fmtD((b.vbSup||{}).date)}</span></button><button type="button" onclick="bkGenHp('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1" style="white-space:nowrap">＋ Generar hoja</button></div>`}).join('')}${L.length>20?`<p class="text-xs text-slate-400">… y ${L.length-20} más</p>`:''}</div>`:'<p class="text-xs text-slate-400 mt-1">Ninguno por ahora: los backlogs aparecen aquí cuando tienen las tres firmas.</p>'}</div>`;
 }
-function openOt(id){
-  const b=backlogs.find(x=>x.id===id);if(!b)return;if(!isSup()){note('Solo el planner o un supervisor pueden aperturar o editar la OT.');return}
-  if(!(b.ot&&b.ot.num)&&['PLANNER','SUPERVISOR','OBSERVADO'].includes(bkApr(b))){note('Este backlog aún no está aprobado ('+BK_APR[bkApr(b)].l.replace(/^\S+\s/,'')+'). La OT se apertura cuando tenga la firma del técnico y el V°B° del supervisor.');return}
-  const o=b.ot||{},e=eqOf(b.fleetId),T=pickList(),pers=o.pers||{};
-  const lastP=[...backlogs.map(x=>x.ot&&x.ot.proy),...sps.map(s=>s.frente)].filter(Boolean);
-  const tarDef=o.tareas||(b.actividad?b.actividad.split(/\n+/).map(s=>s.replace(/^[\s\-•\d.)]+/,'').trim()).filter(Boolean).map(d=>({d})):[{d:`Intervenir ${b.component.toLowerCase()} (${b.system.toLowerCase()})`}]);
-  const techSel=T.length?`<select class="inp mt-1 font-normal" name="techUid" required onchange="otSigPrev()"><option value="">— Selecciona al técnico —</option>${T.map(u=>`<option value="${esc(u.uid)}" ${u.uid===o.techUid?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}</option>`).join('')}${o.techUid&&!T.some(u=>u.uid===o.techUid)?`<option value="${esc(o.techUid)}" selected>${esc(o.techName||'')}</option>`:''}${o.techName&&!o.techUid?`<option value="" selected disabled>${esc(o.techName)} (sin cuenta)</option>`:''}</select>`
-    :`<input class="inp mt-1 font-normal" name="techName" required maxlength="80" list="dl-otres" value="${esc(otTech(o))}" placeholder="Nombre completo del técnico">${stList('dl-otres',pickNames())}`;
-  show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${o.num?'✏️ Editar':'＋ Aperturar'} orden de trabajo</h3><p class="text-xs text-slate-400">${esc(bkNo(b))} · ${esc(e.code)} · ${esc(b.component)} · formato F-MT-24</p></div><button type="button" onclick="bkDetail('${id}')" class="text-slate-400 text-xl">✕</button></div>
-  <form onsubmit="saveOt(event,'${id}')" class="space-y-4 mt-3">
-   ${fsec('👷','Asignación',`<label class="block text-xs text-slate-400 font-semibold">Responsable de ejecución (técnico asignado) *${techSel}</label><p class="text-[11px] text-slate-400">La OT le aparecerá en "Mis OT" de su aplicativo y la cerrará con el reporte de mantenimiento.${T.length?'':' (No se pudo cargar la lista del personal: escribe el nombre tal como figura en su cuenta).'}</p>`)}
-   ${fsec(1,'Datos generales',`<div class="g3"><label class="block text-xs text-slate-400 font-semibold">N° OT<input class="inp mt-1 font-normal mono" value="${esc(o.num||'Se asigna al guardar ('+fmtNum('ot',numMax('ot')+1)+')')}" readonly tabindex="-1" style="opacity:.75"></label>${field('date','Fecha de emisión *',o.date||today(),'required','date')}${sel('turno','Turno',FX_TURNO,o.turno||'DÍA')}</div>
-     <div class="g2"><label class="block text-xs text-slate-400 font-semibold">N° parada<input class="inp mt-1 font-normal mono" value="${esc(o.parada||('Se asigna al guardar ('+fmtNum('pa',numMax('pa')+1)+')'))}" readonly tabindex="-1" style="opacity:.75"></label>${field('prov','Proveedor / contratista',o.prov??'EMPRESA')}</div>
-     <label class="block text-xs text-slate-400 font-semibold">Proyecto / frente${lst('proy',lastP,o.proy??b.proyecto??'','Ej. Canteras y rellenos Tía María')}</label>
-     <p class="text-[11px] text-slate-400">Equipo: <b class="text-slate-200">${esc(e.code)}</b> · ${esc(e.category||'')} · ${esc(e.brand)} ${esc(e.model)} · S/N ${esc(e.serialNumber||'—')}${e.plate?' · Placa '+esc(e.plate):''} (se toman de la ficha del equipo)</p>`)}
-   ${fsec(2,'Datos de la parada',`<div class="g2">${field('fp','Fecha y hora de parada',o.fp||'','','datetime-local')}${field('hp','Horómetro / km actual',o.hp??b.hoursAt??e.hours??'','min="0" step="any" inputmode="decimal"','number')}</div>
-     <div><p class="text-xs text-slate-400 font-semibold mb-1">Tipo de parada</p>${fxOpts('tipoPar',['PLANIFICADA','NO PLANIFICADA'],o.tipoPar||'PLANIFICADA','radio')}</div>
-     <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Lugar de intervención${lst('lugar',ST_LUG,o.lugar||o.place||'')}</label>${sel('estEq','Estado del equipo al parar',['',...FX_EQST],o.estEq||'')}</div>`)}
-   ${fsec(3,'Motivo de parada (marcar con X)',`${fxOpts('mot',FX_MOT.filter(m=>m[0]!=='OTROS'),o.mot||['BACKLOG'],'checkbox')}${field('motOtro','Otro',o.motOtro||'')}`)}
-   ${fsec(4,'Descripción de la falla',`<label class="block text-xs text-slate-400 font-semibold">Síntoma / falla reportada<textarea name="sint" rows="2" maxlength="2000" class="inp mt-1 font-normal">${esc(o.sint??(b.sintoma||b.description||''))}</textarea></label>
-     <div class="g2">${field('repPor','Reportado por',o.repPor??b.detectedBy??'')}${field('alarma','Código de alarma / falla',o.alarma??'N/A')}</div>
-     <p class="text-xs text-slate-400 font-semibold">Sistema afectado</p>${fxOpts('sis',FX_SIS_OT,o.sis||(FX_BK2SIS[b.system]?[FX_BK2SIS[b.system]]:[]),'checkbox')}
-     <div class="g2">${field('sisOtro','Otro sistema',o.sisOtro||'')}${field('comp','Componente',o.comp??b.component??'')}</div>`)}
-   ${fsec(5,'Recursos requeridos',`<p class="text-xs text-slate-400 font-semibold">Personal / especialidad (cantidad)</p><div class="g2">${OT_PERS.map(k=>field('p_'+k,k.charAt(0)+k.slice(1).toLowerCase(),pers[k]??'','min="0" step="1" inputmode="numeric"','number')).join('')}</div>
-     <div class="g2">${field('persOtro','Otro personal',o.persOtro||'','placeholder="Ej. Carrocero externo"')}${field('persOtroC','Cantidad (otro)',o.persOtroC??'','min="0" step="1" inputmode="numeric"','number')}</div>
-     <p class="text-xs text-slate-400 font-semibold">Equipos / herramientas de apoyo</p>${fxOpts('apo',OT_APO,o.apo||[],'checkbox')}${field('apoOtro','Otro equipo / herramienta',o.apoOtro||'')}`)}
-   ${fsec(6,'Tareas a ejecutar (adicionales al programa)',`<div id="rw-ottar"></div>${stList('dl-ottr',pickNames())}`)}
-   ${fsec(8,'Repuestos y materiales a utilizar',`<div id="rw-otrep"></div>`)}
-   ${fsec(9,'Recomendaciones técnicas',`<div id="rw-otrec"></div>`)}
-   ${fsec(10,'Conformidad',`<div class="g2">${field('by','Elaborado por (planner / supervisor)',o.by||me.name,'readonly')}<label class="block text-xs text-slate-400 font-semibold">V°B° Supervisor / jefe de área *<input class="inp mt-1 font-normal" name="jefe" list="dl-guard" required maxlength="80" autocomplete="off" placeholder="Elige al supervisor o jefe de área" value="${esc(o.jefe||otGuard())}" oninput="clearTimeout(window._otg);window._otg=setTimeout(otSigPrev,300)">${stList('dl-guard',T.filter(u=>u.role==='supervisor'||u.role==='admin').map(u=>u.name))}</label></div>
-     <div id="ot-sigprev" class="g3 mt-2"></div><p class="text-[11px] text-slate-400">Las firmas se cargan solas desde el perfil de cada persona: la tuya en "Elaborado por", la del técnico asignado en "Responsable de ejecución" y la del supervisor / jefe de área en "V°B°". La persona elegida queda sugerida para las siguientes OT.</p>`)}
-   ${phxBox('otf','Panel fotográfico (opcional, hasta 6)',o.fotos||[],!!o.conFotos)}
-   <p id="ot-err" class="text-xs text-red-400 hidden"></p>${btns(`bkDetail('${id}')`,o.num?'Guardar OT':'Aperturar y asignar OT')}</form>`,'50rem');
-  otSigPrev();
-  rwInit('ottar',tarDef,[{k:'d',ph:'Descripción de la tarea',f:3},{k:'r',ph:'Responsable',f:1.2,list:'dl-ottr'},{k:'h',ph:'H estim.',f:.6,t:1},{k:'e',ph:'Estado',f:1,opts:OT_TEST}],3);
-  rwInit('otrep',o.reps||(b.parts||[]).map(p=>({c:p.np,d:p.d,q:p.cant,u:p.med})),[{k:'c',ph:'Código / N° parte',f:1.2},{k:'d',ph:'Descripción',f:2.4},{k:'q',ph:'Cant.',f:.6,t:1},{k:'u',ph:'Und',f:.6},{k:'s',ph:'¿En stock?',f:.8,opts:['SÍ','NO']},{k:'rq',ph:'N° req.',f:1}],2);
-  rwInit('otrec',o.recs||(b.obsRec?[{d:b.obsRec}]:[]),[{k:'d',ph:'Recomendación',f:3},{k:'p',ph:'Prioridad',f:1,opts:PR_K}],1);
-  phxRender('otf');
+// Crea la hoja de parada (borrador precargado con los datos del backlog), la vincula y abre su formulario
+async function bkGenHp(id){
+  const b=backlogs.find(x=>x.id===id);if(!b)return;
+  if(!isSup()){note('Solo el planner o un supervisor pueden generar la hoja de parada desde el backlog.');return}
+  if(bkHoja(b)){hide();hpOpen(b.hpId);return}
+  if(!bkHpOk(b)){note('Este backlog aún no está aprobado ('+BK_APR[bkApr(b)].l.replace(/^\S+\s/,'')+'). La hoja se genera cuando tenga la firma del técnico y el V°B° del supervisor.');return}
+  const h=await hpRun(hpCreate(bkToHoja(b),null,null));if(!h)return;
+  put('backlogs',{...b,hpId:h.id,hpNum:h.num,status:b.status==='REGISTRADO'?'PLANIFICADO':b.status,scheduledDate:b.scheduledDate||today(),log:bkLog(b,'Hoja de parada '+h.num+' generada (borrador)')});
+  hide();toast('✔ Hoja de parada '+h.num+' creada como borrador');bkOpenHp(h.id);
 }
-// Supervisor / jefe de área sugerido: el último elegido en este equipo o en la última OT
-function otGuard(){let g='';try{g=localStorage.getItem('otGuardia')||''}catch(_){}if(g)return g;const l=backlogs.filter(b=>b.ot&&b.ot.jefe).sort((a,c)=>String(c.ot.date||'').localeCompare(String(a.ot.date||'')))[0];return l?l.ot.jefe:''}
-function otTechName(F){const s=F.techUid;if(s&&s.tagName==='SELECT'){const op=s.selectedOptions[0];if(op&&op.value){const u=techList().find(x=>x.uid===op.value);return u?u.name:''}return ''}return F.techName?F.techName.value:''}
-function otSigPrev(){
-  const el=$('ot-sigprev'),F=document.querySelector('#modal form');if(!el||!F)return;
-  const box=(t,n,sg)=>`<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-2"><p class="text-[11px] text-slate-400 font-semibold">${t}</p><p class="text-xs">${esc(n||'—')}</p>${sg?`<img src="${esc(sg)}" alt="Firma" style="height:2.4rem;max-width:100%;object-fit:contain" class="bg-white rounded mt-1"><p class="text-[11px] text-emerald-400">✔ Firma automática</p>`:`<p class="text-[11px] text-amber-400 mt-1">${n?'⚠️ Sin firma registrada en su perfil':'Elige a la persona'}</p>`}</div>`;
-  const tn=otTechName(F),jn=(F.jefe.value||'').trim(),by=F.by?F.by.value:me.name;
-  el.innerHTML=box('Elaborado por',by,(sigOfName(by)||{}).sig||(nk(by)===nk(me.name)?mySig():''))+box('Responsable de ejecución',tn,(sigOfName(tn)||{}).sig)+box('V°B° Supervisor / jefe de área',jn,(sigOfName(jn)||{}).sig);
+// Cuando se cierra la hoja de parada: el backlog vinculado se cierra y se genera su reporte de mantenimiento (F-MT-25)
+async function hpFirmaImg(h,key){
+  const f=(h.firmas||{})[key];if(!f||!f.fid)return '';
+  try{if(typeof hpOnline==='function'&&hpOnline()){const d=await db.collection('hp_firmas').doc(f.fid).get();return d.exists?(d.data().data||''):''}
+    const x=hpLsGet('hp_firmas').find(z=>z.id===f.fid);return x?x.data:''}catch(_){return ''}
 }
-async function saveOt(ev,id){
-  ev.preventDefault();const b=backlogs.find(x=>x.id===id);if(!b||!isSup())return;const F=ev.target,f=Object.fromEntries(new FormData(F)),er=$('ot-err'),bad=m=>{er.textContent=m;er.classList.remove('hidden');er.scrollIntoView({block:'center'})};
-  const T=techList(),tu=f.techUid?T.find(u=>u.uid===f.techUid):null,old=b.ot||{};
-  const techName=tu?tu.name:(f.techName!=null?String(f.techName).trim():otTech(old));if(!techName)return bad('Asigna la OT a un técnico.');
-  const tareas=rwGet('ottar');if(!tareas.length)return bad('Escribe al menos una tarea a ejecutar.');
-  const pers={};OT_PERS.forEach(k=>{const v=f['p_'+k];if(v!==''&&v!=null&&Number(v)>0)pers[k]=Number(v)});
-  if(!(f.jefe||'').trim())return bad('Elige al supervisor o jefe de área.');
-  const fotOn=phxOn('otf');
-  const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;
-  const num=old.num||(await takeNums('ot'))[0],nw=!old.num,parada=old.parada||(await takeNums('pa'))[0];
-  try{localStorage.setItem('otGuardia',(f.jefe||'').trim())}catch(_){}
-  const ot={...old,num,date:f.date,turno:f.turno||'',parada,prov:(f.prov||'').trim(),proy:(f.proy||'').trim(),
-    fp:f.fp||'',hp:f.hp===''?'':Number(f.hp),tipoPar:f.tipoPar||'',lugar:(f.lugar||'').trim().toUpperCase(),estEq:f.estEq||'',
-    mot:fxVals(F,'mot'),motOtro:(f.motOtro||'').trim(),sint:(f.sint||'').trim(),repPor:(f.repPor||'').trim(),alarma:(f.alarma||'').trim(),sis:fxVals(F,'sis'),sisOtro:(f.sisOtro||'').trim(),comp:(f.comp||'').trim(),
-    pers,persOtro:(f.persOtro||'').trim(),persOtroC:f.persOtroC===''?'':Number(f.persOtroC),apo:fxVals(F,'apo'),apoOtro:(f.apoOtro||'').trim(),
-    tareas,reps:rwGet('otrep'),recs:rwGet('otrec'),techUid:tu?tu.uid:(f.techName!=null?'':old.techUid||''),techName,jefe:(f.jefe||'').trim(),techSig:(sigOfName(techName)||{}).sig||old.techSig||'',jefeSig:(sigOfName(f.jefe)||{}).sig||(nk(f.jefe)===nk(old.jefe)?old.jefeSig||'':''),
-    by:old.by||me.name,byPos:old.byPos||me.position||'',bySig:old.by&&old.by!==me.name?(old.bySig||''):mySig(),byDate:old.byDate||f.date,
-    conFotos:fotOn,fotos:fotOn?phxGet('otf'):[],
-    // compatibilidad con vistas anteriores
-    resp:techName,esp:old.esp||'',place:(f.lugar||'').trim(),approved:(f.jefe||'').trim(),start:f.date,end:old.end||'',acts:tareas.map((t,i)=>(i+1)+'. '+t.d).join('\n'),loto:old.loto!==false,ats:old.ats!==false};
-  const reasg=!nw&&old.techName&&old.techName!==techName;
-  const st=nw&&b.status==='REGISTRADO'?'PLANIFICADO':b.status;
-  const nb={...b,ot,status:st,scheduledDate:b.scheduledDate||f.date,log:bkLog(b,nw?'OT '+num+' aperturada y asignada a '+techName:reasg?'OT '+num+' reasignada a '+techName:'OT '+num+' editada')};
-  if(docBig(nb)){if(sb)sb.disabled=false;return bad('La OT tiene demasiadas fotos o muy pesadas. Quita alguna e intenta otra vez.')}
-  put('backlogs',nb);
-  toast(nw?'✔ OT '+num+' aperturada y asignada a '+techName:'✔ OT '+num+' guardada');
-  setTimeout(()=>bkDetail(id),60);
+const HP2RP_MOT={MP1:'PM1',MP2:'PM2',MP3:'PM3',MP4:'PM4',MCI:'MCI',MCP:'MCP',ENGRASE:'ENGRASE',PREDICTIVO:'PREDICTIVO',MEJORATIVO:'MEJORATIVO',OTRO:'OTROS'};
+async function bkOnHojaCerrada(id){
+  const h=hpById(id);if(!h||!h.bkId)return;
+  const b=backlogs.find(x=>x.id===h.bkId);if(!b||!bkOpen(b))return;
+  const e=fleet.find(x=>x.id===h.fleetId)||eqOf(b.fleetId)||{},c=h.cierre||{},v=h.verif||{};
+  const fp=(h.inicioReal?h.inicioReal.fecha+'T'+h.inicioReal.hora:(h.fecha+'T'+(h.hora||'00:00'))),fs=c.fecha?c.fecha+'T'+(c.hora||'00:00'):fp;
+  const hp0=h.horom===''||h.horom==null?(e.hours||0):Number(h.horom),hs0=c.horom===''||c.horom==null?hp0:Number(c.horom),t=Math.max(0,stHrs(fp,fs)||0);
+  const acts=hpActs(h),tareas=acts.map(a=>({d:a.desc+(a.estado!=='EJECUTADA'&&a.just?' ('+(HP_AE[a.estado]||{l:a.estado}).l+': '+a.just+')':''),tec:(a.resp&&a.resp.name)||((h.tecs||[])[0]||{}).name||'',hh:''}));
+  const resp=((h.tecs||[])[0]||{}).name||c.name||h.supName||'';
+  const tsig=await hpFirmaImg(h,'fin_tec'),ssig=await hpFirmaImg(h,'fin_sup');
+  const mot=HP2RP_MOT[h.motivo]||'BACKLOG',rec={id:'ST-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),ts:Date.now(),fleetId:h.fleetId,flota:stFleetTxt(e),cod:e.code||h.equipoCod,
+    tipo:/^(MCI)$/.test(h.motivo)?'NO PLANIFICADA':'PLANIFICADA',motivo:mot,motOtro:h.motOtro||'',turno:h.turno==='NOCHE'?'NOCHE':'DÍA',frente:String(b.proyecto||'').toUpperCase(),lugar:String(h.area||b.ubic||'').toUpperCase(),resp,respUid:((h.tecs||[])[0]||{}).uid||me.uid,
+    hp:hp0,hs:hs0,fp,fs,t,status:'CERRADA',src:'hoja',sint:h.sintoma||b.sintoma||b.description||'',sistemas:(h.sistemas||[]).map(x=>x==='OTRO'?'OTROS':x),sisOtro:h.sisOtro||'',sistema:((h.sistemas||[])[0])||'OTROS',comp:h.componente||b.component||'',
+    modo:'',causas:[],causaOtro:b.causa||'',accion:'',tEf:'',tDem:'',proxMp:'',proxTipo:'',rpar:h.resp==='PROVEEDOR'?'PROVEEDOR':'MANTENIMIENTO',rdem:'MANTENIMIENTO',motDem:'',
+    tareas,desc:tareas.map(x=>x.d).join('\n'),pruebas:[],estFin:'OPERATIVO',pend:[],obs:c.tecObs||'',ejec:{name:resp,date:(c.fecha||fs.slice(0,10)),sig:tsig},conFotos:false,fotos:[],photos:[],hpId:h.id,hpNum:h.num,bkRef:b.id,
+    rev:{name:v.name||h.cerradaPor||'',pos:(h.supPos||''),date:(v.at?new Date(v.at).toISOString().slice(0,10):fs.slice(0,10)),sig:ssig}};
+  rec.num=(await takeNums('rp'))[0];
+  put('stops',rec);
+  if(hs0>(Number(e.hours)||0)&&e.id)put('fleet',{...e,hours:hs0});
+  put('backlogs',{...b,repId:rec.id,repNum:rec.num,closeDate:fs.slice(0,10),closeTech:resp,closePos:'',closeHours:hs0,downtimeH:t,closeNotes:rec.desc,closeSignature:tsig,photosAfter:[],
+    status:'COMPLETADO',supName:rec.rev.name,supPos:rec.rev.pos,supDate:rec.rev.date,supNotes:v.obs||'',supSignature:ssig,rejectNote:'',rejectBy:'',rejectDate:'',
+    log:bkLog(b,'Hoja de parada '+h.num+' cerrada · backlog cerrado con el reporte '+rec.num)});
+  toast('✔ '+bkNo(b)+' cerrado y reporte '+rec.num+' generado desde la hoja '+h.num);
 }
 
 /* ---------- Reporte de mantenimiento (F-MT-25) ---------- */
-// Cerrar un backlog: siempre con reporte de mantenimiento (si tiene OT, queda enlazado a ella)
+// Cerrar un backlog: con reporte de mantenimiento. Si tiene hoja de parada abierta, se cierra solo al cerrar la hoja.
 function openClose(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;if(!bkOpen(b)){note('Este backlog ya está cerrado o anulado.');return}
-  if(b.ot&&b.ot.num&&!otCanClose(b)){note('Esta OT está asignada a '+otTech(b.ot)+'. Solo esa persona, un supervisor o el planner pueden cerrarla.');return}
+  const hj=bkHoja(b);if(hj&&hpOpenSt(hj)){note('Este backlog se cierra al cerrar su hoja de parada '+hj.num+'.');hide();hpOpen(hj.id);return}
   const r=stById(b.repId);
   if(r&&r.status!=='ABIERTA'){openStop(r.id,'edit',null,b.id);return}
   const op=stOpen(b.fleetId)[0];
   openStop(op&&!op.bkRef?op.id:'',op&&!op.bkRef?'close':'full',b.fleetId,b.id);
 }
 function openStop(id,mode,fid,bkId){
-  const old=sps.find(x=>x.id===id)||{},b=backlogs.find(x=>x.id===(bkId||old.bkRef))||null,o=b&&b.ot&&b.ot.num?b.ot:null;
+  const old=sps.find(x=>x.id===id)||{},b=backlogs.find(x=>x.id===(bkId||old.bkRef))||null;
   fid=fid||old.fleetId||(b&&b.fleetId);const e0=fleet.find(x=>x.id===fid)||null;
   if(!fleet.length){note('Primero registra equipos en la pestaña Equipos.');return}
-  if(id&&!stCan(old)&&!(b&&otCanClose(b))){note('Solo el responsable, un supervisor o el planner pueden editar este reporte.');return}
+  if(id&&!stCan(old)&&!b){note('Solo el responsable, un supervisor o el planner pueden editar este reporte.');return}
   stFlag=false;
   const now=stNow(),ro=(me&&me.role==='tecnico')?' readonly':'',lastS=e0?sps.filter(x=>x.fleetId===e0.id).sort((a,c)=>(c.fp||'').localeCompare(a.fp||''))[0]:null;
   const eqSel=`<label class="block text-xs text-slate-400 font-semibold">Equipo *<select class="inp mt-1 font-normal" name="fleetId" required onchange="stEq(this)" ${b?'style="pointer-events:none;opacity:.8" tabindex="-1"':''}>${id||fid?'':'<option value="">Selecciona…</option>'}${fleetIn('st',fid).map(e=>`<option value="${e.id}" ${e.id===fid?'selected':''}>${esc(e.code)} · ${esc(stFleetTxt(e))}</option>`).join('')}</select></label>`;
@@ -292,24 +236,19 @@ function openStop(id,mode,fid,bkId){
     return;
   }
   if(!b){openRegDia(id,mode,fid,old,e0,lastS);return}
-  // valores por defecto: del reporte existente, de la OT o de la parada abierta
+  // valores por defecto: del reporte existente, del backlog o de la parada abierta
   const s={tipo:'PLANIFICADA',motivo:'MCI',rdem:'MANTENIMIENTO',rpar:'MANTENIMIENTO',turno:'DÍA',...old};
   if(!id&&!b)s.tipo='NO PLANIFICADA';
-  if(o&&!old.otNum){
-    const m=(o.mot||[])[0];if(m)s.motivo=m;if(o.tipoPar)s.tipo=o.tipoPar;if(o.fp&&!s.fp)s.fp=o.fp;if(o.hp!==''&&o.hp!=null&&s.hp==null)s.hp=o.hp;
-    if(o.lugar&&!s.lugar)s.lugar=o.lugar;if(o.proy&&!s.frente)s.frente=o.proy;if(o.turno)s.turno=o.turno;
-    if(!s.sistemas)s.sistemas=(o.sis||[]).map(x=>x==='GETS'?'NEUMÁTICO':x);if(!s.comp)s.comp=o.comp||b.component;if(!s.sint)s.sint=o.sint||'';
-    if(!s.tareas)s.tareas=(o.tareas||[]).map(t=>({d:t.d,tec:t.r||otTech(o),hh:t.h||''}));
-  }else if(b&&!old.bkRef){if(!s.comp)s.comp=b.component;if(!s.sint)s.sint=b.sintoma||b.description;if(!s.sistemas&&FX_BK2SIS[b.system])s.sistemas=[FX_BK2SIS[b.system]];if(!s.motivo||s.motivo==='MCI')s.motivo='BACKLOG';s.tipo=s.tipo||'PLANIFICADA'}
+  if(b&&!old.bkRef){if(!s.comp)s.comp=b.component;if(!s.sint)s.sint=b.sintoma||b.description;if(!s.sistemas&&FX_BK2SIS[b.system])s.sistemas=[FX_BK2SIS[b.system]];if(!s.motivo||s.motivo==='MCI')s.motivo='BACKLOG';s.tipo=s.tipo||'PLANIFICADA'}
   if(!s.sistemas)s.sistemas=s.sistema?[s.sistema]:[];
   if(!s.tareas)s.tareas=s.desc?[{d:s.desc,tec:s.resp||'',hh:''}]:[];
   if(!s.pend)s.pend=s.obs?[{d:stFinding(s.obs)}].filter(x=>x.d):[];
-  const ej=s.ejec||{},ttl=b?(o?'📝 Reporte de mantenimiento · cierre de '+esc(o.num):'📝 Reporte de mantenimiento · cierre de '+esc(bkNo(b))):{close:'✅ Cerrar parada · reporte de mantenimiento',full:'📝 Reporte de mantenimiento',edit:'✏️ Editar reporte de mantenimiento'}[mode]||'📝 Reporte de mantenimiento';
+  const ej=s.ejec||{},ttl=b?'📝 Reporte de mantenimiento · cierre de '+esc(bkNo(b)):{close:'✅ Cerrar parada · reporte de mantenimiento',full:'📝 Reporte de mantenimiento',edit:'✏️ Editar reporte de mantenimiento'}[mode]||'📝 Reporte de mantenimiento';
   const nrp=s.num||'Se asigna al guardar ('+fmtNum('rp',numMax('rp')+1)+')';
   show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${ttl}</h3><p class="text-xs text-slate-400">Formato F-MT-25${b?' · '+esc(bkNo(b))+' · '+esc(b.component):''}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <form onsubmit="saveStop(event,'${id||''}','${mode}','${b?b.id:''}')" class="space-y-4 mt-3" ${id?'data-edit="1"':''}>
    ${fsec(1,'Datos generales del equipo',`${eqSel}
-     <div class="g3"><label class="block text-xs text-slate-400 font-semibold">N° reporte<input class="inp mt-1 font-normal mono" value="${esc(nrp)}" readonly tabindex="-1" style="opacity:.75"></label><label class="block text-xs text-slate-400 font-semibold">N° OT<input class="inp mt-1 font-normal mono" value="${esc(o?o.num:(s.otNum||'Sin OT'))}" readonly tabindex="-1" style="opacity:.75"></label>${sel('turno','Turno',FX_TURNO,s.turno||'DÍA')}</div>
+     <div class="g3"><label class="block text-xs text-slate-400 font-semibold">N° reporte<input class="inp mt-1 font-normal mono" value="${esc(nrp)}" readonly tabindex="-1" style="opacity:.75"></label><label class="block text-xs text-slate-400 font-semibold">N° hoja de parada<input class="inp mt-1 font-normal mono" value="${esc((b&&b.hpNum)||s.hpNum||'Sin hoja')}" readonly tabindex="-1" style="opacity:.75"></label>${sel('turno','Turno',FX_TURNO,s.turno||'DÍA')}</div>
      <div class="g2">${stSel('frente','Cliente *',ST_FRE,s.frente||(lastS&&lastS.frente)||ST_FRE[0],1)}${stLug(s.lugar)}</div>`)}
    ${fsec(2,'Control de tiempos y disponibilidad',`<div class="g2">${field('fp','Inicio: fecha y hora de parada *',s.fp||now,`required max="${now}" oninput="rpCalc()"`,'datetime-local')}${field('fs','Fin: fecha y hora de salida (entrega a operaciones) *',s.fs||now,`required max="${now}" oninput="rpCalc()"`,'datetime-local')}</div>
      <div class="g2">${field('hp','Horómetro / km inicial *',s.hp??(e0?e0.hours:''),'required min="0" step="any" inputmode="decimal" oninput="rpCalc()"','number')}${field('hs','Horómetro / km final',s.hs??'','min="0" step="any" inputmode="decimal" placeholder="= inicial" oninput="rpCalc()"','number')}</div>
@@ -328,14 +267,14 @@ function openStop(id,mode,fid,bkId){
    ${fsec(7,'Detalle de trabajos realizados *',`<div id="rw-rptar"></div>`)}
    ${fsec(9,'Pruebas, verificación y liberación del equipo',`${fxOpts('pru',RP_PRU,s.pruebas||[],'checkbox')}<div><p class="text-xs text-slate-400 font-semibold mb-1 mt-2">Estado final del equipo *</p>${fxOpts('estFin',FX_EQST,s.estFin||'OPERATIVO','radio')}</div>`)}
    ${fsec(10,'Observaciones y trabajos pendientes (backlog)',`<div id="rw-rppend"></div>${s.pendDone?'<p class="text-xs text-slate-400">🔧 Los pendientes de este reporte ya generaron backlogs.</p>':`<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="mkb" checked style="width:20px;height:20px;accent-color:#f59e0b"> Generar un backlog por cada pendiente</label>`}`)}
-   ${fsec(11,'Conformidad',`<div class="g2">${field('resp','Ejecutado por (técnico líder) *',s.resp||(o?otTech(o):'')||stOfficial(me&&me.name),'required list="dl-res"'+ro)}${field('ejDate','Fecha',ej.date||(s.fs||now).slice(0,10),'','date')}</div>
+   ${fsec(11,'Conformidad',`<div class="g2">${field('resp','Ejecutado por (técnico líder) *',s.resp||stOfficial(me&&me.name),'required list="dl-res"'+ro)}${field('ejDate','Fecha',ej.date||(s.fs||now).slice(0,10),'','date')}</div>
      ${sigBox('Firma del técnico líder',!b)}<p class="text-[11px] text-slate-400">"Revisado por (supervisor / jefe mantto.)" se firma cuando el supervisor valida el trabajo.</p>`)}
    ${phxBox('rpf','Panel fotográfico (opcional, hasta 6)',s.fotos||(s.photos||[]).map(x=>({src:x,et:'DESPUÉS',d:''})),s.conFotos!=null?s.conFotos:!!(s.photos||[]).length)}
    ${stList('dl-res',pickNames())}
    <p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',b?'Cerrar y enviar a validación':'Guardar reporte','bg-emerald-500')}</form>`,'50rem');
   rwInit('rptar',s.tareas,[{k:'d',ph:'Descripción de la tarea (qué se hizo, dónde y con qué resultado)',f:3},{k:'tec',ph:'Técnico',f:1.3,list:'dl-res'},{k:'hh',ph:'H-H',f:.6,t:1}],3);
   rwInit('rppend',s.pend,[{k:'d',ph:'Observación / trabajo pendiente',f:3},{k:'p',ph:'Prioridad',f:.9,opts:PR_K},{k:'r',ph:'Repuesto requerido',f:1.5}],1);
-  phxRender('rpf');sigInit(ej.sig||(!s.resp||nk(s.resp)===nk(me.name)||nk(s.resp)===nk(stOfficial(me.name))||(b&&myOt(b))?mySig():''));rpCalc();
+  phxRender('rpf');sigInit(ej.sig||(!s.resp||nk(s.resp)===nk(me.name)||nk(s.resp)===nk(stOfficial(me.name))?mySig():''));rpCalc();
 }
 /* ---------- Registro de intervenciones (formato SGIF-FOR-MTTO-40 · Reporte de mantenimiento) ---------- */
 const RD_MOT=['PM1','PM2','PM3','PM4','MCI','MCP','MEJORATIVO','PREDICTIVO','ENGRASE','OTROS'];
@@ -561,7 +500,7 @@ async function saveStop(ev,id,mode,bkId){
       rpar,rparOtro:f.rpar==='OTRO'?(f.rparOtro||'').trim():'',rdem,rdemOtro:f.rdem==='OTRO'?(f.rdemOtro||'').trim():'',motDem:(f.motDem||'').trim(),
       tareas,desc:tareas.map(x=>x.d).filter(Boolean).join('\n'),pruebas:fxVals(F,'pru'),estFin:f.estFin||'OPERATIVO',pend,obs:pend.map(x=>'- '+x.d+(x.r?' (repuesto: '+x.r+')':'')).join('\n'),
       ejec:{name:(f.resp||'').trim(),date:f.ejDate||fs.slice(0,10),sig:sig.drawn?sigData():''},conFotos:fotOn,fotos,photos:fotos.map(p=>p.src)});
-    if(b){rec.bkRef=b.id;if(b.ot&&b.ot.num)rec.otNum=b.ot.num}
+    if(b){rec.bkRef=b.id;if(b.hpNum)rec.hpNum=b.hpNum}
   }else Object.assign(rec,{sistema:old.sistema||'',desc:old.desc||'',obs:old.obs||'',photos:old.photos||[]});
   if(docBig(rec)){bad('El reporte tiene demasiadas fotos o muy pesadas. Quita alguna e intenta otra vez.');return}
   let extra='';const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;
@@ -576,9 +515,8 @@ async function saveStop(ev,id,mode,bkId){
   if((closing?hs:hp)>(Number(e.hours)||0))put('fleet',{...e,hours:closing?hs:hp});
   if(closing&&b&&bkOpen(b)){
     const nb={...b,repId:rec.id,repNum:rec.num,closeDate:fs.slice(0,10),closeTech:rec.resp,closePos:posOf(rec.resp),closeHours:hs,downtimeH:t,closeNotes:rec.desc,closeSignature:rec.ejec.sig,photosAfter:[],
-      status:'PENDIENTE_VALIDACION',supName:'',supDate:'',supNotes:'',supSignature:'',log:bkLog(b,(b.ot&&b.ot.num?'OT '+b.ot.num+' cerrada':'Backlog cerrado')+' con el reporte '+rec.num+' por '+rec.resp+' · pasa a validación del supervisor')};
-    if(b.ot&&b.ot.num)nb.ot={...b.ot,repNum:rec.num};
-    put('backlogs',nb);extra=' '+(b.ot&&b.ot.num?'La '+b.ot.num:'El backlog '+bkNo(b))+' quedó pendiente de validación del supervisor.'+extra;
+      status:'PENDIENTE_VALIDACION',supName:'',supDate:'',supNotes:'',supSignature:'',log:bkLog(b,'Backlog cerrado'+' con el reporte '+rec.num+' por '+rec.resp+' · pasa a validación del supervisor')};
+    put('backlogs',nb);extra=' El backlog '+bkNo(b)+' quedó pendiente de validación del supervisor.'+extra;
   }
   repDate=f.fp.slice(0,10);hide();
   note(mode==='start'?'Parada '+rec.num+' iniciada: '+e.code+' figura en mantenimiento hasta que la cierres.':'Reporte '+rec.num+' guardado ('+(t||0)+' h).'+extra);
@@ -587,7 +525,7 @@ async function saveStop(ev,id,mode,bkId){
 function bkFromPend(s,e,p,id){
   const d=p.d,day=s.fs.slice(0,10),comp=d.split(/[.\n;]/)[0].trim(),sy=FX_SIS2BK[(s.sistemas||[])[0]]||'Estructura / Chasis / Bastidor';
   return{id,fleetId:e.id,system:sy,component:comp.length>70?comp.slice(0,67)+'…':(comp||'Pendiente del reporte '+s.num),criticality:PR_K.includes(p.p)?p.p:'P2',
-    description:d+'\n\n(Origen: reporte de mantenimiento '+s.num+(s.otNum?' · '+s.otNum:'')+' del '+fmtD(day)+' · '+s.resp+')',sintoma:'',causa:'',actividad:'',obsRec:'',
+    description:d+'\n\n(Origen: reporte de mantenimiento '+s.num+(s.hpNum?' · '+s.hpNum:'')+' del '+fmtD(day)+' · '+s.resp+')',sintoma:'',causa:'',actividad:'',obsRec:'',
     parts:p.r?[{np:'',d:p.r,cant:'',med:''}]:[],observationDate:day,scheduledDate:'',cost:0,status:'REGISTRADO',detectedBy:s.resp,source:'Reporte de mantenimiento '+s.num,
     workType:p.r?BK_TYPE[3]:BK_TYPE[0],hoursAt:s.hs,ubic:'',proyecto:s.frente||'',lugarInsp:s.lugar||'',respons:'EMPRESA',rrhh:{},eqSop:[],conFotos:false,
     elab:{name:s.resp,date:day,sig:(s.ejec||{}).sig||''},apr:'SUPERVISOR',vbAsig:(s.vb&&s.vb.name)?{uid:s.vb.uid||'',name:s.vb.name,pos:s.vb.pos||''}:null,log:[{t:'Backlog creado desde el reporte '+s.num+' · enviado al V°B° del supervisor',ts:Date.now(),by:me?me.name:''}],photosBefore:[],photosAfter:[],closeDate:'',closeTech:'',closeNotes:'',origin:'reporte',stopId:s.id};
@@ -595,7 +533,7 @@ function bkFromPend(s,e,p,id){
 function openStopView(id){
   const s=sps.find(x=>x.id===id);if(!s)return;const w=stWarn(s),row=(l,v)=>`<div class="flex justify-between gap-3 text-sm border-t border-slate-700" style="padding:.4rem 0"><span class="text-slate-400">${l}</span><span class="text-slate-200" style="text-align:right;white-space:pre-line">${esc(v===''||v==null?'–':v)}</span></div>`;
   const b=backlogs.find(x=>x.id===s.bkRef),open=s.status==='ABIERTA';
-  show(`<div class="flex justify-between items-start gap-2"><div><p class="mono text-xs text-slate-400">${esc(s.num||'')}${s.otNum?' · '+esc(s.otNum):''}</p><h3 class="font-bold"><span class="text-amber-400">${esc(s.cod)}</span> · ${esc(s.flota)}</h3><p class="text-xs text-slate-400">${stBadge(s.motivo)} ${open?'<b class="text-red-400">PARADA ABIERTA</b>':''}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>${w?`<p class="text-xs text-amber-400 mt-2">⚠️ ${esc(w)}</p>`:''}
+  show(`<div class="flex justify-between items-start gap-2"><div><p class="mono text-xs text-slate-400">${esc(s.num||'')}${s.hpNum?' · '+esc(s.hpNum):''}</p><h3 class="font-bold"><span class="text-amber-400">${esc(s.cod)}</span> · ${esc(s.flota)}</h3><p class="text-xs text-slate-400">${stBadge(s.motivo)} ${open?'<b class="text-red-400">PARADA ABIERTA</b>':''}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>${w?`<p class="text-xs text-amber-400 mt-2">⚠️ ${esc(w)}</p>`:''}
   <div class="mt-2">${row('Tipo de parada',s.tipo)}${row('Sistema intervenido',(s.sistemas||[]).join(', ')||s.sistema)}${s.comp?row('Componente',s.comp):''}${row('Ejecutado por',s.resp)}${row('Cliente',s.frente)}${row('Lugar',s.lugar)}${row('Parada',fmtDT(s.fp)+' · '+fmtH(s.hp)+' h')}${row('Salida',open?'En curso':fmtDT(s.fs)+' · '+fmtH(s.hs)+' h')}${row('Tiempo fuera de servicio (h)',s.t)}${s.tEf!==''&&s.tEf!=null?row('Tiempo efectivo / demora (h)',s.tEf+' / '+s.tDem):''}${row('Responsable de la parada',s.rpar)}${row('Responsable de la demora',s.rdem)}${s.estFin?row('Estado final',s.estFin):''}${s.vb?row('V°B° supervisor',(F40_ST[s.vb.st]||{l:s.vb.st}).l.replace(/^\S+\s/,'')+' · '+(s.vb.name||'')+(s.vb.date?' · '+fmtD(s.vb.date):'')+(s.vb.st==='OBSERVADO'&&s.vb.note?' · '+s.vb.note:'')):s.rev&&s.rev.name?row('Revisado por',s.rev.name+' · '+fmtD(s.rev.date)):''}</div>
   ${s.sint?`<h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Síntoma / falla</h4><p class="text-sm text-slate-200" style="white-space:pre-line">${esc(s.sint)}</p>`:''}
   <h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Trabajos realizados</h4>${(s.tareas||[]).length?s.tareas.map((x,i)=>`<p class="text-sm text-slate-200">${i+1}. ${esc(x.d)}${x.tec?' <span class="text-slate-400">· '+esc(x.tec)+'</span>':''}${x.hh?' <span class="text-slate-400">· '+esc(x.hh)+' H-H</span>':''}</p>`).join(''):`<p class="text-sm text-slate-200" style="white-space:pre-line">${esc(s.desc||'–')}</p>`}
@@ -716,54 +654,7 @@ function pdfBkBody(K,b,logo){
   K.sigs([{h:'Elaborado por',name:el.name,date:el.date,sig:el.sig},{h:'V°B° Supervisor / Jefe de Área',name:vs.name,date:vs.date,sig:vs.sig}]);
 }
 
-/* PDF: ORDEN DE TRABAJO (F-MT-24) */
-function makePdfOt(id){
-  const b=backlogs.find(x=>x.id===id);if(!b)return;if(!b.ot||!b.ot.num){makePdfBk(id);return}
-  const K=pdfKit();if(!K)return;const e=eqOf(b.fleetId),o=b.ot,{lab,val,chk}=K,sys=o.sis||[],mot=o.mot||[];
-  K.title('ORDEN DE TRABAJO',o.num);
-  K.sec('1. DATOS GENERALES');
-  K.row([lab('N° PARADA',.13),val(o.parada||'',.16,'center'),lab('N° OT',.08),val(o.num,.14,'center'),lab('FECHA EMISIÓN',.12),val(fmtD(o.date),.15,'center'),lab('TURNO',.08),val(o.turno||'',.14,'center')]);
-  K.row([lab('CÓDIGO EQUIPO',.13),val(e.code,.16),lab('FLOTA / TIPO',.12),val(String(e.category||'').toUpperCase(),.25),lab('MARCA',.1),val(e.brand,.24)]);
-  K.row([lab('MODELO',.13),val(e.model,.16),lab('N° SERIE',.12),val(e.serialNumber||'',.25),lab('PLACA',.1),val(eqPlate(e),.24)]);
-  K.row([lab('PROVEEDOR / CONTRATISTA',.13),val(o.prov||'',.28),lab('PROYECTO / FRENTE',.15),val(o.proy||'',.44)]);
-  K.gap();K.sec('2. DATOS DE LA PARADA');
-  K.row([lab('FECHA Y HORA DE PARADA',.25),val(fxDT(o.fp),.2,'center'),{v:'',w:.55,nb:true}]);
-  K.row([lab('HORÓMETRO / KM ACTUAL',.25),val(o.hp!==''&&o.hp!=null?fmtH(o.hp):'',.2,'center'),{v:'',w:.55,nb:true}]);
-  K.row([lab('TIPO DE PARADA',.25),...K.pairs(['PLANIFICADA','NO PLANIFICADA'],o.tipoPar,.16,.04),{v:'',w:.35,nb:true}]);
-  K.row([lab('LUGAR DE INTERVENCIÓN',.25),val(o.lugar||o.place||'',.2,'center'),lab('ESTADO DEL EQUIPO AL PARAR',.25),val(o.estEq||'',.3,'center')]);
-  K.gap();K.sec('3. MOTIVO DE PARADA  (marcar con "X")');
-  K.row(K.pairs(FX_MOT.slice(0,7),mot,.1028,.04));
-  K.row(K.pairs([['MCI','CORRECTIVO INMEDIATO (MCI)'],['MCP','CORRECTIVO PROG. (MCP)'],['PREDICTIVO','PREDICTIVO'],['MEJORATIVO','MEJORATIVO'],['CAMPANA','CAMPAÑA']],mot,.16,.04));
-  K.row([lab('OTRO:',.12),val(o.motOtro||'',.88)]);
-  K.gap();K.sec('4. DESCRIPCIÓN DE LA FALLA  (en caso de MCI, MCP, predictivo o mejorativo)');
-  K.row([lab('SÍNTOMA / FALLA REPORTADA',.2),{...val(o.sint||'',.8),top:1}],9);
-  K.row([lab('REPORTADO POR',.2),val(o.repPor||'',.3),lab('CÓDIGO DE ALARMA / FALLA',.2),val(o.alarma||'',.3)]);
-  K.row([{v:'SISTEMA AFECTADO  (marcar con "X")',w:1,lab:true,al:'center'}]);
-  for(let i=0;i<20;i+=4)K.row(K.pairs(FX_SIS_OT.slice(i,i+4),sys,.21,.04));
-  K.row([lab('OTRO:',.1),val(o.sisOtro||'',.4),lab('COMPONENTE',.15),val(o.comp||'',.35)]);
-  K.gap();K.sec('5. RECURSOS REQUERIDOS');
-  const pr=o.pers||{},ap=o.apo||[];
-  K.row([lab('PERSONAL / ESPECIALIDAD',.3,'center'),lab('CANT.',.12,'center'),lab('EQUIPOS / HERRAMIENTAS DE APOYO  (marcar con "X")',.58,'center')]);
-  for(let i=0;i<4;i++)K.row([val(OT_PERS[i],.3),val(pr[OT_PERS[i]]||'',.12,'center'),...K.pairs(OT_APO.slice(i*2,i*2+2),ap,.25,.04)]);
-  K.row([lab('OTRO:',.1),val(o.persOtro||'',.2),val(o.persOtroC||'',.12,'center'),lab('OTRO:',.1),val(o.apoOtro||'',.48)]);
-  K.gap();K.sec('6. TAREAS A EJECUTAR (ADICIONALES AL PROGRAMA)');
-  K.row([lab('ITEM',.06,'center'),lab('DESCRIPCIÓN DE LA TAREA',.52,'center'),lab('RESPONSABLE',.17,'center'),lab('H ESTIM.',.1,'center'),lab('ESTADO',.15,'center')]);
-  K.pad(o.tareas||[],8).forEach((r,i)=>K.row([val(i+1,.06,'center'),val(r?r.d:'',.52),val(r?r.r:'',.17,'center'),val(r?r.h:'',.1,'center'),val(r?r.e:'',.15,'center')]));
-  K.gap();K.sec('8. REPUESTOS Y MATERIALES A UTILIZAR');
-  K.row([lab('ITEM',.06,'center'),lab('CÓDIGO / N° PARTE',.16,'center'),lab('DESCRIPCIÓN',.38,'center'),lab('CANT.',.08,'center'),lab('UND',.08,'center'),lab('¿EN STOCK?',.11,'center'),lab('N° REQ.',.13,'center')]);
-  K.pad(o.reps||[],5).forEach((r,i)=>K.row([val(i+1,.06,'center'),val(r?r.c:'',.16,'center'),val(r?r.d:'',.38),val(r?r.q:'',.08,'center'),val(r?r.u:'',.08,'center'),val(r?r.s:'',.11,'center'),val(r?r.rq:'',.13,'center')]));
-  K.gap();K.sec('9. RECOMENDACIONES TÉCNICAS');
-  K.row([lab('ITEM',.06,'center'),lab('RECOMENDACIÓN',.74,'center'),lab('PRIORIDAD',.2,'center')]);
-  K.pad(o.recs||[],4).forEach((r,i)=>K.row([val(i+1,.06,'center'),val(r?r.d:'',.74),val(r?(PR_L[r.p]||r.p):'',.2,'center')]));
-  K.gap();K.sec('10. CONFORMIDAD',48);
-  const done=bkClosed(b);
-  const tSig=(done&&b.closeSignature)||(sigOfName(otTech(o))||{}).sig||o.techSig||'',jSig=(o.jefe?(sigOfName(o.jefe)||{}).sig:'')||o.jefeSig||(b.supName&&(!o.jefe||nk(o.jefe)===nk(b.supName))?b.supSignature:'');
-  K.sigs([{h:'ELABORADO POR (PLANNER / SUPERVISOR)',name:o.by,date:o.byDate||o.date,sig:o.bySig},{h:'RESPONSABLE DE EJECUCIÓN',name:otTech(o),date:done?b.closeDate:o.date,sig:tSig},{h:'V°B° SUPERVISOR / JEFE DE ÁREA',name:o.jefe||(b.supName||''),date:o.jefe?o.date:(b.supName?b.supDate:''),sig:jSig}]);
-  const fot=o.conFotos?(o.fotos||[]):[];
-  if(fot.length){K.gap();K.sec('11. PANEL FOTOGRÁFICO',72);K.row([{v:'Fotos de la intervención indicando si es ANTES, DURANTE o DESPUÉS y lo que se observa.',w:1,al:'center',sz:6.5}]);K.photos(fot,true)}
-  K.out(o.num+'_'+e.code+'.pdf','📄 Orden de trabajo lista',o.num+' - '+e.code);
-}
-function makePdf(id){const b=backlogs.find(x=>x.id===id);if(b&&b.ot&&b.ot.num)makePdfOt(id);else makePdfBk(id)}
+function makePdf(id){makePdfBk(id)}
 
 /* PDF: REPORTE DE MANTENIMIENTO (F-MT-25) */
 function makePdfRpt(id){
@@ -773,7 +664,7 @@ function makePdfRpt(id){
   const sys=s.sistemas||(s.sistema?[s.sistema]:[]),cs=s.causas||[],pr=s.pruebas||[],dH=s.hs!==''&&s.hp!==''&&s.hs!=null?Math.round((Number(s.hs)-Number(s.hp))*100)/100:'';
   K.title(s.fmt==='RD'?'REGISTRO DE INTERVENCIÓN DIARIA':'REPORTE DE MANTENIMIENTO',s.num||'');
   K.sec('1. DATOS GENERALES DEL EQUIPO');
-  K.row([lab('N° REPORTE',.13),val(s.num||'',.14,'center'),lab('N° OT',.08),val(s.otNum||'',.14,'center'),lab('FECHA',.08),val(fmtD((s.fs||s.fp||'').slice(0,10)),.15,'center'),lab('TURNO',.08),val(s.turno||'',.2,'center')]);
+  K.row([lab('N° REPORTE',.13),val(s.num||'',.14,'center'),lab('N° HOJA',.08),val(s.hpNum||'',.14,'center'),lab('FECHA',.08),val(fmtD((s.fs||s.fp||'').slice(0,10)),.15,'center'),lab('TURNO',.08),val(s.turno||'',.2,'center')]);
   K.row([lab('CÓDIGO EQUIPO',.13),val(e.code,.14),lab('FLOTA / TIPO',.12),val(s.flota||String(e.category||'').toUpperCase(),.27),lab('MARCA',.1),val(e.brand||'',.24)]);
   K.row([lab('MODELO',.13),val(e.model||'',.14),lab('N° SERIE',.12),val(e.serialNumber||'',.27),lab('PLACA',.1),val(eqPlate(e),.24)]);
   K.row([lab('CLIENTE',.13),val(s.frente||'',.4),lab('LUGAR DE INTERV.',.14),val(s.lugar||'',.33)]);

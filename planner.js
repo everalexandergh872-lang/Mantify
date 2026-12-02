@@ -15,7 +15,8 @@ const plMon=d=>{const x=day(d||today()),w=(x.getDay()+6)%7;x.setDate(x.getDate()
 const plDays=()=>{plW=plW||plMon();return Array.from({length:7},(_,i)=>addDays(plW,i))};
 function plGo(n){plW=n===0?plMon():addDays(plW||plMon(),n*7);renderPlan()}
 const plEqCode=fid=>String(eqOf(fid).code||'').toUpperCase();
-const plBkH=b=>{const t=((b.ot&&b.ot.tareas)||[]).reduce((s,x)=>s+(Number(x.h)||0),0);return t||Number(b.durH)||Number(b.hh)||0};
+const plBkH=b=>Number(b.durH)||Number(b.hh)||0;
+const plBkTech=b=>(((typeof bkHoja==='function'&&bkHoja(b))||{}).tecs||[]).map(t=>t.name).join(', ');
 const plTech=n=>{if(!n)return '';const k=nk(n),T=techList().find(u=>nk(u.name)===k);return T?T.name:String(n).trim()};
 
 /* ---------- Preventivos por horómetro ---------- */
@@ -37,7 +38,7 @@ function plEvents(from,to){
   pms.forEach(p=>{const d=p.scheduledDate;if(!d)return;const done=p.status!=='PROGRAMADO';
     if((d>=from&&d<=to)||(!done&&d<from&&from<=t))L.push({k:'pm',id:p.id,d,fid:p.fleetId,code:plEqCode(p.fleetId),title:p.plan||'Preventivo',who:plTech(p.responsible||p.resp),h:Number(p.durH)||PL_PM_H,done,over:!done&&d<t,drag:!done&&isSup(),hr:pmHrs(p)})});
   backlogs.forEach(b=>{const d=b.scheduledDate;if(!d||b.status==='ANULADO')return;const done=!bkOpen(b);
-    if((d>=from&&d<=to)||(!done&&d<from&&from<=t))L.push({k:'bk',id:b.id,d,fid:b.fleetId,code:plEqCode(b.fleetId),title:(bkNo(b)||b.id)+' · '+(b.component||''),who:plTech(b.ot&&otTech(b.ot)),h:plBkH(b),done,over:!done&&d<t,drag:!done&&isSup(),pr:b.criticality})});
+    if((d>=from&&d<=to)||(!done&&d<from&&from<=t))L.push({k:'bk',id:b.id,d,fid:b.fleetId,code:plEqCode(b.fleetId),title:(bkNo(b)||b.id)+' · '+(b.component||''),who:plTech(plBkTech(b)),h:plBkH(b),done,over:!done&&d<t,drag:!done&&isSup(),pr:b.criticality})});
   const S=window.EQN_SUM;(S&&S.agenda||[]).forEach((a,i)=>{if(a.k==='engrase'&&!plF.eng||a.k==='inspeccion'&&!plF.ins)return;if(!((a.d>=from&&a.d<=to)||(a.venc&&!a.done&&from<=t)))return;
     L.push({k:a.k==='engrase'?'eg':'in',id:'A'+i,d:a.d,code:a.code,title:a.k==='engrase'?`Engrase ${a.t}`:`Medición neumáticos (${a.n})`,who:'',h:a.h||0,done:a.done,over:a.venc&&!a.done,drag:false})});
   return L;
@@ -72,7 +73,7 @@ function plOpen(k,id){
   const ver=p?`openDetailPm('${p.id}')`:`bkDetail('${b.id}')`,hr=p?pmHrs(p):null;
   show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold">${p?'🗓️ '+esc(p.plan):'🔧 '+esc(bkNo(b)||b.id)+' · '+esc(b.component||'')}</h3><p class="text-xs text-slate-400">${esc(e.code)} · ${esc(e.category||'')} · ${esc(e.brand||'')} ${esc(e.model||'')}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
    <div class="text-sm text-slate-300 mt-2 space-y-1"><p>Programado: <b>${fmtD(o.scheduledDate)}</b>${p&&p.scheduledHours!==''&&p.scheduledHours!=null?' · a las '+fmtH(p.scheduledHours)+' h':''}</p>
-   ${p?`<p>Responsable: ${esc(p.responsible||'—')} · ${Number(p.durH)||PL_PM_H} h estimadas${p.durH?'':' (por defecto)'}</p>`:`<p>Técnico: ${esc((b.ot&&otTech(b.ot))||'— sin OT —')} · ${plBkH(b)||'—'} h · prioridad ${esc(PR_L[b.criticality]||b.criticality||'—')}</p>`}
+   ${p?`<p>Responsable: ${esc(p.responsible||'—')} · ${Number(p.durH)||PL_PM_H} h estimadas${p.durH?'':' (por defecto)'}</p>`:`<p>Técnico: ${esc(plBkTech(b)||'— sin técnico en la hoja —')} · ${plBkH(b)||'—'} h · prioridad ${esc(PR_L[b.criticality]||b.criticality||'—')}</p>`}
    ${hr?pmHrsLine(p):''}</div>
    ${can?`<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 mt-3"><p class="text-xs text-slate-400 font-semibold mb-1">Reprogramar</p><div class="flex gap-2 flex-wrap items-center"><input type="date" id="pl-d" class="inp" style="max-width:11rem" value="${esc(d)}">${hr&&hr.proj&&hr.proj!==d?`<button type="button" class="btn bg-slate-700 !py-1" onclick="$('pl-d').value='${hr.proj}'">Usar fecha por horómetro (${fmtD(hr.proj)})</button>`:''}<button type="button" class="btn bg-amber-500 text-slate-950" onclick="plMove('${k}','${o.id}',$('pl-d').value);hide()">Guardar fecha</button></div></div>`:''}
    ${p?plWinHtml(p.fleetId,d,true):''}
@@ -101,7 +102,7 @@ function plLoad(ev,days){
     return `<td class="num" style="${h?`color:${c};font-weight:700`:'color:#64748b'}">${h||'·'}</td>`};
   return `<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Técnico</th>${days.map((d,i)=>`<th class="num">${PL_DIAS[i]} ${d.slice(8)}</th>`).join('')}<th class="num">Semana</th></tr></thead><tbody>
    ${names.map(n=>{const tot=Math.round(days.reduce((s,d)=>s+((rows[n]||{})[d]||0),0)*10)/10;return `<tr><td class="nw"><b>${esc(n)}</b></td>${days.map(d=>cell(n,d)).join('')}<td class="num"><b>${tot||'·'}</b></td></tr>`}).join('')}
-   </tbody></table></div><p class="text-[11px] text-slate-400 mt-1">Verde: carga normal · ámbar: ≥75 % · rojo: más de ${cap} h en el día. Horas de backlogs: de las tareas de la OT (o la duración / HH del backlog). Preventivos sin duración: ${PL_PM_H} h. Disponibles por técnico y día: <input type="number" min="1" max="24" step="0.5" value="${cap}" class="inp" style="display:inline-block;width:4.5rem;padding:.15rem .4rem" onchange="try{localStorage.setItem('plCap',this.value)}catch(_){};renderPlan()"> h</p>`;
+   </tbody></table></div><p class="text-[11px] text-slate-400 mt-1">Verde: carga normal · ámbar: ≥75 % · rojo: más de ${cap} h en el día. Horas de backlogs: la duración / HH del backlog. Preventivos sin duración: ${PL_PM_H} h. Disponibles por técnico y día: <input type="number" min="1" max="24" step="0.5" value="${cap}" class="inp" style="display:inline-block;width:4.5rem;padding:.15rem .4rem" onchange="try{localStorage.setItem('plCap',this.value)}catch(_){};renderPlan()"> h</p>`;
 }
 
 /* ---------- Vista ---------- */
@@ -115,7 +116,7 @@ function renderPlan(){
   const tot=k=>wk.filter(e=>e.k===k&&!e.done).length,hT=Math.round(wk.filter(e=>!e.done).reduce((s,e)=>s+e.h,0)*10)/10;
   el.innerHTML=`<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">📅</span><div><h2 class="text-xl font-bold">Planificación semanal</h2><p class="text-xs text-slate-400">${fmtD(from)} al ${fmtD(to)} · arrastra una tarjeta a otro día para reprogramarla (en el celular, tócala)</p></div></div>
    <div class="flex gap-1 flex-wrap"><button type="button" class="btn bg-slate-700" onclick="plGo(-1)">‹ Semana anterior</button><button type="button" class="btn bg-slate-700" onclick="plGo(0)">Esta semana</button><button type="button" class="btn bg-slate-700" onclick="plGo(1)">Siguiente ›</button></div></div>
-  ${bkOtQueue()}<div class="kgrid">${kpi('Preventivos',tot('pm'),'en la semana','#60a5fa','🗓️')}${kpi('Backlogs programados',tot('bk'),unsch.length+' sin fecha','#f59e0b','🔧')}${kpi('Engrases EG/EP',tot('eg'),'del programa','#34d399','🛢️')}${kpi('Horas planificadas',hT,over.length+' trabajo(s) atrasado(s)',over.length?'#f87171':'#e2e8f0','⏱️')}</div>
+  ${bkHpQueue()}<div class="kgrid">${kpi('Preventivos',tot('pm'),'en la semana','#60a5fa','🗓️')}${kpi('Backlogs programados',tot('bk'),unsch.length+' sin fecha','#f59e0b','🔧')}${kpi('Engrases EG/EP',tot('eg'),'del programa','#34d399','🛢️')}${kpi('Horas planificadas',hT,over.length+' trabajo(s) atrasado(s)',over.length?'#f87171':'#e2e8f0','⏱️')}</div>
   <div class="flex gap-3 flex-wrap text-xs text-slate-400 items-center"><label class="flex items-center gap-1"><input type="checkbox" ${plF.eng?'checked':''} onchange="plF.eng=this.checked;renderPlan()"> Engrases EG/EP</label><label class="flex items-center gap-1"><input type="checkbox" ${plF.ins?'checked':''} onchange="plF.ins=this.checked;renderPlan()"> Mediciones de neumáticos</label>${window.EQN_SUM?'':'<span>· Cargando engrases e inspecciones…</span>'}</div>
   ${over.length?`<div class="bg-red-500/10 border border-red-500/30 rounded-xl p-3"><p class="text-sm font-semibold text-red-400 mb-2">⚠️ Atrasados (${over.length}) — arrástralos a un día de la semana</p><div class="plrow">${over.sort((a,b)=>a.d.localeCompare(b.d)).map(plCard).join('')}</div></div>`:''}
   <div class="plweek">${days.map((d,i)=>{const l=wk.filter(e=>e.d===d).sort((a,b)=>'pmbkegin'.indexOf(a.k)-'pmbkegin'.indexOf(b.k)||a.code.localeCompare(b.code)),h=Math.round(l.filter(e=>!e.done).reduce((s,e)=>s+e.h,0)*10)/10;
@@ -123,6 +124,6 @@ function renderPlan(){
   <div class="dcard"><p class="font-semibold mb-2">👷 Carga de trabajo por técnico</p>${plLoad(ev,days)}</div>
   <div class="dgrid2">
    <div class="dcard"><p class="font-semibold mb-2">⏱️ Preventivos por horómetro</p>${hrsL.length?hrsL.slice(0,12).map(({p,r})=>{const e=eqOf(p.fleetId);return `<div class="flex justify-between items-center gap-2 text-sm py-1 border-b border-slate-700"><div class="min-w-0"><b class="text-amber-400">${esc(e.code)}</b> ${esc(p.plan)}<p class="text-xs text-slate-400">Programado ${fmtD(p.scheduledDate)} a las ${fmtH(p.scheduledHours)} ${r.un} · actual ${fmtH(e.hours)}${r.uso?` · uso ${r.uso.u} ${r.un}/día`:''}</p>${pmHrsLine(p)}</div>${r.proj&&r.proj!==p.scheduledDate?`<button type="button" class="btn bg-slate-700 !py-1" style="white-space:nowrap" onclick="plMove('pm','${p.id}','${r.proj}')">Mover al ${fmtD(r.proj)}</button>`:''}</div>`}).join(''):dEmpty('Ningún preventivo está cerca por horómetro. Para usarlo, indica el horómetro programado en el preventivo.')}</div>
-  <div class="dcard"><p class="font-semibold mb-2">🔧 Backlogs sin fecha (${unsch.length}) — arrástralos al calendario</p>${unsch.length?`<div class="plrow">${unsch.slice(0,40).map(b=>plCard({k:'bk',id:b.id,d:'',code:plEqCode(b.fleetId),title:(bkNo(b)||b.id)+' · '+(b.component||''),who:plTech(b.ot&&otTech(b.ot)),h:plBkH(b),pr:b.criticality,drag:isSup()})).join('')}</div>`:dEmpty('Todos los backlogs abiertos tienen fecha.')}</div>
+  <div class="dcard"><p class="font-semibold mb-2">🔧 Backlogs sin fecha (${unsch.length}) — arrástralos al calendario</p>${unsch.length?`<div class="plrow">${unsch.slice(0,40).map(b=>plCard({k:'bk',id:b.id,d:'',code:plEqCode(b.fleetId),title:(bkNo(b)||b.id)+' · '+(b.component||''),who:plTech(plBkTech(b)),h:plBkH(b),pr:b.criticality,drag:isSup()})).join('')}</div>`:dEmpty('Todos los backlogs abiertos tienen fecha.')}</div>
   </div>`;
 }

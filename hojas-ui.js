@@ -1,6 +1,6 @@
 /* =====================================================================
    HOJAS DE PARADA · pantallas (SGG-FOR-MTTO-41)
-   Panel con indicadores y filtros · Mi bandeja · Bandeja general · Relevos · Histórico de OT (solo lectura) ·
+   Panel con indicadores y filtros · Mi bandeja · Bandeja general · Relevos ·
    Destinatarios · Formulario de apertura · Detalle por etapas · Firmas · Actividades · Evidencias · Relevo.
    Se carga ANTES de app.js: aquí solo hay declaraciones.
    ===================================================================== */
@@ -44,14 +44,14 @@ function hpClear(){hpF={...hpF,q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr
 function renderHp(){
   const el=$('v-hp');if(!el||!me)return;
   const todo=hpTodo().filter(x=>!['ejec','borrador'].includes(x.k)).length,sup=isSup(),jefe=hpJefe();
-  const subs=[['panel','📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],['hist','📚 Histórico de OT'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
+  const subs=[['panel','📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
   const bar=`<div class="subbar">${subs.map(([k,l])=>`<button type="button" onclick="hpGo('${k}')" class="btn ${hpF.v===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   const warn=hpRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore de las hojas de parada.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden ver ni crear hojas.</p></div>`:'';
   const head=warn+`<div class="pghead"><div class="flex items-center gap-3 min-w-0"><span class="pgic">🛑</span><div class="min-w-0"><h2 class="text-xl font-bold">Hojas de parada</h2><p class="text-xs text-slate-400">${HP.cod} · Versión ${HP.ver} · vigente desde ${HP.vig}</p></div></div>
     <div class="flex gap-2 flex-wrap"><button onclick="hpForm()" class="btn bg-amber-500 text-slate-950">＋ Nueva hoja de parada</button>${hpF.v==='panel'?`<button onclick="hpExportCsv()" class="btn bg-slate-700">📊 Excel</button>`:''}</div></div>`;
   if(db&&!loadedCols.has('hp_hojas')){el.innerHTML=bar+head+'<p class="text-sm text-slate-400">Cargando hojas de parada…</p>';return}
   const v=hpF.v;
-  el.innerHTML=bar+head+(v==='mi'?hpMiView():v==='bandeja'&&sup?hpBandejaView():v==='relevos'?hpRelevosView():v==='hist'?hpHistView():v==='cfg'&&jefe?hpCfgView():hpPanelView());
+  el.innerHTML=bar+head+(v==='mi'?hpMiView():v==='bandeja'&&sup?hpBandejaView():v==='relevos'?hpRelevosView():v==='cfg'&&jefe?hpCfgView():hpPanelView());
 }
 function hpRenderRes(){const r=$('hp-res');if(r)r.innerHTML=hpResHtml()}
 
@@ -107,7 +107,7 @@ function hpExportCsv(){
   fileOut(new Blob([toCsv(rows)],{type:'text/csv;charset=utf-8'}),'hojas_de_parada_'+today()+'.csv','📊 Archivo listo (abre con Excel)');
 }
 
-/* ======================== Mi bandeja · Bandeja general · Relevos · Histórico OT · Destinatarios ======================== */
+/* ======================== Mi bandeja · Bandeja general · Relevos · Destinatarios ======================== */
 function hpCard(h,extra){
   const e=hpEq(h);
   return `<div class="bkcard" style="border-left:4px solid ${(HP_ST[h.status]||{}).c}" onclick="if(!event.target.closest('button'))hpOpen('${h.id}')"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">${esc(h.num)} · ${fmtD(h.fecha)}</span><p class="font-bold"><span class="text-amber-400">${esc(h.equipoCod||e.code)}</span> <span class="text-xs text-slate-400">${esc(h.flota||'')}</span></p></div>${hpPrB(h.prioridad)}</div>
@@ -136,14 +136,6 @@ function hpRelevosView(){
   <p class="font-semibold mt-4 mb-2">Historial de relevos (${hist.length})</p>${hist.length?`<div class="ltw"><table class="ltbl"><thead><tr><th>Hoja</th><th>N°</th><th>Fecha</th><th>Entrega</th><th>Recibe</th><th>Resumen</th><th>Estado</th></tr></thead><tbody>${hist.slice(0,100).map(({h,r})=>`<tr class="clk" onclick="hpOpen('${h.id}','rel')"><td class="nw"><b class="mono text-amber-400">${esc(h.num)}</b></td><td>${r.n}</td><td class="nw">${hpTs(r.ts)}</td><td>${esc(r.supSal.name)}<span class="lsub">turno ${esc(r.turnoSal)}</span></td><td>${esc(r.supEnt?r.supEnt.name:'—')}</td><td class="text-xs">${r.ejec} ejec. · ${r.parc} parc. · ${r.pend} pend.</td><td><span class="bdg" style="color:${r.estado==='RECIBIDO'?'#10b981':'#a78bfa'};border-color:currentColor">${r.estado==='RECIBIDO'?'Recibido':'Pendiente'}</span></td></tr>`).join('')}</tbody></table></div>`:'<p class="text-sm text-slate-500">Aún no hay relevos.</p>'}`;
 }
 // Registros anteriores de "Órdenes de trabajo": se conservan completos y solo se pueden consultar
-function hpHistView(){
-  const all=otRows(),s=nk(hpF.q),C={Abierta:'#f59e0b','Por validar':'#c084fc',Cerrada:'#10b981',Anulada:'#64748b'};
-  const l=all.filter(x=>!s||[x.num,x.orig,x.tech,eqOf(x.fid).code].some(v=>nk(v).includes(s))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.num).localeCompare(String(a.num)));
-  return `<div class="dcard" style="border-color:#f59e0b66"><p class="font-semibold">📚 Histórico de órdenes de trabajo (solo lectura)</p><p class="text-xs text-slate-400">El apartado "Órdenes de trabajo" fue reemplazado por las Hojas de parada. Los ${all.length} registros anteriores se conservan aquí para consulta y no se pueden modificar desde esta vista.</p></div>
-  <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><input class="inp" placeholder="Buscar N° OT, equipo, backlog o técnico…" value="${esc(hpF.q)}" onchange="hpSet('q',this.value)"></div>
-  <div class="mt-3">${l.length?`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>N° OT</th><th>Fecha</th><th>Equipo</th><th>Origen</th><th>Motivo</th><th>Asignada a</th><th>Estado</th><th>Reporte</th><th></th></tr></thead><tbody>${l.slice(0,300).map(x=>{const e=eqOf(x.fid);
-    return `<tr><td class="nw"><b class="mono">${esc(x.num)}</b></td><td class="nw">${fmtD(x.date)}</td><td class="nw"><b>${esc(e.code)}</b><span class="lsub">${esc(e.category||'')}</span></td><td><span class="lsub" style="color:#cbd5e1">${x.mot}</span><span class="lsub mono">${esc(x.orig)}</span></td><td>${esc(x.motivo)}</td><td>${esc(x.tech||'—')}</td><td><span class="bdg" style="color:${C[x.st]};border-color:${C[x.st]}66">${x.st}</span></td><td class="text-xs text-slate-400">${esc(x.rep||'—')}</td><td><div class="lact"><button onclick="${x.pdf}" class="btn bg-slate-700 !py-1">📄 OT</button>${x.rp?`<button onclick="makePdfRpt('${x.rp}')" class="btn bg-slate-700 !py-1">📄 Reporte</button>`:''}<button onclick="${x.ver}" class="btn bg-slate-700 !py-1">👁️</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="text-sm text-slate-500">Sin órdenes de trabajo registradas.</p>'}</div>`;
-}
 function hpCfgView(){
   const L=hpDest();
   return `<div class="dcard"><p class="font-semibold">✉️ Destinatarios autorizados para el envío de hojas</p><p class="text-xs text-slate-400">Los define la empresa. El sistema no trae ninguno por defecto ni inventa direcciones: solo se podrá enviar a las personas que registres aquí o a las direcciones que escriba quien envía.</p>
