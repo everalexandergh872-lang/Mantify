@@ -164,6 +164,64 @@ function bkBoard(l){
       <div class="flex gap-1 flex-wrap items-center mt-2">${chipMono(b.rqMain||((b.reqs||[])[0]||{}).num)}${b.ot&&b.ot.num?chipMono(b.ot.num,'#60a5fa'):'<span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">Sin OT</span>'}<b class="text-xs ${v?'text-red-400':'text-slate-400'}" style="margin-left:auto">${bkAge(b)} d</b></div></button>`}).join('')||'<p class="text-xs text-slate-500" style="padding:.5rem">Sin backlogs</p>'}</div>`}).join('')}</div>`;
 }
 
+/* ---------- Hoja de parada generada desde el backlog ---------- */
+// Convierte un backlog en los datos de una hoja de parada (SGG-FOR-MTTO-41) en BORRADOR.
+// Lo que el backlog no puede responder (fecha/hora real de parada, firma de apertura, técnicos) queda libre para el usuario.
+const BK_HP_SIS=[[/motor|enfriamiento|combustible|admisi[oó]n|lubricaci[oó]n/i,['MOTOR']],[/diferencial|mando/i,['DIFERENCIAL','MANDOS FINALES']],[/transmisi[oó]n|tren de fuerza/i,['TRANSMISIÓN']],[/hidr[aá]ulic/i,['HYD']],[/direcci[oó]n/i,['DIRECCIÓN']],[/suspensi[oó]n/i,['SUSPENSIÓN']],[/rodaje|rodamiento|oruga/i,['TREN DE RODAMIENTO']],[/neum[aá]tic|aro|llanta/i,['NEUMÁTICO','LLANTAS']],[/el[eé]ctric|arranque|carga/i,['ELÉCTRICO']],[/aire acond|a\/c/i,['A/C']],[/cabina/i,['CABINA']],[/estructura|chasis|bastidor/i,['BASTIDOR']],[/implemento|tolva|cucharon|cucharón/i,['IMPLEMENTOS']],[/engrase/i,['ENGRASE']],[/electr[oó]nic|gps|telemetr/i,['ELECTRÓNICO']]];
+function bkHpSis(sys){
+  const t=String(sys||'');const r=BK_HP_SIS.find(x=>x[0].test(t));
+  return r?{sistemas:[...r[1]],sisOtro:''}:{sistemas:t?['OTRO']:[],sisOtro:t.slice(0,120)};
+}
+function bkHpMotivo(b){
+  const pm=/PM\s*([1-4])/i.exec(b.evento||'');if(pm)return 'MP'+pm[1];
+  const w=String(b.workType||'');
+  if(/predictivo/i.test(w))return 'PREDICTIVO';
+  if(/correctivo|pendiente/i.test(w))return /detenido|taller/i.test(b.condicion||'')?'MCI':'MCP';
+  return '';
+}
+const bkLines=(t,max)=>String(t||'').split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-•*·]|\d+[.)])\s*/,'').trim()).filter(Boolean).slice(0,max||12).map(x=>x.slice(0,400));
+function bkHpObs(b){
+  const L=[],e=(typeof eqOf==='function'?eqOf(b.fleetId):{})||{};
+  L.push('Origen: backlog '+bkNo(b)+(b.observationDate?' · detectado el '+fmtD(b.observationDate):'')+(b.detectedBy?' · elaborado por '+b.detectedBy:''));
+  if(b.description)L.push('Reporte original: '+b.description);
+  if(b.sintoma)L.push('Síntoma: '+b.sintoma);
+  if(b.causa)L.push('Causa: '+b.causa);
+  const ps=(b.parts||[]).filter(x=>x&&(x.np||x.d));
+  if(ps.length)L.push('Repuestos / materiales requeridos:\n'+ps.map(x=>'• '+[x.np,x.d].filter(Boolean).join(' – ')+(x.cant!==''&&x.cant!=null?' × '+x.cant+(x.med?' '+x.med:''):(x.med?' ('+x.med+')':''))).join('\n'));
+  const rq=(b.reqs||[]).filter(r=>r&&r.num);
+  if(rq.length)L.push('Requerimientos: '+rq.map(r=>(RQ_T[r.type]||'Req.')+' '+r.num+(r.desc?' – '+r.desc:'')).join(' · '));
+  const rec=[];if(b.durH!==''&&b.durH!=null)rec.push('duración '+b.durH+' h');if(b.hh!==''&&b.hh!=null)rec.push('HH total '+b.hh);
+  const rh=Object.entries(b.rrhh||{}).map(([k,v])=>k+' '+v);if(rh.length)rec.push('personal: '+rh.join(', '));
+  const es=[...(b.eqSop||[]),...(b.eqOtros?[b.eqOtros]:[])];if(es.length)rec.push('equipos de soporte: '+es.join(', '));
+  if(b.lugarEj)rec.push('lugar de ejecución: '+b.lugarEj);if(b.scheduledDate)rec.push('fecha programada: '+fmtD(b.scheduledDate));
+  if(rec.length)L.push('Recursos previstos: '+rec.join(' · '));
+  return L.join('\n').slice(0,2000);
+}
+function bkToHoja(b){
+  const n=hpNow(),sis=bkHpSis(b.system),mot=bkHpMotivo(b),h=new Date().getHours();
+  const acts_={},act=bkLines(b.actividad);if(!act.length)act.push(((b.tipoRep||'Intervenir')+' '+(b.component||'')).trim().slice(0,400));
+  act.forEach((d,i)=>{const aid=uid('a');acts_[aid]={id:aid,n:i+1,desc:d,estado:'PENDIENTE',extra:false,addedBy:me.name,addedUid:me.uid,addedAt:Date.now()}});
+  const prov=((b.reqs||[]).find(r=>r.type==='S'&&r.provider)||(b.reqs||[]).find(r=>r.provider)||{}).provider||'';
+  return {...hpFromEquipo(b.fleetId),proveedor:String(prov).slice(0,120),area:String(b.ubic||'').slice(0,120),componente:[b.component,b.subsystem].filter(Boolean).join(' · ').slice(0,160),
+    resp:b.respons==='PROVEEDOR'?'PROVEEDOR':'EMPRESA',turnoAp:h>=7&&h<19?'DIA':'NOCHE',prioridad:b.criticality==='P1'?'ALTA':b.criticality==='P2'?'MEDIA':'BAJA',
+    fecha:n.fecha,hora:n.hora,horom:b.hoursAt===''||b.hoursAt==null?'':Number(b.hoursAt),
+    motivo:mot,motOtro:'',sintoma:HP_SINT.includes(mot)?String(b.sintoma||'').slice(0,300):'',sistemas:sis.sistemas,sisOtro:sis.sistemas.includes('OTRO')?sis.sisOtro:'',
+    descripcion:String(b.actividad||b.description||'').slice(0,1500),recs:bkLines(b.obsRec),obs:bkHpObs(b),
+    acts:acts_,modo:'BANDEJA',supUid:'',supName:'',supPos:'',supAcepto:false,tecs:[],firmas:{},relevos:{},status:'BORRADOR',bkId:b.id,bkNum:b.num||''};
+}
+// casilla del formulario: genera o no la hoja. Si el backlog ya tiene una, muestra el enlace en vez de duplicarla.
+function bkHpBox(b){
+  const hj=b.hpId&&typeof hpById==='function'?hpById(b.hpId):null;
+  if(hj)return fsec(8,'Hoja de parada',`<p class="text-sm">Este backlog ya tiene la hoja <b class="mono text-amber-400">${esc(hj.num)}</b> (${esc((HP_ST[hj.status]||{}).l||hj.status)}).</p><button type="button" class="btn bg-slate-700 !py-1" onclick="hide();hpOpen('${esc(hj.id)}')">Abrir hoja de parada</button>`);
+  return fsec(8,'Hoja de parada',`<label class="hp-rd" style="align-items:flex-start"><input type="checkbox" name="genHp" value="1" onclick="this.dataset.touched=1"><span><b>Generar hoja de parada para esta actividad</b><br><small class="text-slate-400 font-normal">Se crea como borrador con los datos de este backlog (equipo, trabajo, repuestos, recursos y recomendaciones). Lo que no tenga correspondencia queda libre para que lo completes antes de aperturarla.</small></span></label>`);
+}
+function bkHpAuto(F){ // al elegir una condición que implica parar el equipo, se marca la casilla (si el usuario no la tocó)
+  const cb=F.querySelector('input[name=genHp]');if(!cb)return;
+  F.addEventListener('change',ev=>{if(ev.target.name==='condicion'&&!cb.dataset.touched)cb.checked=/parada|detenido|taller/i.test(ev.target.value||'')});
+}
+// abre el formulario de la hoja recién creada (espera a que llegue por la suscripción de Firestore)
+function bkOpenHp(id,t){t=t||0;if(typeof hpById==='function'&&hpById(id)){hpForm(id);return}if(t<20)setTimeout(()=>bkOpenHp(id,t+1),150)}
+
 /* ---------- Formulario nuevo / editar ---------- */
 let bkReqT=[];
 const sysSel=(v)=>{const a=[...BK_SYS];if(v&&!a.includes(v))a.unshift(v);return `<select class="inp mt-1 font-normal" name="system" required><option value="">Selecciona el sistema</option>${a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`};
@@ -202,9 +260,10 @@ function openBack(id){
      <div><div class="flex justify-between items-center gap-2 flex-wrap"><p class="text-xs text-slate-400 font-semibold">Requerimientos de repuestos y servicios</p><div class="flex gap-1"><button type="button" onclick="bkReqAdd('R')" class="btn bg-slate-700 !py-1">＋ Repuesto (RQ)</button><button type="button" onclick="bkReqAdd('S')" class="btn bg-slate-700 !py-1">＋ Servicio (OS)</button></div></div><div id="bk-reqs" class="space-y-2 mt-2"></div></div>`)}
    ${phxBox('bkf','Referencias, fotos y anexos (opcional, hasta 6)',b.photosBefore,b.conFotos!=null?b.conFotos:!!(b.photosBefore||[]).length,true)}
    ${fsec(7,'Firma y V°B°',`${bkSupSel(b)}${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por».</p>`)}
+   ${bkHpBox(b)}
    <p id="bk-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',id?'Guardar cambios':'Registrar backlog')}</form>`,'48rem');
   rwInit('bkparts',b.parts||[],[{k:'np',ph:'N° parte',f:1},{k:'d',ph:'Descripción',f:3},{k:'cant',ph:'Cant.',f:.6,t:'number'},{k:'med',ph:'Medida',f:.8}],3);
-  phxRender('bkf');bkReqRender();bkLimPrev();
+  phxRender('bkf');bkReqRender();bkLimPrev();bkHpAuto(document.querySelector('#modal form'));
   const s0=b.elab&&b.elab.sig&&nk(b.elab.name)===nk(b.detectedBy)?b.elab.sig:'';if(s0)sigInit(s0);else bkSigName(b.detectedBy||(id?'':me.name));
   const s=document.querySelector('#modal select[name=fleetId]'),h=document.querySelector('#modal input[name=hoursAt]');if(s&&h&&!id)s.onchange=()=>{h.value=eqOf(s.value).hours??''};
 }
@@ -259,8 +318,14 @@ async function saveBack(ev,id){
   n.log=ch.reduce((lg,t)=>bkLog({log:lg},t),old.log||[]);
   if(docBig(n))return bad('El backlog tiene demasiadas fotos o muy pesadas. Quita alguna foto e intenta otra vez.');
   if(!numOf('bk',n.num)){const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;n.num=(await takeNums('bk'))[0]}
+  let hpNew=null;
+  if(f.genHp&&!(old.hpId&&hpById(old.hpId))){ // casilla «Generar hoja de parada»: borrador precargado con los datos del backlog
+    hpNew=await hpRun(hpCreate(bkToHoja(n),null,null));
+    if(hpNew){n.hpId=hpNew.id;n.hpNum=hpNew.num;n.log=bkLog(n,'Hoja de parada '+hpNew.num+' generada (borrador)')}
+  }
   put('backlogs',n);
   const e=fleet.find(x=>x.id===n.fleetId);if(e&&n.hoursAt!==''&&n.hoursAt>(Number(e.hours)||0))put('fleet',{...e,hours:n.hoursAt});
+  if(hpNew){hide();toast('✔ Backlog '+n.num+' guardado · hoja de parada '+hpNew.num+' creada como borrador');bkOpenHp(hpNew.id);return}
   if(id&&bkDetId===id)bkDetail(id);else{hide();toast(id?'✔ Backlog actualizado':'✔ Backlog '+n.num+' registrado y enviado al supervisor para su V°B°')}
 }
 function delBack(id){if(!isAdmin())return;ask('¿Eliminar este backlog? Esta acción no se puede deshacer.',()=>{del('backlogs',id);bkDetId=null})}
@@ -277,7 +342,7 @@ function bkDetail(id,keep){
   <div class="dhero" style="--c:${(BK_ST[b.status]||{}).c||'#334155'}"><p class="mono text-sm text-slate-400">${esc(bkNo(b))}</p><h3 class="text-2xl font-extrabold leading-tight">${esc(b.component)}</h3><p class="text-slate-400">${esc(b.system)}</p>
     <p class="mono text-amber-400 font-semibold mt-1"><button type="button" class="lnk" onclick="openEquip('${e.id||''}')">${esc(e.code)}</button> · ${esc(e.brand)} ${esc(e.model)} · ${esc(e.category||'')}</p>
     <div class="flex gap-1 flex-wrap mt-2">${bkStBadge(b.status)} ${bkPrBadge(b.criticality)} ${v?'<span class="bdg" style="color:#fff;background:#dc2626;border-color:#dc2626">VENCIDO</span>':''}</div>
-    <div class="flex gap-2 flex-wrap mt-3">${open&&!o&&isSup()&&bkOtOk(b)?`<button onclick="openOt('${b.id}')" class="btn bg-amber-500 text-slate-950">＋ Aperturar OT</button>`:''}${open&&(!o||otCanClose(b))?`<button onclick="openClose('${b.id}')" class="btn ${o?'bg-amber-500 text-slate-950':'bg-slate-700'}">📝 ${o?'Cerrar OT con reporte':'Cerrar con reporte'}</button>`:''}${b.status==='PENDIENTE_VALIDACION'&&isSup()?`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500 text-white">🔎 Validar</button>`:''}<button onclick="makePdfBk('${b.id}')" class="btn bg-slate-700">📄 Backlog (PDF)</button>${o?`<button onclick="makePdfOt('${b.id}')" class="btn bg-slate-700">📄 OT (PDF)</button>`:''}${b.repId&&stById(b.repId)?`<button onclick="makePdfRpt('${b.repId}')" class="btn bg-slate-700">📄 Reporte (PDF)</button>`:''}${open||isAdmin()?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700">✏️ Editar</button>`:''}${isAdmin()&&!open&&b.status!=='ANULADO'?`<button onclick="reopen('backlogs','${b.id}')" class="btn bg-slate-700">↩️ Reabrir</button>`:''}${adm(`<button onclick="delBack('${b.id}')" class="btn bg-red-500/20 text-red-400">🗑️ Eliminar</button>`)}</div>
+    <div class="flex gap-2 flex-wrap mt-3">${open&&!o&&isSup()&&bkOtOk(b)?`<button onclick="openOt('${b.id}')" class="btn bg-amber-500 text-slate-950">＋ Aperturar OT</button>`:''}${open&&(!o||otCanClose(b))?`<button onclick="openClose('${b.id}')" class="btn ${o?'bg-amber-500 text-slate-950':'bg-slate-700'}">📝 ${o?'Cerrar OT con reporte':'Cerrar con reporte'}</button>`:''}${b.status==='PENDIENTE_VALIDACION'&&isSup()?`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500 text-white">🔎 Validar</button>`:''}<button onclick="makePdfBk('${b.id}')" class="btn bg-slate-700">📄 Backlog (PDF)</button>${b.hpId&&typeof hpById==='function'&&hpById(b.hpId)?`<button onclick="hide();hpOpen('${b.hpId}')" class="btn bg-slate-700">🛑 Hoja ${esc(b.hpNum||b.hpId)}</button>`:''}${o?`<button onclick="makePdfOt('${b.id}')" class="btn bg-slate-700">📄 OT (PDF)</button>`:''}${b.repId&&stById(b.repId)?`<button onclick="makePdfRpt('${b.repId}')" class="btn bg-slate-700">📄 Reporte (PDF)</button>`:''}${open||isAdmin()?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700">✏️ Editar</button>`:''}${isAdmin()&&!open&&b.status!=='ANULADO'?`<button onclick="reopen('backlogs','${b.id}')" class="btn bg-slate-700">↩️ Reabrir</button>`:''}${adm(`<button onclick="delBack('${b.id}')" class="btn bg-red-500/20 text-red-400">🗑️ Eliminar</button>`)}</div>
     <div class="igrid mt-4">${info('Detectado',fmtD(b.observationDate)+(b.detectedBy?' · '+esc(b.detectedBy):''))}${info('Fuente',esc(b.source||'—'))}${info('Horómetro / km',b.hoursAt!==''&&b.hoursAt!=null?fmtH(b.hoursAt):'—')}${info('Tipo de backlog',esc(b.workType||'—'))}
       ${info('Evento / ejecución',esc(b.evento||'—'))}${info('Condición / modo',esc(b.condicion||'—'))}${info('Ubicación',esc(b.ubic||'—'))}${info('Proyecto',esc(b.proyecto||'—'))}${info('Responsabilidad',esc(b.respons==='COANSA'?'EMPRESA':(b.respons||'—')))}${info('Sub sistema',esc(b.subsystem||'—'))}${info('Lugar de inspección',esc(b.lugarInsp||'—'))}${info('Lugar de ejecución',esc(b.lugarEj||'—'))}
       ${info('Fecha límite',fmtD(bkLimit(b))+(v?` (vencido ${bkLate(b)} d)`:''),v?'text-red-400':'')}${info('Antigüedad',bkAge(b)+' días')}${info('HH total',b.hh!==''&&b.hh!=null?esc(b.hh):'—')}${info('Duración tarea',b.durH!==''&&b.durH!=null?esc(b.durH)+' h':'—')}
