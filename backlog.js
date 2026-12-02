@@ -1,6 +1,6 @@
 /* =====================================================================
    BACKLOGS (flujo de Control de flota): estados, plazos por prioridad,
-   requerimientos de repuestos y servicios, orden de trabajo, trazabilidad,
+   requerimientos de repuestos y servicios, hoja de parada, trazabilidad,
    órdenes de trabajo, fallas recurrentes y dashboard de mantenimiento.
    Se carga ANTES de app.js: aquí solo hay declaraciones (nada se ejecuta al cargar).
    ===================================================================== */
@@ -61,12 +61,11 @@ function renderSide(){
   const s=$('side');if(!s||!me)return;
   const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
   const vis=k=>{const [a,b]=k.split(':');if(a==='back'&&b&&!bkCan(b))return false;const t=$('t-'+a);return !t||t.style.display!=='none'};
-  const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','req','ot','fal'].includes(bkSub)))};
+  const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','req','fal'].includes(bkSub)))};
   const bd=k=>k==='back:list'&&venc?`<span class="sbdg">${venc}</span>`:k==='sup'&&val?`<span class="sbdg" style="background:#7e22ce">${val}</span>`:k==='hp'&&hpBadge()?`<span class="sbdg" style="background:#d97706">${hpBadge()}</span>`:'';
   s.innerHTML=`<div class="side-brand">${SYM(34)}<div class="min-w-0"><b>mantify</b><span>Control de mantenimiento</span></div></div>
   <nav class="side-nav">${SIDE.map(([g,items])=>{const it=items.filter(([k])=>vis(k));return it.length?`<p class="side-g">${g}</p>`+it.map(([k,ic,l])=>`<button type="button" class="side-i${act(k)?' on':''}" onclick="sideGo('${k}')"><span class="side-ic">${ic}</span><span class="side-l">${l}</span>${bd(k)}</button>`).join(''):''}).join('')}</nav>
   <div class="side-foot"><button type="button" class="side-i" onclick="themeToggle()" style="margin-bottom:.4rem"><span class="side-ic">${isLight()?'🌙':'☀️'}</span><span class="side-l">${isLight()?'Fondo oscuro':'Fondo blanco'}</span></button>${$('sync')?$('sync').innerHTML:''}</div>`;
-  otNotify();
 }
 function sideGo(k){const [a,b]=k.split(':');if(a==='back'){bkGo(b)}else{if(a==='gr')eqnRoute='engrase';tab(a)}}
 /* menú "Más" en el teléfono: el mismo menú lateral, como cajón deslizable */
@@ -79,7 +78,7 @@ function gSearch(v){
   v=(v||'').trim();if(!v)return;const q=v.toLowerCase(),e=fleet.find(x=>String(x.code).toLowerCase()===q);
   if(e){openEquip(e.id);return}
   const hp=(typeof hojas!=='undefined'?hojas:[]).find(x=>String(x.num||'').toLowerCase()===q);if(hp){tab('hp');hpOpen(hp.id);return}
-  const b=backlogs.find(x=>String(x.id).toLowerCase()===q||String(x.num||'').toLowerCase()===q||(x.ot&&String(x.ot.num).toLowerCase()===q));if(b){bkDetail(b.id);return}
+  const b=backlogs.find(x=>String(x.id).toLowerCase()===q||String(x.num||'').toLowerCase()===q||(x.hpNum&&String(x.hpNum).toLowerCase()===q));if(b){bkDetail(b.id);return}
   bkF.q=v;bkF.st='';bkGo('list');
 }
 
@@ -93,7 +92,7 @@ function bkFiltered(){
   return backlogs.filter(b=>{const e=eqOf(b.fleetId);
     if(bkF.st==='OPEN'?!bkOpen(b):bkF.st&&b.status!==bkF.st)return false;
     if(bkF.pr&&b.criticality!==bkF.pr)return false;if(bkF.sy&&b.system!==bkF.sy)return false;if(bkF.fa&&e.category!==bkF.fa)return false;if(bkF.venc&&!bkVenc(b))return false;
-    return !s||[b.id,b.num,e.code,e.brand,e.model,b.component,b.system,b.description,b.rqMain,b.ot&&b.ot.num,...(b.reqs||[]).map(r=>r.num)].some(v=>nk(v).includes(s))})
+    return !s||[b.id,b.num,e.code,e.brand,e.model,b.component,b.system,b.description,b.rqMain,b.hpNum,...(b.reqs||[]).map(r=>r.num)].some(v=>nk(v).includes(s))})
    .sort((a,b)=>(bkOpen(b)-bkOpen(a))||(b.observationDate||'').localeCompare(a.observationDate||'')||String(b.id).localeCompare(String(a.id)));
 }
 // Detecta la firma registrada del solicitante al escribir su nombre
@@ -121,14 +120,13 @@ function renderBack(){
   if(!bkCan(bkSub))bkSub='list';
   const subBar=`<div class="subbar">${BK_SUBS.filter(([k])=>bkCan(k)).map(([k,l])=>`<button type="button" onclick="bkGo('${k}')" class="btn ${bkSub===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   if(bkSub==='req'){el.innerHTML=subBar+rqView();return}
-  if(bkSub==='ot'){el.innerHTML=subBar+otView();return}
   if(bkSub==='fal'){el.innerHTML=subBar+falView();return}
   const l=bkFiltered(),systems=[...new Set([...BK_SYS,...backlogs.map(b=>b.system).filter(Boolean)])],fams=[...new Set(fleet.map(e=>e.category).filter(Boolean))].sort();
   const o=(v,t,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(t)}</option>`;
   const head=`<div class="pghead"><div class="flex items-center gap-3 min-w-0"><span class="pgic">🔧</span><div class="min-w-0"><h2 class="text-xl font-bold">Backlogs</h2><p class="text-xs text-slate-400">${l.length} de ${backlogs.length} backlogs · ${backlogs.filter(bkOpen).length} abiertos · <span class="text-red-400">${backlogs.filter(bkVenc).length} vencidos</span></p></div></div>
     <div class="flex gap-2 flex-wrap"><button onclick="openBack()" class="btn bg-amber-500 text-slate-950">＋ Nuevo backlog</button><button onclick="exportCsv('back')" class="btn bg-slate-700">📊 Excel</button><button onclick="bkPdfOpen()" class="btn bg-slate-700">📄 PDF abiertos</button><button id="bt-mod-bk" onclick="openModEq('bk')" class="btn bg-slate-700" style="display:${isAdmin()?'':'none'}">🧩 Equipos</button></div></div>`;
   const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 bkfilt">
-    <input class="inp" placeholder="Buscar N° backlog, equipo, componente, N° RQ u OT…" value="${esc(bkF.q)}" oninput="bkF.q=this.value;clearTimeout(window._bkq);window._bkq=setTimeout(renderBackKeep,250)">
+    <input class="inp" placeholder="Buscar N° backlog, equipo, componente, N° RQ u hoja de parada…" value="${esc(bkF.q)}" oninput="bkF.q=this.value;clearTimeout(window._bkq);window._bkq=setTimeout(renderBackKeep,250)">
     <select class="inp" onchange="bkSet('st',this.value)">${o('','Todos los estados',bkF.st)}${o('OPEN','Solo abiertos',bkF.st)}${Object.keys(BK_ST).map(k=>o(k,BK_ST[k].l,bkF.st)).join('')}</select>
     <select class="inp" onchange="bkSet('pr',this.value)">${o('','Prioridad',bkF.pr)}${PR_K.map(k=>o(k,PR_L[k],bkF.pr)).join('')}</select>
     <select class="inp" onchange="bkSet('sy',this.value)">${o('','Sistema',bkF.sy)}${systems.map(k=>o(k,k,bkF.sy)).join('')}</select>
@@ -138,14 +136,14 @@ function renderBack(){
 }
 function renderBackKeep(){const a=document.activeElement,pos=a&&a.selectionStart;renderBack();const i=document.querySelector('.bkfilt input');if(i&&a&&a.tagName==='INPUT'){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
 function bkActs(b){
-  return `${bkOpen(b)&&otCanClose(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1" title="Cerrar con reporte de mantenimiento">✅</button>`:''}<button onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1" title="Ver detalle">👁️</button>${bkOpen(b)||isAdmin()?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700 !py-1" title="Editar">✏️</button>`:''}`;
+  return `${bkOpen(b)&&!bkHoja(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1" title="Cerrar con reporte de mantenimiento">✅</button>`:''}<button onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1" title="Ver detalle">👁️</button>${bkOpen(b)||isAdmin()?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700 !py-1" title="Editar">✏️</button>`:''}`;
 }
 function bkList(l){
   if(!l.length)return `<p class="text-slate-500 text-sm">${backlogs.length?'Ningún backlog coincide con los filtros.':'Aún no hay backlogs. Usa "＋ Nuevo backlog" para registrar la primera observación.'}</p>`;
   const lim=l.slice(0,bkLim),more=l.length>bkLim?`<button onclick="bkLim+=60;renderBack()" class="btn bg-slate-700 w-full mt-2">Ver ${Math.min(60,l.length-bkLim)} más (${l.length-bkLim} restantes)</button>`:'';
-  const reqTxt=b=>[b.rqMain&&chipMono(b.rqMain),...(b.reqs||[]).filter(r=>r.num&&r.num!==b.rqMain).slice(0,2).map(r=>chipMono(r.num)),b.ot&&b.ot.num?chipMono(b.ot.num,'#60a5fa'):(bkOpen(b)?'<span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">Sin OT</span>':'')].filter(Boolean).join(' ');
+  const reqTxt=b=>[b.rqMain&&chipMono(b.rqMain),...(b.reqs||[]).filter(r=>r.num&&r.num!==b.rqMain).slice(0,2).map(r=>chipMono(r.num)),b.hpNum?chipMono(b.hpNum,'#60a5fa'):(bkOpen(b)?'<span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">Sin hoja</span>':'')].filter(Boolean).join(' ');
   const venc=b=>bkVenc(b)?`<span class="lsub text-red-400">Vencido ${fmtD(bkLimit(b))}</span>`:b.rejectNote&&b.status==='EN_EJECUCION'?`<span class="lsub text-red-400">⚠️ Devuelto</span>`:'';
-  const tbl=`<div class="lap-only"><div class="ltw"><table class="ltbl"><thead><tr><th>N° / Fecha</th><th>Equipo</th><th>Observación</th><th>Prioridad</th><th>Estado</th><th>N° Req. · OT</th><th>Días</th><th></th></tr></thead><tbody>${lim.map(b=>{const e=eqOf(b.fleetId),a=bkAge(b);
+  const tbl=`<div class="lap-only"><div class="ltw"><table class="ltbl"><thead><tr><th>N° / Fecha</th><th>Equipo</th><th>Observación</th><th>Prioridad</th><th>Estado</th><th>N° Req. · Hoja</th><th>Días</th><th></th></tr></thead><tbody>${lim.map(b=>{const e=eqOf(b.fleetId),a=bkAge(b);
     return `<tr class="clk" onclick="if(!event.target.closest('button'))bkDetail('${b.id}')"><td class="nw"><b class="text-amber-400 mono">${esc(bkNo(b))}</b><span class="lsub">${fmtD(b.observationDate)}</span></td><td class="nw"><b>${esc(e.code)}</b><span class="lsub">${esc(e.category||'')}</span></td><td style="max-width:28rem"><span class="lsub" style="color:#cbd5e1">${esc(b.system)} · <b>${esc(b.component)}</b></span><span class="lsub clamp2">${esc(b.description)}</span></td><td>${bkPrBadge(b.criticality)}</td><td class="nw">${bkStBadge(b.status)}${bkAprBadge(b)}${venc(b)}</td><td>${reqTxt(b)}</td><td class="num nw"><b class="${bkVenc(b)?'text-red-400':'text-slate-300'}">${a}</b></td><td><div class="lact">${bkActs(b)}</div></td></tr>`}).join('')}</tbody></table></div></div>`;
   const cards=`<div class="mob-only grid gap-3 md:grid-cols-2">${lim.map(b=>{const e=eqOf(b.fleetId);
     return `<div class="bkcard" onclick="if(!event.target.closest('button'))bkDetail('${b.id}')" style="border-left:4px solid ${BK_ST[b.status]?BK_ST[b.status].c:'#334155'}"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">${esc(bkNo(b))} · ${fmtD(b.observationDate)}</span><p class="font-bold"><span class="text-amber-400">${esc(e.code)}</span> <span class="text-xs text-slate-400">${esc(e.category||'')}</span></p></div>${bkPrBadge(b.criticality)}</div>
@@ -161,7 +159,7 @@ function bkBoard(l){
     return `<div class="bcol"><div class="bcol-h"><span><i style="background:${BK_ST[k].c}"></i>${BK_ST[k].l}</span><b>${it.length}</b></div><p class="bcol-d">${BK_ST[k].d}</p>
     ${it.map(b=>{const e=eqOf(b.fleetId),v=bkVenc(b);return `<button type="button" class="bcard${v?' late':''}" onclick="bkDetail('${b.id}')"><div class="flex justify-between gap-2"><span class="mono text-[11px] text-slate-400">${esc(bkNo(b))}</span>${bkPrBadge(b.criticality)}</div>
       <p class="text-sm mt-1"><b>${esc(e.code)}</b> <span class="text-[11px] text-slate-400">${esc(e.category||'')}</span></p><p class="text-sm font-semibold">${esc(b.component)}</p><p class="text-xs text-slate-400 clamp2">${esc(b.description)}</p>
-      <div class="flex gap-1 flex-wrap items-center mt-2">${chipMono(b.rqMain||((b.reqs||[])[0]||{}).num)}${b.ot&&b.ot.num?chipMono(b.ot.num,'#60a5fa'):'<span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">Sin OT</span>'}<b class="text-xs ${v?'text-red-400':'text-slate-400'}" style="margin-left:auto">${bkAge(b)} d</b></div></button>`}).join('')||'<p class="text-xs text-slate-500" style="padding:.5rem">Sin backlogs</p>'}</div>`}).join('')}</div>`;
+      <div class="flex gap-1 flex-wrap items-center mt-2">${chipMono(b.rqMain||((b.reqs||[])[0]||{}).num)}${b.hpNum?chipMono(b.hpNum,'#60a5fa'):'<span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">Sin hoja</span>'}<b class="text-xs ${v?'text-red-400':'text-slate-400'}" style="margin-left:auto">${bkAge(b)} d</b></div></button>`}).join('')||'<p class="text-xs text-slate-500" style="padding:.5rem">Sin backlogs</p>'}</div>`}).join('')}</div>`;
 }
 
 /* ---------- Hoja de parada generada desde el backlog ---------- */
@@ -334,7 +332,7 @@ function delBack(id){if(!isAdmin())return;ask('¿Eliminar este backlog? Esta acc
 function bkDetail(id,keep){
   const b=backlogs.find(x=>x.id===id);if(!b){bkDetId=null;return}bkDetId=id;
   const box=$('modal').firstElementChild,sc=keep&&box?box.scrollTop:0;
-  const e=eqOf(b.fleetId),v=bkVenc(b),open=bkOpen(b),o=b.ot||null;
+  const e=eqOf(b.fleetId),v=bkVenc(b),open=bkOpen(b);
   const info=(l,x,c)=>`<div><p class="ilab">${l}</p><p class="${c||''}">${x}</p></div>`;
   const ph=a=>(a&&a.length)?a.map(s=>`<img src="${esc(s)}" class="w-24 h-24 object-cover rounded border border-slate-700">`).join(''):'<p class="text-xs text-slate-500">Sin fotos.</p>';
   const moves=open?BK_OPEN.filter(k=>k!==b.status).map(k=>`<button type="button" onclick="bkMove('${b.id}','${k}')" class="mvb"><i style="background:${BK_ST[k].c}"></i>${BK_ST[k].l}</button>`).join(''):'';
@@ -342,7 +340,7 @@ function bkDetail(id,keep){
   <div class="dhero" style="--c:${(BK_ST[b.status]||{}).c||'#334155'}"><p class="mono text-sm text-slate-400">${esc(bkNo(b))}</p><h3 class="text-2xl font-extrabold leading-tight">${esc(b.component)}</h3><p class="text-slate-400">${esc(b.system)}</p>
     <p class="mono text-amber-400 font-semibold mt-1"><button type="button" class="lnk" onclick="openEquip('${e.id||''}')">${esc(e.code)}</button> · ${esc(e.brand)} ${esc(e.model)} · ${esc(e.category||'')}</p>
     <div class="flex gap-1 flex-wrap mt-2">${bkStBadge(b.status)} ${bkPrBadge(b.criticality)} ${v?'<span class="bdg" style="color:#fff;background:#dc2626;border-color:#dc2626">VENCIDO</span>':''}</div>
-    <div class="flex gap-2 flex-wrap mt-3">${open&&!o&&isSup()&&bkOtOk(b)?`<button onclick="openOt('${b.id}')" class="btn bg-amber-500 text-slate-950">＋ Aperturar OT</button>`:''}${open&&(!o||otCanClose(b))?`<button onclick="openClose('${b.id}')" class="btn ${o?'bg-amber-500 text-slate-950':'bg-slate-700'}">📝 ${o?'Cerrar OT con reporte':'Cerrar con reporte'}</button>`:''}${b.status==='PENDIENTE_VALIDACION'&&isSup()?`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500 text-white">🔎 Validar</button>`:''}<button onclick="makePdfBk('${b.id}')" class="btn bg-slate-700">📄 Backlog (PDF)</button>${b.hpId&&typeof hpById==='function'&&hpById(b.hpId)?`<button onclick="hide();hpOpen('${b.hpId}')" class="btn bg-slate-700">🛑 Hoja ${esc(b.hpNum||b.hpId)}</button>`:''}${o?`<button onclick="makePdfOt('${b.id}')" class="btn bg-slate-700">📄 OT (PDF)</button>`:''}${b.repId&&stById(b.repId)?`<button onclick="makePdfRpt('${b.repId}')" class="btn bg-slate-700">📄 Reporte (PDF)</button>`:''}${open||isAdmin()?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700">✏️ Editar</button>`:''}${isAdmin()&&!open&&b.status!=='ANULADO'?`<button onclick="reopen('backlogs','${b.id}')" class="btn bg-slate-700">↩️ Reabrir</button>`:''}${adm(`<button onclick="delBack('${b.id}')" class="btn bg-red-500/20 text-red-400">🗑️ Eliminar</button>`)}</div>
+    <div class="flex gap-2 flex-wrap mt-3">${open&&!bkHoja(b)&&isSup()&&bkHpOk(b)?`<button onclick="bkGenHp('${b.id}')" class="btn bg-amber-500 text-slate-950">🛑 Generar hoja de parada</button>`:''}${open&&!bkHoja(b)?`<button onclick="openClose('${b.id}')" class="btn bg-slate-700">📝 Cerrar con reporte</button>`:''}${b.status==='PENDIENTE_VALIDACION'&&isSup()?`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500 text-white">🔎 Validar</button>`:''}<button onclick="makePdfBk('${b.id}')" class="btn bg-slate-700">📄 Backlog (PDF)</button>${b.hpId&&typeof hpById==='function'&&hpById(b.hpId)?`<button onclick="hide();hpOpen('${b.hpId}')" class="btn bg-slate-700">🛑 Hoja ${esc(b.hpNum||b.hpId)}</button>`:''}${b.repId&&stById(b.repId)?`<button onclick="makePdfRpt('${b.repId}')" class="btn bg-slate-700">📄 Reporte (PDF)</button>`:''}${open||isAdmin()?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700">✏️ Editar</button>`:''}${isAdmin()&&!open&&b.status!=='ANULADO'?`<button onclick="reopen('backlogs','${b.id}')" class="btn bg-slate-700">↩️ Reabrir</button>`:''}${adm(`<button onclick="delBack('${b.id}')" class="btn bg-red-500/20 text-red-400">🗑️ Eliminar</button>`)}</div>
     <div class="igrid mt-4">${info('Detectado',fmtD(b.observationDate)+(b.detectedBy?' · '+esc(b.detectedBy):''))}${info('Fuente',esc(b.source||'—'))}${info('Horómetro / km',b.hoursAt!==''&&b.hoursAt!=null?fmtH(b.hoursAt):'—')}${info('Tipo de backlog',esc(b.workType||'—'))}
       ${info('Evento / ejecución',esc(b.evento||'—'))}${info('Condición / modo',esc(b.condicion||'—'))}${info('Ubicación',esc(b.ubic||'—'))}${info('Proyecto',esc(b.proyecto||'—'))}${info('Responsabilidad',esc(b.respons==='COANSA'?'EMPRESA':(b.respons||'—')))}${info('Sub sistema',esc(b.subsystem||'—'))}${info('Lugar de inspección',esc(b.lugarInsp||'—'))}${info('Lugar de ejecución',esc(b.lugarEj||'—'))}
       ${info('Fecha límite',fmtD(bkLimit(b))+(v?` (vencido ${bkLate(b)} d)`:''),v?'text-red-400':'')}${info('Antigüedad',bkAge(b)+' días')}${info('HH total',b.hh!==''&&b.hh!=null?esc(b.hh):'—')}${info('Duración tarea',b.durH!==''&&b.durH!=null?esc(b.durH)+' h':'—')}
@@ -351,7 +349,7 @@ function bkDetail(id,keep){
   ${b.status==='ANULADO'?`<div class="dcard" style="border-color:#64748b"><b class="text-slate-300">Backlog anulado</b><p class="text-sm text-slate-400">${esc(b.annulNote||'')} · ${esc(b.annulBy||'')} ${fmtD(b.annulDate)}</p>${isAdmin()?`<button onclick="bkMove('${b.id}','REGISTRADO')" class="btn bg-slate-700 !py-1 mt-2">Reactivar</button>`:''}</div>`:''}
   ${(b.rejectNote&&b.status==='EN_EJECUCION')?`<div class="dcard" style="border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.08)"><b class="text-red-400">Devuelto por el supervisor${b.rejectBy?' ('+esc(b.rejectBy)+')':''}</b><p class="text-sm text-slate-300 mt-1">${esc(b.rejectNote)}</p></div>`:''}
   <div class="dgrid"><div class="space-y-3">
-   ${otCard(b)}${rpCard(b)}
+   ${hpCard(b)}${rpCard(b)}
    <div class="dcard"><p class="ilab">Reporte original (campo)</p><p class="text-sm whitespace-pre-line mt-1">${esc(b.description)}</p>${b.sintoma||b.causa||b.tipoRep?`<div class="igrid mt-3">${info('Síntoma',esc(b.sintoma||'—'))}${info('Causa',esc(b.causa||'—'))}${info('Tipo de reparación',esc(b.tipoRep||'—'))}</div>`:''}${b.actividad?`<p class="ilab mt-3">Actividad realizada (descripción técnica)</p><p class="text-sm whitespace-pre-line">${esc(b.actividad)}</p>`:''}${b.obsRec?`<p class="ilab mt-3">Observaciones / recomendaciones</p><p class="text-sm whitespace-pre-line">${esc(b.obsRec)}</p>`:''}${(b.parts||[]).length?`<p class="ilab mt-3">Solicitud de partes</p>${b.parts.map((r,i)=>`<p class="text-sm">${i+1}. <span class="mono">${esc(r.np||'—')}</span> · ${esc(r.d)} · ${esc(r.cant)} ${esc(r.med)}</p>`).join('')}`:''}</div>
    ${vbCard(b)}
    <div class="dcard"><div class="flex justify-between items-center"><div><p class="font-semibold">Requerimientos de repuestos y servicios</p><p class="text-xs text-slate-400">Actualiza el estado de cada requerimiento</p></div>${open?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700 !py-1">✏️ Editar</button>`:''}</div>
@@ -407,24 +405,6 @@ function rqView(){
 }
 function kpi(l,v,sub,c,ic,f){return `<${f?'button type="button" onclick="'+f+'"':'div'} class="kpi"><div class="flex justify-between items-start gap-2"><p class="kpi-l">${l}</p><span class="kpi-i" style="color:${c};background:${c}22">${ic}</span></div><p class="kpi-v" style="color:${c}">${v}</p><p class="kpi-s">${sub}</p></${f?'button':'div'}>`}
 
-/* ---------- Órdenes de trabajo (backlogs + preventivos) ---------- */
-let otF={q:'',m:'',st:''};
-function otSet(k,v){otF[k]=v;renderBack()}
-function otRows(){
-  const L=backlogs.filter(b=>b.ot&&b.ot.num).map(b=>({num:b.ot.num,date:b.ot.date,fid:b.fleetId,mot:'Backlog',orig:bkNo(b),tech:otTech(b.ot),mine:myOt(b),rp:b.repId&&stById(b.repId)?b.repId:'',motivo:(b.ot.mot||[]).map(FX_MOT_L).join(', ')||b.workType||'Correctivo',st:b.status==='ANULADO'?'Anulada':b.status==='COMPLETADO'?'Cerrada':b.status==='PENDIENTE_VALIDACION'?'Por validar':'Abierta',rep:bkClosed(b)?(b.repNum?b.repNum+' · ':'')+fmtD(b.closeDate)+' · '+(b.closeTech||''):'',pdf:`makePdfOt('${b.id}')`,ver:`bkDetail('${b.id}')`}));
-  pms.forEach(p=>L.push({num:pmOt(p),date:p.scheduledDate,fid:p.fleetId,mot:'Preventivo',orig:p.plan,tech:p.resp||'',mine:false,rp:'',motivo:'Preventivo',st:p.status==='COMPLETADO'?'Cerrada':p.status==='PENDIENTE_VALIDACION'?'Por validar':'Abierta',rep:p.execDate?fmtD(p.execDate)+' · '+(p.closeTech||''):'',pdf:`makePdfPm('${p.id}')`,ver:`openDetailPm('${p.id}')`}));
-  return L;
-}
-function otView(){
-  const all=otRows(),s=nk(otF.q),C={Abierta:'#f59e0b','Por validar':'#c084fc',Cerrada:'#10b981',Anulada:'#64748b'};
-  const l=all.filter(x=>(!otF.m||(otF.m==='MIAS'?x.mine:x.mot===otF.m))&&(!otF.st||x.st===otF.st)&&(!s||[x.num,x.orig,x.tech,eqOf(x.fid).code].some(v=>nk(v).includes(s)))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.num).localeCompare(String(a.num)));
-  const o=(v,t,c)=>`<option value="${v}" ${c===v?'selected':''}>${t}</option>`;
-  return `<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">📄</span><div><h2 class="text-xl font-bold">Órdenes de trabajo</h2><p class="text-xs text-slate-400">${all.length} OT · backlogs y mantenimientos preventivos en un solo lugar</p></div></div>${isSup()?`<button onclick="tab('pm');setTimeout(()=>openPm(),50)" class="btn bg-amber-500 text-slate-950">＋ Nueva OT preventiva</button>`:''}</div>
-  ${bkOtQueue()}<div class="kgrid">${kpi('OT registradas',all.length,'Total','#e2e8f0','📄')}${kpi('Abiertas',all.filter(x=>x.st==='Abierta').length,'En curso','#f59e0b','🔓')}${kpi('Cerradas con reporte',all.filter(x=>x.st==='Cerrada'||x.st==='Por validar').length,'Incluye por validar','#10b981','✅')}${kpi('Desde backlog',all.filter(x=>x.mot==='Backlog').length,all.filter(x=>x.mot==='Preventivo').length+' preventivas','#60a5fa','🔧')}</div>
-  <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 bkfilt" style="grid-template-columns:2fr 1fr 1fr"><input class="inp" placeholder="Buscar N° OT, equipo o backlog…" value="${esc(otF.q)}" onchange="otSet('q',this.value)"><select class="inp" onchange="otSet('m',this.value)">${o('','Todos los orígenes',otF.m)}${o('Backlog','Backlog',otF.m)}${o('Preventivo','Preventivo',otF.m)}${o('MIAS','Asignadas a mí',otF.m)}</select><select class="inp" onchange="otSet('st',this.value)">${o('','Todos los estados',otF.st)}${['Abierta','Por validar','Cerrada','Anulada'].map(k=>o(k,k,otF.st)).join('')}</select></div>
-  ${l.length?`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>N° OT</th><th>Fecha</th><th>Equipo</th><th>Origen</th><th>Motivo</th><th>Asignada a</th><th>Estado</th><th>Reporte</th><th></th></tr></thead><tbody>${l.slice(0,300).map(x=>{const e=eqOf(x.fid);
-    return `<tr><td class="nw"><b class="mono">${esc(x.num)}</b></td><td class="nw">${fmtD(x.date)}</td><td class="nw"><b>${esc(e.code)}</b><span class="lsub">${esc(e.category||'')}</span></td><td><span class="lsub" style="color:#cbd5e1">${x.mot}</span><span class="lsub mono">${esc(x.orig)}</span></td><td>${esc(x.motivo)}</td><td class="${x.mine?'text-amber-400 font-semibold':''}">${esc(x.tech||'—')}</td><td><span class="bdg" style="color:${C[x.st]};border-color:${C[x.st]}66">${x.st}</span></td><td class="text-xs text-slate-400">${esc(x.rep||'—')}</td><td><div class="lact"><button onclick="${x.pdf}" class="btn bg-slate-700 !py-1">📄 OT</button>${x.rp?`<button onclick="makePdfRpt('${x.rp}')" class="btn bg-slate-700 !py-1">📄 Reporte</button>`:''}<button onclick="${x.ver}" class="btn bg-slate-700 !py-1">👁️</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="text-sm text-slate-500">Sin órdenes de trabajo. Se aperturan desde el detalle de cada backlog o al programar un preventivo.</p>'}`;
-}
 
 /* ---------- Fallas recurrentes (intervenciones del Reporte de paradas + backlogs) ---------- */
 let faF={p:6,fa:'',k:'all',w:30};
@@ -593,9 +573,9 @@ function bkPdfOpen(){
   const doc=new J({unit:'mm',format:'a4',orientation:'landscape'}),W=297,M=10,pt=s=>String(s==null?'':s).replace(/[^\x20-\x7E -ÿ\n]/g,'');let y=0;
   doc.setFillColor(15,23,42);doc.rect(0,0,W,20,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('BACKLOGS ABIERTOS - REUNION DE PLANEAMIENTO',M,9);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(`${l.length} abiertos · ${l.filter(bkVenc).length} vencidos · emitido ${fmtD(today())}`,M,15);
-  const ws=[24,22,48,38,15,26,20,11,20,26,27],hd=['N°','Equipo','Componente','Sistema','Prior.','Estado','Deteccion','Dias','Limite','N° Req.','OT'];y=28;
+  const ws=[24,22,48,38,15,26,20,11,20,26,27],hd=['N°','Equipo','Componente','Sistema','Prior.','Estado','Deteccion','Dias','Limite','N° Req.','Hoja'];y=28;
   const head=()=>{doc.setFillColor(226,232,240);doc.rect(M,y-4.5,W-2*M,6.5,'F');doc.setTextColor(30,41,59);doc.setFont('helvetica','bold');doc.setFontSize(8);let x=M;hd.forEach((h,i)=>{doc.text(h,x+1,y);x+=ws[i]});y+=5;doc.setFont('helvetica','normal')};head();
-  l.forEach(b=>{const e=eqOf(b.fleetId),cells=[bkNo(b),e.code,b.component,b.system,PR_L[b.criticality]||'',(BK_ST[b.status]||{}).l||b.status,fmtD(b.observationDate),bkAge(b),fmtD(bkLimit(b)),b.rqMain||'',b.ot?b.ot.num:'Sin OT'].map((c,i)=>doc.splitTextToSize(pt(c),ws[i]-2));
+  l.forEach(b=>{const e=eqOf(b.fleetId),cells=[bkNo(b),e.code,b.component,b.system,PR_L[b.criticality]||'',(BK_ST[b.status]||{}).l||b.status,fmtD(b.observationDate),bkAge(b),fmtD(bkLimit(b)),b.rqMain||'',b.hpNum||'Sin hoja'].map((c,i)=>doc.splitTextToSize(pt(c),ws[i]-2));
     const n=Math.max(...cells.map(c=>c.length));if(y+n*3.8>196){doc.addPage();y=14;head()}
     let x=M;cells.forEach((c,i)=>{if(i===7&&bkVenc(b))doc.setTextColor(220,38,38);doc.text(c,x+1,y+3);doc.setTextColor(30,41,59);x+=ws[i]});y+=n*3.8+2;doc.setDrawColor(226,232,240);doc.line(M,y-.5,W-M,y-.5)});
   const n=doc.getNumberOfPages();for(let q=1;q<=n;q++){doc.setPage(q);doc.setFontSize(8);doc.setTextColor(100,116,139);doc.text('Pagina '+q+' de '+n,W/2,205,{align:'center'})}
