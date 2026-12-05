@@ -109,7 +109,7 @@ function bkSigName(name){
   else{if(sig.dirty&&sig.drawn)return;sigInit('');const x=h();if(x){x.textContent=String(name||'').trim()?'No hay firma registrada para ese nombre: el solicitante debe firmar en el recuadro.':'Escribe el nombre del solicitante para cargar su firma.';x.className='text-[11px] text-amber-400'}}
 }
 function bkAprBanner(){
-  const k=(me&&me.role==='supervisor')?'SUPERVISOR':'';const L=k?backlogs.filter(bkCanVb):[];
+  const k=(me&&me.role==='supervisor')?'SUPERVISOR':'';const L=k?backlogs.filter(b=>bkCanVb(b)&&bkAsignado(b)):[]; // los de otros supervisores el Jefe los ve en su tarjeta
   const mine=backlogs.filter(b=>bkApr(b)==='OBSERVADO'&&me&&nk(b.detectedBy)===nk(me.name));
   const row=b=>`<button type="button" onclick="bkDetail('${b.id}')" class="mvb"><b class="mono">${esc(bkNo(b))}</b> · ${esc(eqOf(b.fleetId).code)} · ${esc(b.component)}</button>`;
   return (L.length?`<div class="dcard" style="border-color:${BK_APR[k].c}88"><p class="font-semibold">✍️ ${L.length} backlog(s) esperan tu V°B° de supervisor</p><div class="flex gap-1 flex-wrap mt-2">${L.slice(0,12).map(row).join('')}</div></div>`:'')

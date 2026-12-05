@@ -119,13 +119,16 @@ async function f40Open(idOrRec,msg){
 }
 
 /* ---------- V°B° del supervisor asignado ---------- */
-// valida el supervisor elegido en el registro (o el planner); nadie valida un reporte que registró él mismo
+// valida el supervisor elegido en el registro, el Jefe de Mantenimiento o el planner; nadie valida un reporte que registró él mismo
+const esJefe=()=>!!me&&me.role==='supervisor'&&permGrupo()==='jefe';
+const f40Asignado=s=>!!me&&!!s&&!!s.vb&&(s.vb.uid?s.vb.uid===me.uid:nk(s.vb.name)===nk(me.name));
 function f40CanVal(s){
   if(!me||!isSup()||!s||!s.vb||s.vb.st!=='PENDIENTE')return false;if(isAdmin())return true;
   if(s.respUid===me.uid)return false;
-  return s.vb.uid?s.vb.uid===me.uid:nk(s.vb.name)===nk(me.name);
+  return esJefe()||f40Asignado(s);
 }
-const f40Pend=()=>sps.filter(f40CanVal).sort((a,b)=>(a.fs||'').localeCompare(b.fs||''));
+// "mis pendientes": los del Jefe asignados a otros van en su tarjeta aparte
+const f40Pend=()=>sps.filter(s=>f40CanVal(s)&&(!esJefe()||f40Asignado(s))).sort((a,b)=>(a.fs||'').localeCompare(b.fs||''));
 function f40SupCard(s){
   return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-4"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">${esc(s.num||'')} · ${esc(F40.cod)}</span><p class="font-bold"><span class="text-amber-400">${esc(s.cod)}</span> <span class="text-xs text-slate-400">${esc(s.flota||'')}</span></p></div>${stBadge(s.motivo)}</div>
   <p class="text-sm mt-2 text-slate-200" style="white-space:pre-line">${esc(String(s.desc||'').split('\n').slice(0,3).join('\n'))}</p>
@@ -135,6 +138,22 @@ function f40SupCard(s){
 function f40Sec(){const L=f40Pend();return L.length?`<h4 class="text-xs text-slate-400 uppercase">Reportes de mantenimiento (${F40.cod}) · ${L.length}</h4><div class="grid gap-3 md:grid-cols-2">${L.map(f40SupCard).join('')}</div>`:''}
 function f40Dash(){const L=f40Pend();if(!L.length)return '';
   return dCard('🛡️ Reportes por V°B° ('+L.length+')',L.slice(0,5).map(s=>dRow(`<b class="mono">${esc(s.num||'')}</b> · <b class="text-amber-400">${esc(s.cod)}</b> ${stBadge(s.motivo)}<p class="text-xs text-slate-400">${esc(s.resp)} · ${fxDT(s.fs)}</p>`,`<button onclick="f40Val('${s.id}')" class="btn bg-amber-500 text-slate-950 !py-1">V°B°</button>`)).join(''),`<button onclick="tab('sup')" class="btn bg-slate-700 !py-1">Supervisor</button>`)}
+/* ---------- Jefe de Mantenimiento: V°B° pendientes de otros supervisores (puede firmarlos) ---------- */
+function vbOtros(){
+  if(!esJefe())return [];
+  const L=[],add=(d,num,eq,quien,det,ver,firma)=>L.push({d:d||'',num,eq,quien:quien||'Sin supervisor asignado',det,ver,firma});
+  sps.filter(s=>s.vb&&s.vb.st==='PENDIENTE'&&!f40Asignado(s)).forEach(s=>{const c=f40CanVal(s);add((s.fs||'').slice(0,10),s.num,s.cod,s.vb.name,'Reporte · '+(s.resp||''),c?`f40Val('${s.id}')`:`f40Open('${s.id}')`,c)});
+  backlogs.filter(b=>b.status!=='ANULADO'&&bkApr(b)==='SUPERVISOR'&&!bkAsignado(b)).forEach(b=>add(b.observationDate,bkNo(b),eqOf(b.fleetId).code,(b.vbAsig||{}).name,'Backlog · '+(b.component||''),`bkDetail('${b.id}')`,bkCanVb(b)));
+  (loadedCols.has('hp_hojas')?hojas:[]).filter(h=>h.supUid&&h.supUid!==me.uid&&(h.status==='PENDIENTE_VERIFICACION'||(['ASIGNADA','PENDIENTE_INICIO'].includes(h.status)&&!(h.firmas||{}).ini_sup)))
+    .forEach(h=>add(h.fecha,h.num,h.equipoCod||hpEq(h).code,h.supName,'Hoja de parada · '+(h.status==='PENDIENTE_VERIFICACION'?'falta verificar el cierre':'falta autorizar el inicio'),`hpOpen('${h.id}')`,true));
+  return L.sort((a,b)=>a.d.localeCompare(b.d)); // lo más antiguo primero
+}
+let vbOtrosAll=false;
+function vbOtrosMore(){vbOtrosAll=!vbOtrosAll;render()}
+function vbOtrosHtml(){
+  const L=vbOtros();if(!L.length)return '';
+  return dCard('👁️ V°B° pendientes de otros supervisores ('+L.length+')',(vbOtrosAll?L:L.slice(0,5)).map(x=>dRow(`<b class="mono">${esc(x.num||'')}</b> · <b class="text-amber-400">${esc(x.eq||'')}</b><p class="text-xs text-slate-400">${esc(x.det)}${x.d?' · '+fmtD(x.d):''}</p><p class="text-xs text-slate-300">⏳ Falta: <b>${esc(x.quien)}</b></p>`,`<button onclick="${x.ver}" class="btn ${x.firma?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1">${x.firma?'✍️ Revisar y firmar':'👁️ Ver'}</button>`)).join('')+(L.length>5?`<button type="button" onclick="vbOtrosMore()" class="btn bg-slate-700 !py-1">${vbOtrosAll?'Ver menos':'Ver los '+L.length}</button>`:''));
+}
 function f40Val(id){
   const s=sps.find(x=>x.id===id);if(!s)return;if(!f40CanVal(s)){note(s.vb&&s.vb.st!=='PENDIENTE'?'Este reporte ya no está pendiente de V°B°.':'Solo el supervisor asignado ('+((s.vb||{}).name||'-')+') o el planner pueden dar el V°B° de este reporte.');return}
   const row=(l,v)=>`<div><span class="text-slate-400 block">${l}</span>${esc(v===''||v==null?'–':v)}</div>`,ej=s.ejec||{};
@@ -146,7 +165,7 @@ function f40Val(id){
   ${(s.photos||[]).length?`<div class="flex flex-wrap gap-2 mt-3">${s.photos.map(p=>`<img src="${esc(p)}" alt="Evidencia" class="w-20 h-20 object-cover rounded border border-slate-600">`).join('')}</div>`:''}
   <div class="bg-slate-900/50 border border-slate-700 rounded-lg p-2 mt-3 text-xs"><b>Elaborado por:</b> ${esc(ej.name||s.resp)}${ej.pos?' · '+esc(ej.pos):''} · ${fmtD(ej.date)}${ej.sig?`<img src="${esc(ej.sig)}" alt="Firma del responsable" style="height:3rem;max-width:100%;object-fit:contain" class="bg-white rounded mt-1">`:'<p class="text-amber-400">Sin firma</p>'}</div>
   <button type="button" onclick="f40Open('${s.id}')" class="btn bg-slate-700 !py-1 mt-3">📄 Ver PDF del formato</button>
-  <form id="f40f" onsubmit="return false" class="space-y-3 mt-4 pt-3 border-t border-slate-700"><p class="text-sm text-amber-400 font-semibold">V°B° Jefe / Supervisor de mantenimiento</p>
+  <form id="f40f" onsubmit="return false" class="space-y-3 mt-4 pt-3 border-t border-slate-700"><p class="text-sm text-amber-400 font-semibold">V°B° Jefe / Supervisor de mantenimiento</p>${esJefe()&&!f40Asignado(s)?`<p class="text-xs text-slate-300">Firmas como Jefe de Mantenimiento en lugar de <b>${esc((s.vb||{}).name||'-')}</b>.</p>`:''}
     <div class="g2">${field('vbName','Nombre',me.name,'readonly')}${field('vbPos','Cargo',me.position||(s.vb||{}).pos||'','readonly')}</div>
     <label class="block text-xs text-slate-400 font-semibold">Observaciones <span class="font-normal">(obligatorio si lo devuelves)</span><textarea maxlength="2000" name="note" rows="2" class="inp mt-1 font-normal"></textarea></label>
     ${sigBox('Firma del supervisor (V°B°)')}

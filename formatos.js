@@ -132,14 +132,15 @@ function vbCard(b){
 const BK_APR={SUPERVISOR:{l:'⏳ Por V°B° del supervisor',c:'#60a5fa'},APROBADO:{l:'✔ Aprobado',c:'#10b981'},OBSERVADO:{l:'↩️ Observado',c:'#ef4444'}};
 // El planner ya no firma: los backlogs que quedaron "por V°B° del planner" pasan directo al supervisor
 const bkApr=b=>b.apr==='PLANNER'?'SUPERVISOR':(b.apr||(b.vbSup&&b.vbSup.name?'APROBADO':''));
-// ¿Puede esta persona dar el V°B° (o devolver)? Supervisor / jefe de área; si el backlog tiene supervisor asignado, solo él
-const bkCanVb=b=>!!me&&me.role==='supervisor'&&bkApr(b)==='SUPERVISOR'&&(!(b.vbAsig&&b.vbAsig.uid)||b.vbAsig.uid===me.uid);
+// ¿Puede esta persona dar el V°B° (o devolver)? Supervisor / jefe de área; si el backlog tiene supervisor asignado, solo él o el Jefe de Mantenimiento
+const bkAsignado=b=>!!me&&(!(b.vbAsig&&b.vbAsig.uid)||b.vbAsig.uid===me.uid);
+const bkCanVb=b=>!!me&&me.role==='supervisor'&&bkApr(b)==='SUPERVISOR'&&(bkAsignado(b)||esJefe());
 const bkAprBadge=b=>{const s=BK_APR[bkApr(b)];return s&&bkApr(b)!=='APROBADO'?`<span class="bdg" style="color:${s.c};background:${s.c}1f;border-color:${s.c}66">${s.l}</span>`:''};
 function bkVb(id,k){
   const b=backlogs.find(x=>x.id===id);if(!b)return;const a=bkApr(b);
   if(k!=='vbSup'||!bkCanVb(b)){note(a==='SUPERVISOR'&&b.vbAsig&&b.vbAsig.name?'Este V°B° le corresponde a '+b.vbAsig.name+' (supervisor asignado).':'Solo el supervisor o jefe de área asignado da este V°B°.');return}
   if(!mySig()){ask('Para dar tu V°B° primero registra tu firma en tu perfil.',openMe,'✍️ Registrar firma','bg-amber-500 text-slate-950');return}
-  put('backlogs',{...b,vbSup:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},vbPl:null,apr:'APROBADO',aprObs:null,log:bkLog(b,'V°B° del supervisor · '+me.name+' · backlog aprobado')});
+  put('backlogs',{...b,vbSup:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},vbPl:null,apr:'APROBADO',aprObs:null,log:bkLog(b,'V°B° del supervisor · '+me.name+(bkAsignado(b)?'':' (Jefe de Mantenimiento, en lugar de '+b.vbAsig.name+')')+' · backlog aprobado')});
   toast('✔ Backlog aprobado');setTimeout(()=>bkDetail(id,true),60);
 }
 function bkObs(id){
