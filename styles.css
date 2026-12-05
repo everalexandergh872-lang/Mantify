@@ -562,7 +562,7 @@ html.light .eqa:hover{background:#f1f5f9}
  .inp{font-size:16px} /* evita el zoom automático de iOS al tocar un campo */
  #v-fleet>div:first-child{flex-wrap:wrap}
  #v-fleet>div:first-child>.inp{flex:1 1 100%}
- #v-fleet>div:first-child>.btn{flex:1 1 0;min-width:0;padding-left:.35rem;padding-right:.35rem;font-size:.8rem}
+ #v-fleet>div:first-child>.btn{flex:1 1 40%;min-width:0;padding-left:.35rem;padding-right:.35rem;font-size:.8rem}
  #v-pm>div:first-child{display:grid;grid-template-columns:1fr 1fr}
  #v-pm>div:first-child>.inp{grid-column:1/-1;width:100%}
  #v-pm>div:first-child>.btn{min-width:0;padding-left:.4rem;padding-right:.4rem;white-space:nowrap}

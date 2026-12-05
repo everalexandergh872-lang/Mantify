@@ -345,6 +345,34 @@ function doFleetImport(){
   putMany('fleet',list).then(()=>note(`Se importaron ${n} equipo(s) a la flota.`));
 }
 
+/* ---------- Exportar la flota a Excel (mismas columnas de la plantilla, así se puede volver a importar) ---------- */
+const FEXP_H=FTPL_H.concat(['HORÓMETRO','UBICACIÓN','ESTADO','BACKLOGS','PREVENTIVOS','APARTADOS DONDE NO APARECE']);
+const FEXP_ST={OPERATIVO:'Operativo',INOPERATIVO:'Inoperativo',EN_MANTENIMIENTO:'En mantenimiento'};
+function fleetExportRows(l){
+  return l.map((e,i)=>[i+1,e.category||'',e.code||'',e.plate||'',e.serialNumber||'',e.model||'',e.brand||'',e.year?Number(e.year)||e.year:'',e.provider||'',e.project||'',
+    Number(e.hours)||0,e.location||'',FEXP_ST[e.status]||e.status||'',
+    backlogs.filter(b=>b.fleetId===e.id&&bkOpen(b)).length,pms.filter(p=>p.fleetId===e.id&&p.status!=='COMPLETADO').length,(e.off||[]).map(MODN).join(', ')]);
+}
+async function exportFleet(btn){
+  const s=$('qf').value.toLowerCase(),l=fleet.filter(e=>[e.code,e.brand,e.model,e.serialNumber].some(v=>String(v||'').toLowerCase().includes(s)));
+  if(!l.length){note(fleet.length?'La búsqueda no muestra ningún equipo para exportar.':'No hay equipos registrados.');return}
+  const t=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Generando…'}
+  try{await loadXL();const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Equipos',{views:[{state:'frozen',ySplit:1}]});
+    const W=[7,20,18,12,26,22,18,8,16,18,13,18,18,11,13,30];
+    ws.columns=FEXP_H.map((h,i)=>({header:h,width:W[i]}));
+    ws.addRows(fleetExportRows(l));
+    const bd={style:'thin',color:{argb:'FF000000'}},B={top:bd,left:bd,bottom:bd,right:bd};
+    ws.eachRow((row,r)=>row.eachCell({includeEmpty:true},c=>{c.border=B;c.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+      if(r===1){c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF000000'}}}}));
+    ws.getRow(1).height=30;[3,4,5].forEach(c=>ws.getColumn(c).numFmt='@');
+    ws.autoFilter={from:'A1',to:{row:1,column:FEXP_H.length}};
+    ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:1'};
+    const buf=await wb.xlsx.writeBuffer();
+    fileOut(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'lista_de_equipos_'+today()+'.xlsx','📊 Excel listo ('+l.length+' equipo(s))');
+  }catch(e){note('No se pudo exportar: '+(e.message||e))}
+  finally{if(btn){btn.disabled=false;btn.textContent=t}}
+}
+
 /* ---------- Fotos (backlogs, preventivos y paradas) ---------- */
 let tmp={before:[],after:[]};
 function photoBox(key,label){
