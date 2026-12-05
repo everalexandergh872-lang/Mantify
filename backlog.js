@@ -56,7 +56,7 @@ const monEnd=m=>{const [y,mo]=m.split('-').map(Number);return fmtISO(new Date(y,
 /* ---------- Menú lateral (laptop) y buscador ---------- */
 const SIDE=[['General',[['dash','📊','Dashboard']]],
   ['Mantenimiento',[['back:list','🔧','Backlogs'],['back:board','🗂️','Tablero'],['back:req','📦','Repuestos y servicios'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
-  ['Gestión',[['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
+  ['Gestión',[['est','📋','Estatus de equipos'],['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;
   const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;

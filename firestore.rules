@@ -117,6 +117,51 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ====== ESTATUS DE EQUIPOS (reporte diario) ======
+    // Un documento por fecha (el id es la fecha). Borrador: lo captura todo el personal. Cierra supervisor o planner.
+    // Cerrado: nadie lo edita; solo el planner o el jefe lo reabre, y siempre junto con su registro de auditoría.
+    function esAuditOk() {
+      let a = request.resource.data.get('lastAudit', '');
+      return a is string && a.matches('^[A-Za-z0-9_-]+$') && a != resource.data.get('lastAudit', '')
+        && !exists(/databases/$(database)/documents/es_auditoria/$(a))
+        && getAfter(/databases/$(database)/documents/es_auditoria/$(a)).data.uid == request.auth.uid;
+    }
+    function esKeysSame(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
+    match /es_reportes/{fecha} {
+      allow read: if isStaff();
+      allow create: if isStaff() && fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.id == fecha && request.resource.data.fecha == fecha
+        && !('antesReapertura' in request.resource.data)
+        && ((request.resource.data.estado == 'BORRADOR' && request.resource.data.creadoUid == request.auth.uid)
+            || (isJefe() && request.resource.data.estado == 'CERRADO' && request.resource.data.get('importado', false) == true
+                && request.resource.data.cerradoUid == request.auth.uid));
+      allow update: if request.resource.data.id == resource.data.id && request.resource.data.fecha == resource.data.fecha && (
+        // captura del borrador
+        (isStaff() && resource.data.estado == 'BORRADOR' && request.resource.data.estado == 'BORRADOR'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'observaciones', 'updatedAt', 'updatedBy']))
+        // cierre (si venía de una reapertura, deja su auditoría)
+        || (isSup() && resource.data.estado == 'BORRADOR' && request.resource.data.estado == 'CERRADO'
+          && request.resource.data.cerradoUid == request.auth.uid && !('antesReapertura' in request.resource.data)
+          && esKeysSame(['creadoUid', 'creadoPor'])
+          && (!('antesReapertura' in resource.data) || esAuditOk()))
+        // reapertura: no cambia ningún dato capturado
+        || (isJefe() && resource.data.estado == 'CERRADO' && request.resource.data.estado == 'BORRADOR'
+          && resource.data.get('soloResumen', false) == false && esKeysSame(['items', 'observaciones', 'creadoUid']) && esAuditOk())
+        // reemplazar un día importado solo como resumen por el mismo día con detalle
+        || (isJefe() && resource.data.get('soloResumen', false) == true && request.resource.data.get('importado', false) == true));
+      allow delete: if isAdmin() && resource.data.estado == 'BORRADOR' && !('antesReapertura' in resource.data);
+    }
+    match /es_auditoria/{id} {
+      allow read: if isSup();
+      allow create: if request.resource.data.id == id && request.resource.data.uid == request.auth.uid
+        && ((request.resource.data.accion == 'REAPERTURA' && isJefe()) || (request.resource.data.accion == 'RECIERRE' && isSup()));
+      allow update, delete: if false;
+    }
+    match /es_config/{id} {
+      allow read: if isStaff();
+      allow write: if isSup() && id == 'general';
+    }
+
     // ====== HOJAS DE PARADA (SGG-FOR-MTTO-41) ======
     // Hoja: todo el personal la lee (la pantalla muestra a cada técnico solo las suyas); crean técnico, supervisor y jefe;
     // las firmas, el cambio de supervisor/técnicos y los estados finales se controlan por perfil; solo el planner la elimina.

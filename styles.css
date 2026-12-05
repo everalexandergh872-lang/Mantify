@@ -652,3 +652,26 @@ html.light .hp-op{background:#f8fafc;border-color:#cbd5e1}
  #hpd .dcard .g2{grid-template-columns:1fr}
 }
 html.light #hpd .igrid>div{border-color:#e2e8f0}
+
+/* ---------- Estatus de equipos ---------- */
+.es-tabs{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.25rem}.es-tabs .btn{white-space:nowrap}
+.es-bar .btn{white-space:nowrap}
+.es-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem;margin:.6rem 0 .35rem;text-align:center}
+.es-kpis b{display:block;color:#fff;font-size:1.5rem;border-radius:.5rem;padding:.35rem 0}.es-kpis span{display:block;font-size:10px;font-weight:700;margin-top:.2rem;overflow-wrap:anywhere}.es-kpis small{display:block;font-size:10px;color:#94a3b8}
+.es-filters{display:grid;gap:.5rem;grid-template-columns:1fr;margin-top:.6rem}@media(min-width:700px){.es-filters{grid-template-columns:1fr 1fr 1fr}}
+.es-group,.es-card{border:1px solid #334155;border-radius:.75rem;overflow:hidden;margin-top:.75rem}
+.es-group h3,.es-card h3{display:flex;justify-content:space-between;gap:.5rem;padding:.45rem .75rem;color:#fff;font-size:.8rem;font-weight:800}
+.es-row{display:grid;gap:.4rem;padding:.6rem .6rem;border-top:1px solid #334155;grid-template-columns:1fr 5.5rem;grid-template-areas:"code code" "chips chips" "mot hrs" "loc loc"}
+.es-row.es-bad{box-shadow:inset 4px 0 0 #ef4444;background:rgba(239,68,68,.08)}
+.es-code{grid-area:code;display:flex;gap:.5rem;align-items:baseline;flex-wrap:wrap;min-width:0}.es-code small{font-size:11px;color:#94a3b8}
+.es-chips{grid-area:chips;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem}
+.es-chips button{border:1px solid var(--c);border-radius:.5rem;font-size:10px;font-weight:700;min-height:40px;padding:0 .15rem}.es-chips button.on{background:var(--c);color:#fff}
+.es-hrs{grid-area:hrs}.es-mot{grid-area:mot}.es-loc{grid-area:loc}.es-row .inp{min-width:0;padding:.4rem .5rem}.es-row .inp:disabled{opacity:.4}
+@media(min-width:1100px){.es-row{grid-template-columns:9rem 22rem 5rem 1fr 9rem;grid-template-areas:"code chips hrs mot loc";align-items:center}.es-code{display:block}.es-code small{display:block}}
+.es-cards{display:grid;gap:0 .75rem}@media(min-width:1200px){.es-cards{grid-template-columns:1fr 1fr;align-items:start}}.es-cards>div{min-width:0}
+.es-t{width:100%;border-collapse:collapse;font-size:12px}.es-t th{text-align:left;color:#94a3b8;font-size:10px;text-transform:uppercase;padding:.35rem .4rem}.es-t td{padding:.35rem .4rem;border-top:1px solid #334155;vertical-align:middle}
+.es-pill{display:inline-block;white-space:nowrap;font-size:10px;font-weight:700;border-radius:999px;padding:1px 7px;color:#fff;background:var(--c)}
+.es-chart{display:grid;grid-template-columns:minmax(7rem,12rem) 1fr;gap:.5rem;align-items:center;font-size:11px;font-weight:600;margin-top:.3rem}.es-chart span{text-align:right}.es-chart>div{display:flex;min-width:0}.es-chart i{display:block;height:18px;color:#fff;font-style:normal;font-size:10px;text-align:center;line-height:18px;overflow:hidden}
+.es-line{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;width:100%;text-align:left;padding:.55rem 0;border-top:1px solid #334155;min-height:44px}
+.es-tl{display:flex;flex-wrap:wrap;gap:3px}.es-tl button{width:16px;height:28px;border-radius:3px}
+html.light .es-group,html.light .es-card{background:#fff;border-color:#d5dce6}html.light .es-chips button:not(.on){color:#0f172a}

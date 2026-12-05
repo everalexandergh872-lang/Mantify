@@ -133,11 +133,11 @@ function tab(t){
   if(t==='tr'){eqnRoute='neumaticos';t='gr'} // Engrase y Neumáticos es un solo apartado
   if($('t-'+t).style.display==='none')t='dash';
   cur=t;
-  for(const k of['dash','back','hp','pm','plan','gr','tr','rep','fleet','sup','adm']){
+  for(const k of['dash','back','hp','pm','plan','gr','tr','est','rep','fleet','sup','adm']){
     $('v-'+k).classList.toggle('hidden',k!==t);
     $('t-'+k).className='btn navb '+(k===t?'bg-amber-500 text-slate-950':'text-slate-300 hover:bg-slate-700');
   }
-  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
+  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','est','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
   try{$('t-'+t).scrollIntoView({block:'nearest',inline:'center'})}catch(_){}
   eqnTab(t);navEdge();try{window.scrollTo(0,0)}catch(_){}
   render();
@@ -147,7 +147,7 @@ function navEdge(){const n=$('nav');n.classList.toggle('more-r',n.scrollLeft+n.c
 $('nav').addEventListener('scroll',navEdge,{passive:true});addEventListener('resize',navEdge);
 function renderDash(){if(isAdmin())renderDashAdm();else if(isSup())renderDashSup();else renderDashTec()}
 function render(){ renderSide();hpRenderAll();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
-  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='rep')renderRep();else renderFleet(); supBadge() }
+  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else renderFleet(); supBadge() }
 function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
   $('t-sup').innerHTML='<span class="ic">🛡️'+(n?`<span class="bdg" style="border-width:1px;background:#7e22ce;color:#fff;border-color:#7e22ce;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Supervisor</span>'}
 const eqOf=id=>fleet.find(f=>f.id===id)||{code:'N/A',brand:'Equipo',model:'eliminado',serialNumber:'N/A'};
@@ -172,7 +172,7 @@ function tblFleet(l){const sc={OPERATIVO:'text-emerald-400',INOPERATIVO:'text-re
   return `<tr><td><b class="text-amber-400">${esc(e.code)}</b></td><td><button type="button" onclick="openEquip('${e.id}')" class="font-semibold lnk">${esc(e.brand)} ${esc(e.model)}</button></td><td>${esc(e.category)}</td><td class="text-slate-400">${esc(e.serialNumber)}</td><td class="nw num">${esc(e.hours)} h</td><td>${esc(e.location||'-')}</td><td class="nw font-semibold ${sc[e.status]||''}">${esc(String(e.status||'').replace('_',' '))}</td><td class="num"><b class="${n?'text-amber-400':'text-slate-500'}">${n}</b></td><td class="num"><b class="${pn?'text-blue-400':'text-slate-500'}">${pn}</b></td><td><div class="lact">${fleetActs(e)}</div></td></tr>`}),'Sin equipos registrados.')}
 
 /* ---------- Apartados donde aparece cada equipo ---------- */
-const MODS=[['bk','🔧 Backlogs'],['pm','🗓️ Preventivos'],['gr','🛢️ Engrase'],['tr','🛞 Neumáticos'],['st','🛑 Paradas / intervenciones']];
+const MODS=[['bk','🔧 Backlogs'],['pm','🗓️ Preventivos'],['gr','🛢️ Engrase'],['tr','🛞 Neumáticos'],['st','🛑 Paradas / intervenciones'],['est','📋 Estatus de equipos']];
 const MODN=k=>((MODS.find(m=>m[0]===k)||[])[1]||k).replace(/^\S+\s/,'');
 const inMod=(e,k)=>!!e&&!(Array.isArray(e.off)&&e.off.includes(k));
 const fleetIn=(k,keep)=>fleet.filter(e=>inMod(e,k)||(keep&&e.id===keep));
@@ -221,7 +221,7 @@ function openFleet(id){if(!isAdmin())return;
     <div class="grid grid-cols-2 gap-3">${field('code','Código *',e.code,'required placeholder="EX-01"')}${field('brand','Marca *',e.brand,'required')}
     ${field('model','Modelo *',e.model,'required')}${field('serialNumber','Nº de serie *',e.serialNumber,'required')}
     <label class="block text-xs text-slate-400 font-semibold">Tipo de equipo *<input class="inp mt-1 font-normal" name="category" list="dl-cats" value="${esc(e.category||'')}" maxlength="60" required placeholder="Elige o escribe uno nuevo" autocomplete="off"><span class="block font-normal text-slate-500 mt-1">Elige de la lista o escribe un tipo nuevo</span></label>${stList('dl-cats',allCats())}
-    ${field('plate','Placa',e.plate||'','placeholder="Opcional"')}${field('year','Año',e.year||'','min="1950" max="2100" placeholder="Opcional"','number')}${field('provider','Proveedor',e.provider||'','placeholder="Opcional"')}${field('project','Proyecto',e.project||'','placeholder="Opcional"')}${field('hours','Horómetro / Odómetro',e.hours??0,'min="0"','number')}${field('location','Ubicación / Frente',e.location)}
+    ${field('plate','Placa',e.plate||'','placeholder="Opcional"')}${field('clase','Clase',e.clase||'','placeholder="Línea Amarilla, Línea Blanca…"')}${field('year','Año',e.year||'','min="1950" max="2100" placeholder="Opcional"','number')}${field('provider','Proveedor',e.provider||'','placeholder="Opcional"')}${field('project','Proyecto',e.project||'','placeholder="Opcional"')}${field('hours','Horómetro / Odómetro',e.hours??0,'min="0"','number')}${field('location','Ubicación / Frente',e.location)}
     ${sel('status','Estado operativo',[['OPERATIVO','Operativo'],['INOPERATIVO','Inoperativo'],['EN_MANTENIMIENTO','En mantenimiento']],e.status)}</div>
     <div><p class="text-xs text-slate-400 font-semibold mb-1">Apartados donde aparece este equipo</p><div class="grid grid-cols-2 gap-1">${MODS.map(([k,l])=>`<label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" name="mod_${k}" ${inMod(e.id?e:{},k)?'checked':''}> ${l}</label>`).join('')}</div></div>${btns()}</form>`);
 }
@@ -1449,7 +1449,7 @@ async function doReset(ev){ev.preventDefault();const em=ev.target.email.value.tr
 function blocked(msg){showLogin(`<p class="text-sm text-amber-400">${esc(msg)}</p><button type="button" onclick="logout(true)" class="btn bg-slate-700 w-full">Cerrar sesión</button>`)}
 
 /* ---------- Sesión ---------- */
-function stopData(){eqnStop();unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];loadedCols.clear();fleet=[];backlogs=[];pms=[];grs=[];gpl=[];trs=[];trp=[];sps=[];usersList=[];staffList=[]}
+function stopData(){eqnStop();esStop();unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];loadedCols.clear();fleet=[];backlogs=[];pms=[];grs=[];gpl=[];trs=[];trp=[];sps=[];usersList=[];staffList=[]}
 // al salir se borra la copia offline de Firestore para que el siguiente usuario del equipo no vea datos ajenos
 // antes se suben los cambios pendientes: clearPersistence borra también la cola offline
 async function logout(force){
@@ -1487,6 +1487,7 @@ function applyRole(){
   $('t-plan').style.display=permVe('plan')?'':'none';
   $('t-pm').style.display=permVe('pm')?'':'none';
   $('t-gr').style.display=permVe('gr')?'':'none';
+  $('t-est').style.display=permVe('est')?'':'none';
   $('bt-fleet').style.display=isAdmin()?'':'none';
   if($('bt-fimp'))$('bt-fimp').style.display=isAdmin()?'':'none';
   if($('bt-fdelall'))$('bt-fdelall').style.display=isAdmin()?'':'none';
