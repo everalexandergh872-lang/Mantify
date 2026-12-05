@@ -47,6 +47,7 @@ function eqnShow(route,code){
 }
 // abre una vista del módulo (opcionalmente con un equipo) desde cualquier parte de Mantify
 function eqnOpen(route,code){
+  if(!permVe('gr')){note('El planner no ha habilitado Engrase y Neumáticos para tu perfil.');return}
   const t='gr';eqnRoute=route;
   if(cur!==t)tab(t);
   eqnShow(route,code);

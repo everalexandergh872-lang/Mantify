@@ -84,7 +84,7 @@ function gSearch(v){
 
 /* ---------- Vista Backlogs ---------- */
 let bkSub='list',bkF={q:'',st:'',pr:'',sy:'',fa:'',venc:false},bkDetId=null,bkView='list';
-const BK_PRIV=['board','req','fal'];const bkCan=k=>!BK_PRIV.includes(k)||(!!me&&(me.role==='admin'||(me.role==='supervisor'&&/jefe/.test(String(me.position||'').toLowerCase())))); // Tablero, Repuestos y Fallas: solo planner (admin) y jefe de mantenimiento (cargo con "jefe")
+const BK_PRIV=['board','req','fal'];const bkCan=k=>!BK_PRIV.includes(k)||permVe(k); // Tablero, Repuestos y Fallas: según lo que el planner marque en Admin (permisos.js)
 const BK_SUBS=[['list','🔧 Backlogs'],['board','🗂️ Tablero'],['req','📦 Repuestos y servicios'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
 function bkSet(k,v){bkF[k]=k==='venc'?!bkF.venc:v;renderBack()}
 function bkFiltered(){
@@ -528,11 +528,12 @@ function relMet(fids,from,to,soloFallas){
 function dashRel(){
   const to=today(),from=to.slice(0,8)+'01',a=relMet(fleet.map(e=>e.id),from,to,false),f=relMet(fleet.map(e=>e.id),from,to,true),v=x=>x==null?'—':x.toLocaleString('es-PE');
   const dc=a.disp==null?'#94a3b8':a.disp>=90?'#34d399':a.disp>=80?'#fbbf24':'#f87171';
-  return `<div class="flex justify-between items-center gap-2" style="margin-top:.75rem"><h3 class="font-semibold text-slate-300">⚙️ Confiabilidad del mes</h3><button type="button" onclick="bkGo('fal')" class="btn bg-slate-700 !py-1 text-xs">Ver fallas recurrentes ›</button></div>
-  <div class="kgrid">${kpi('Disponibilidad',a.disp==null?'—':a.disp+'%',`${v(a.hrs)} h fuera de servicio · ${fleet.length} equipos`,dc,'✅',"bkGo('fal')")}${kpi('MTBF',f.mtbf==null?'—':v(f.mtbf)+' h','Tiempo medio entre fallas (MCI/MCP)','#38bdf8','📈',"bkGo('fal')")}${kpi('MTTR',f.mttr==null?'—':v(f.mttr)+' h','Tiempo medio de reparación','#fb923c','🛠️',"bkGo('fal')")}${kpi('Paradas cerradas',a.n,`${f.n} por falla (MCI/MCP)`,'#e2e8f0','🛑',"tab('rep')")}</div>`;
+  return `<div class="flex justify-between items-center gap-2" style="margin-top:.75rem"><h3 class="font-semibold text-slate-300">⚙️ Confiabilidad del mes</h3>${permVe('fal')?`<button type="button" onclick="bkGo('fal')" class="btn bg-slate-700 !py-1 text-xs">Ver fallas recurrentes ›</button>`:''}</div>
+  <div class="kgrid">${kpi('Disponibilidad',a.disp==null?'—':a.disp+'%',`${v(a.hrs)} h fuera de servicio · ${fleet.length} equipos`,dc,'✅',permVe('fal')?"bkGo('fal')":'')}${kpi('MTBF',f.mtbf==null?'—':v(f.mtbf)+' h','Tiempo medio entre fallas (MCI/MCP)','#38bdf8','📈',permVe('fal')?"bkGo('fal')":'')}${kpi('MTTR',f.mttr==null?'—':v(f.mttr)+' h','Tiempo medio de reparación','#fb923c','🛠️',permVe('fal')?"bkGo('fal')":'')}${kpi('Paradas cerradas',a.n,`${f.n} por falla (MCI/MCP)`,'#e2e8f0','🛑',"tab('rep')")}</div>`;
 }
 /* ---------- Engrase y Neumáticos: lo esencial del módulo eqn/ en el Dashboard principal ---------- */
 function dashEqn(){
+  if(!permVe('gr'))return '';
   const S=window.EQN_SUM,K=S&&S.kpi,R=S&&S.rap,n=v=>v==null||isNaN(v)?'—':Math.round(v).toLocaleString('es-PE'),p=v=>v==null||isNaN(v)?'—':(Math.round(v*10)/10)+'%';
   const head=`<div class="flex justify-between items-center gap-2" style="margin-top:.75rem"><h3 class="font-semibold text-slate-300">🛢️ Engrase y Neumáticos</h3><button type="button" onclick="eqnOpen('engrase')" class="btn bg-slate-700 !py-1 text-xs">Abrir módulo ›</button></div>`;
   if(!K)return head+`<div class="bg-slate-800 border border-slate-700 rounded-xl p-4 text-sm text-slate-400">${typeof eqnErr!=='undefined'&&eqnErr?'⚠️ '+esc(eqnErr):'Cargando indicadores de engrase y neumáticos…'}</div>`;
@@ -562,8 +563,8 @@ function dashEqn(){
 }
 function dashOther(){
   return `<h3 class="font-semibold text-slate-300" style="margin-top:.75rem">🧰 Otros controles</h3>
-  <div class="kgrid">${kpi('Preventivos vencidos',pms.filter(pmOver).length,pms.filter(p=>p.status==='PROGRAMADO'&&!pmOver(p)).length+' programados','#ef4444','🗓️',"tab('pm')")}${kpi('Por validar',backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length,'Backlogs y preventivos','#c084fc','🛡️',"tab('sup')")}</div>${dashRel()}${dashEqn()}
-  <div class="dgrid3">${pmUpcomingHtml()}${grDueHtml()}${trDueHtml()}</div><div class="dgrid2">${dashRep()}${dashValidar()}</div>`;
+  <div class="kgrid">${permVe('pm')?kpi('Preventivos vencidos',pms.filter(pmOver).length,pms.filter(p=>p.status==='PROGRAMADO'&&!pmOver(p)).length+' programados','#ef4444','🗓️',"tab('pm')"):''}${kpi('Por validar',backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length,'Backlogs y preventivos','#c084fc','🛡️',"tab('sup')")}</div>${dashRel()}${dashEqn()}
+  <div class="dgrid3">${permVe('pm')?pmUpcomingHtml():''}${permVe('gr')?grDueHtml()+trDueHtml():''}</div><div class="dgrid2">${dashRep()}${dashValidar()}</div>`;
 }
 
 /* ---------- PDF: backlogs abiertos para la reunión de planeamiento ---------- */

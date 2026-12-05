@@ -999,7 +999,7 @@ function pendItems(){
     L.push(pRow('pm',o?0:3,`${pTag('pm')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs ${o?'text-red-400':'text-slate-400'}">${fmtD(p.scheduledDate)} · ${pmWhen(p)}</p>`,`<button onclick="pmClose('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">${pmHoja(p)?'🛑 Hoja':'✅ Cerrar'}</button>`))});
   fleetIn('gr').map(e=>({e,g:grStatus(e)})).filter(x=>x.g.k==='VENCIDO'||x.g.k==='PROXIMO').forEach(({e,g})=>L.push(pRow('gr',g.k==='VENCIDO'?1:3,`${pTag('gr')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(e.brand)} ${esc(e.model)}</span>`,grBadge(g.k)+`<button onclick="eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700 !py-1">🛢️</button>`)));
   const ord={CAMBIO:1,ALERTA:2};trList().filter(x=>ord[x.h.k]!=null).forEach(({t,h:q})=>L.push(pRow('tr',ord[q.k],`${pTag('tr')}<b class="text-amber-400">${esc(q.e.code||'-')}</b> <span class="text-slate-300">${esc(t.pos)} · ${esc(t.code)}</span>${q.c!=null?` <span class="text-slate-400">${q.c} mm</span>`:''}`,trBadge(q.k))));
-  return L.map((x,i)=>({...x,i})).sort((a,b)=>a.sev-b.sev||a.i-b.i);
+  return L.filter(x=>(x.k!=='pm'||permVe('pm'))&&((x.k!=='gr'&&x.k!=='tr')||permVe('gr'))).map((x,i)=>({...x,i})).sort((a,b)=>a.sev-b.sev||a.i-b.i);
 }
 function dashPend(){
   const all=pendItems(),cnt={all:all.length};all.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);
@@ -1014,7 +1014,7 @@ function dashPend(){
 function dashKpis(){
   const o=stOpen().length,alta=backlogs.filter(b=>bkOpen(b)&&b.criticality==='P1').length,venc=pms.filter(pmOver).length,pv=isSup()?backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length:0,gv=grCount('VENCIDO'),tc=trCount('CAMBIO');
   const k=(n,l,c,f)=>`<button onclick="${f}" style="text-align:left;background:#1e293b;border:1px solid ${n?c+'66':'#334155'};border-radius:.75rem;padding:.4rem .6rem;flex:0 0 auto;min-width:96px"><span style="display:block;font-size:20px;font-weight:800;line-height:1.1;color:${n?c:'#64748b'}">${n}</span><span style="display:block;font-size:11px;color:#94a3b8">${l}</span></button>`;
-  return `<div class="kpis">${k(o,'Paradas abiertas','#f87171',"pendSet('par')")}${isSup()?k(pv,'Por validar','#c4b5fd',"pendSet('val')"):''}${k(alta,'Backlogs críticos','#f87171',"pendSet('bk')")}${k(venc,'Preventivos vencidos','#f87171',"pendSet('pm')")}${k(gv,'Engrase vencido','#fbbf24',"pendSet('gr')")}${k(tc,'Neumát. a cambiar','#fb923c',"pendSet('tr')")}</div>`;
+  return `<div class="kpis">${k(o,'Paradas abiertas','#f87171',"pendSet('par')")}${isSup()?k(pv,'Por validar','#c4b5fd',"pendSet('val')"):''}${k(alta,'Backlogs críticos','#f87171',"pendSet('bk')")}${permVe('pm')?k(venc,'Preventivos vencidos','#f87171',"pendSet('pm')"):''}${permVe('gr')?k(gv,'Engrase vencido','#fbbf24',"pendSet('gr')")+k(tc,'Neumát. a cambiar','#fb923c',"pendSet('tr')"):''}</div>`;
 }
 function dashHello(){const d=new Date(),dn=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()],u=pendItems().filter(x=>x.sev<=1).length;
   return `<div style="background:linear-gradient(135deg,#0F2A44,#13395c);border:1px solid #1e4a73;border-radius:1rem;padding:1rem;display:flex;align-items:center;gap:.8rem">${SYM(44)}<div class="min-w-0"><h2 class="text-lg font-bold" style="color:#f8fafc">Hola, ${esc(String(me.name).split(' ')[0])}</h2><p class="text-xs" style="color:#a9bacb">${dn} ${fmtD(today())} · ${ROLE_N[me.role]||''}</p><p class="text-xs" style="margin-top:.25rem;color:${u?'#fbbf24':'#5eead4'};font-weight:600">${u?u+(u===1?' asunto requiere':' asuntos requieren')+' tu atención':'✅ Todo bajo control'}</p></div></div>`}
@@ -1022,7 +1022,7 @@ function dashQuick(){
   const big=(ic,l,f,c,bg)=>`<button onclick="${f}" style="display:flex;align-items:center;gap:.6rem;text-align:left;background:${bg};border:1px solid ${c}66;border-radius:.9rem;padding:.8rem .9rem;color:#f8fafc;min-height:56px"><span style="font-size:24px">${ic}</span><span style="font-size:14px;font-weight:700;line-height:1.2">${l}</span></button>`;
   const sm=(ic,l,f)=>`<button onclick="${f}" style="background:#1e293b;border:1px solid #334155;border-radius:.8rem;padding:.55rem .2rem;text-align:center;color:#e2e8f0;min-height:62px"><span style="display:block;font-size:20px;line-height:1.3">${ic}</span><span style="display:block;font-size:11px;line-height:1.2">${l}</span></button>`;
   return `<div class="space-y-2"><div style="display:grid;gap:.5rem;grid-template-columns:1fr">${big('📝','Registrar intervención',"openStop('','full')",'#2dd4bf','rgba(45,212,191,.12)')}</div>
-  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(4,1fr)">${sm('🔧','Backlog',"qaBack()")}${sm('🛢️','Engrase',"qaPick('gr')")}${sm('📏','Neumáticos',"qaPick('tr')")}${sm('⏱️','Horómetro',"qaPick('hrs')")}</div></div>`}
+  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${permVe('gr')?4:2},1fr)">${sm('🔧','Backlog',"qaBack()")}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')")+sm('📏','Neumáticos',"qaPick('tr')"):''}${sm('⏱️','Horómetro',"qaPick('hrs')")}</div></div>`}
 function dashValidar(){
   if(!isSup())return '';
   const l=[...backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').map(b=>({t:'Backlog '+bkNo(b),e:eqOf(b.fleetId),x:b.component,f:`openValidate('${b.id}')`})),...pms.filter(p=>p.status==='PENDIENTE_VALIDACION').map(p=>({t:'Preventivo',e:eqOf(p.fleetId),x:p.plan,f:`openValidatePm('${p.id}')`}))];
@@ -1043,7 +1043,7 @@ function renderDashSup(){$('v-dash').innerHTML=f40Dash()+hpDashCard()+dashBk()+d
 function quickAdd(){
   if(!fleet.length){note('Primero registra equipos en la pestaña Equipos.');return}
   const b=(ic,l,f)=>`<button onclick="${f}" class="btn bg-slate-700" style="padding:1rem .5rem;text-align:center"><span style="display:block;font-size:26px">${ic}</span><span style="display:block" class="text-xs">${l}</span></button>`;
-  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${b('🔧','Nuevo backlog','qaBack()')}${b('🛢️','Registrar engrase',"qaPick('gr')")}${b('📏','Medir neumáticos',"qaPick('tr')")}${b('🛑','Hoja de parada',"hide();tab('hp')")}${b('📝','Registrar intervención',"hide();openStop('','full')")}</div>`,'24rem');
+  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${b('🔧','Nuevo backlog','qaBack()')}${permVe('gr')?b('🛢️','Registrar engrase',"qaPick('gr')")+b('📏','Medir neumáticos',"qaPick('tr')"):''}${b('🛑','Hoja de parada',"hide();tab('hp')")}${b('📝','Registrar intervención',"hide();openStop('','full')")}</div>`,'24rem');
 }
 function qaBack(){hide();openBack()}
 function qaPick(k){
@@ -1067,7 +1067,7 @@ function saveHours(ev,fid){
 let eqTab='res';
 const EQ_TABS=[['res','Resumen'],['bk','Backlogs'],['pm','Preventivos'],['gr','Engrase'],['tr','Neumáticos'],['his','Historial']];
 function openEquip(id,t){
-  const e=fleet.find(x=>x.id===id);if(!e)return;eqTab=t||'res';
+  const e=fleet.find(x=>x.id===id);if(!e)return;eqTab=t||'res';if((eqTab==='pm'&&!permVe('pm'))||((eqTab==='gr'||eqTab==='tr')&&!permVe('gr')))eqTab='res';
   const bks=backlogs.filter(b=>b.fleetId===id),pmx=pms.filter(q=>q.fleetId===id),op=bks.filter(bkOpen),sc={OPERATIVO:'text-emerald-400',INOPERATIVO:'text-red-400',EN_MANTENIMIENTO:'text-amber-400'};
   const g=grStatus(e),mt=trMounted(id),poss=eqnPos(e),box='bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm';
   let body='';
@@ -1076,12 +1076,12 @@ function openEquip(id,t){
     const c=(l,v,x)=>`<div class="${box}"><p class="text-[11px] uppercase text-slate-400 font-semibold">${l}</p><div class="mt-1">${v}</div>${x?`<p class="text-xs text-slate-400 mt-1">${x}</p>`:''}</div>`;
     body=`<div style="display:grid;gap:.5rem;grid-template-columns:1fr 1fr">
      ${c('Backlogs abiertos','<b class="text-xl text-amber-400">'+op.length+'</b>',op.filter(b=>b.criticality==='P1').length+' de prioridad P1')}
-     ${c('Próximo preventivo',nx?`<b class="text-blue-400">${fmtD(nx.scheduledDate)}</b>`:'<span class="text-slate-500">Sin programar</span>',nx?esc(nx.plan)+' · '+pmWhen(nx):'')}
-     ${c('Engrase',grBadge(g.k),grLines(g)[0]||'')}
-     ${c('Neumáticos','<b class="text-xl">'+mt.length+'/'+poss.length+'</b> <span class="text-xs text-slate-400">montados</span>',(cnt.CAMBIO?cnt.CAMBIO+' para cambiar · ':'')+(cnt.ALERTA?cnt.ALERTA+' en alerta · ':'')+(cnt.SINMED?cnt.SINMED+' por medir':''))}
+     ${!permVe('pm')?'':c('Próximo preventivo',nx?`<b class="text-blue-400">${fmtD(nx.scheduledDate)}</b>`:'<span class="text-slate-500">Sin programar</span>',nx?esc(nx.plan)+' · '+pmWhen(nx):'')}
+     ${!permVe('gr')?'':c('Engrase',grBadge(g.k),grLines(g)[0]||'')}
+     ${!permVe('gr')?'':c('Neumáticos','<b class="text-xl">'+mt.length+'/'+poss.length+'</b> <span class="text-xs text-slate-400">montados</span>',(cnt.CAMBIO?cnt.CAMBIO+' para cambiar · ':'')+(cnt.ALERTA?cnt.ALERTA+' en alerta · ':'')+(cnt.SINMED?cnt.SINMED+' por medir':''))}
      ${(()=>{const r=relMet([id],addDays(today(),-89),today(),false),f=relMet([id],addDays(today(),-89),today(),true);return c('Confiabilidad (90 días)','<b class="text-xl '+(r.disp==null?'':r.disp>=90?'text-emerald-400':r.disp>=80?'text-amber-400':'text-red-400')+'">'+(r.disp==null?'—':r.disp+'%')+'</b> <span class="text-xs text-slate-400">disponible</span>',`MTBF ${f.mtbf==null?'—':f.mtbf+' h'} · MTTR ${f.mttr==null?'—':f.mttr+' h'} · ${r.n} parada(s)`)})()}
      ${(()=>{const s=eqnSumOf('gr',e)||{},d0=addDays(today(),-365),bc=bks.filter(b=>b.status!=='ANULADO'&&(b.observationDate||'')>=d0).reduce((t,b)=>t+(Number(b.cost)||0),0),m=x=>Number(x||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});return c('Costos (12 meses)','<span class="text-sm">Backlogs <b>$ '+m(bc)+'</b></span>',`Engrase ${esc(s.mon||'S/')} ${m(s.cost12)} (${s.n12||0} reg.) · Neumáticos ${esc(s.neuMon||'S/')} ${m(s.neuCost12)}`)})()}</div>
-     <div class="flex gap-2 flex-wrap mt-3"><button onclick="hide();openBack();setTimeout(()=>{const s=document.querySelector('#modal select[name=fleetId]');if(s){s.value='${id}';s.onchange&&s.onchange()}},30)" class="btn bg-amber-500/20 text-amber-400">🔧 Nuevo backlog</button><button onclick="openHours('${id}')" class="btn bg-slate-700">⏱️ Horómetro</button><button onclick="hide();eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700">🛢️ Engrase</button><button onclick="hide();eqnOpen('neumaticos','${esc(e.code)}')" class="btn bg-slate-700">📏 Medir</button></div>`;
+     <div class="flex gap-2 flex-wrap mt-3"><button onclick="hide();openBack();setTimeout(()=>{const s=document.querySelector('#modal select[name=fleetId]');if(s){s.value='${id}';s.onchange&&s.onchange()}},30)" class="btn bg-amber-500/20 text-amber-400">🔧 Nuevo backlog</button><button onclick="openHours('${id}')" class="btn bg-slate-700">⏱️ Horómetro</button>${permVe('gr')?`<button onclick="hide();eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700">🛢️ Engrase</button><button onclick="hide();eqnOpen('neumaticos','${esc(e.code)}')" class="btn bg-slate-700">📏 Medir</button>`:''}</div>`;
   }else if(eqTab==='bk'){
     const l=[...bks].sort((a,b)=>bkOpen(b)-bkOpen(a)||(b.observationDate||'').localeCompare(a.observationDate||''));
     body=l.map(b=>`<div class="${box} flex justify-between items-center gap-2"><div class="min-w-0"><b class="text-amber-400">${esc(bkNo(b))}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">${bkPrBadge(b.criticality)} ${bkStBadge(b.status)} · ${fmtD(b.observationDate)} · ${bkAge(b)} d${bkVenc(b)?' <b class="text-red-400">VENCIDO</b>':''}</p></div><div class="flex gap-1"><button onclick="openDetail('${b.id}')" class="btn bg-slate-700 !py-1">👁️</button>${bkOpen(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅</button>`:''}</div></div>`).join('')||dEmpty('Sin backlogs para este equipo.');
@@ -1098,7 +1098,7 @@ function openEquip(id,t){
     body=ev.map(x=>`<div class="${box}"><span class="text-xs text-slate-400">${fmtD(x.d)}</span><p>${x.t}</p></div>`).join('<div style="height:.4rem"></div>')||dEmpty('Aún no hay actividad registrada.');
   }
   show(`<div class="flex justify-between items-start gap-2"><div class="min-w-0"><h3 class="font-bold text-lg"><span class="text-amber-400">${esc(e.code)}</span> · ${esc(e.brand)} ${esc(e.model)}</h3><p class="text-xs text-slate-400">${esc(e.category)} · S/N ${esc(e.serialNumber)} · ${fmtH(e.hours)} h · ${esc(e.location||'-')} · ${stOpen(id).length?'<b class="text-red-400">EN PARADA (mantenimiento)</b>':`<b class="${sc[e.status]||''}">${esc(String(e.status).replace('_',' '))}</b>`}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
-  <div style="display:flex;gap:.3rem;overflow-x:auto;margin:.75rem 0;padding-bottom:.25rem">${EQ_TABS.filter(([k])=>!MODS.some(m=>m[0]===k)||inMod(e,k)).map(([k,l])=>`<button onclick="openEquip('${id}','${k}')" class="btn ${k===eqTab?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="flex:0 0 auto">${l}</button>`).join('')}</div>${body}`,'38rem');
+  <div style="display:flex;gap:.3rem;overflow-x:auto;margin:.75rem 0;padding-bottom:.25rem">${EQ_TABS.filter(([k])=>(k!=='pm'||permVe('pm'))&&((k!=='gr'&&k!=='tr')||permVe('gr'))).filter(([k])=>!MODS.some(m=>m[0]===k)||inMod(e,k)).map(([k,l])=>`<button onclick="openEquip('${id}','${k}')" class="btn ${k===eqTab?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="flex:0 0 auto">${l}</button>`).join('')}</div>${body}`,'38rem');
 }
 function openEquipHash(n){const m=/eq=([^&]+)/.exec(location.hash||'');if(!m)return;const id=decodeURIComponent(m[1]);if(fleet.some(x=>x.id===id||x.code===id.toUpperCase())){openEquip((fleet.find(x=>x.id===id||x.code===id.toUpperCase())).id);history.replaceState(null,'',location.pathname)}else if((n||0)<10)setTimeout(()=>openEquipHash((n||0)+1),600)}
 
@@ -1455,7 +1455,9 @@ function applyRole(){
   supOk=isSup();
   $('t-sup').style.display=supOk?'':'none';$('t-sup').style.order=supOk?'1':'';
   $('t-adm').style.display=isAdmin()?'':'none';
-  $('t-plan').style.display=isSup()?'':'none';
+  $('t-plan').style.display=permVe('plan')?'':'none';
+  $('t-pm').style.display=permVe('pm')?'':'none';
+  $('t-gr').style.display=permVe('gr')?'':'none';
   $('bt-fleet').style.display=isAdmin()?'':'none';
   if($('bt-fimp'))$('bt-fimp').style.display=isAdmin()?'':'none';
   if($('bt-fdelall'))$('bt-fdelall').style.display=isAdmin()?'':'none';
@@ -1469,7 +1471,7 @@ function startApp(){
   listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>backlogs=d.map(bkNorm));listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>sps=d);listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);
   if(db)unsubs.push(db.collection('users').doc(me.uid).onSnapshot(d=>{if(!d.exists||d.data().active===false){nextLoginMsg='Tu acceso fue desactivado.';logout(true);return}
     const p=d.data();me.name=p.name||me.name;me.position=p.position||'';me.signature=p.signature||'';applyRole()},e=>console.error(e)));
-  let lastPend=0;staffListen();
+  let lastPend=0;staffListen();permListen();
   if(db&&isAdmin())unsubs.push(db.collection('users').onSnapshot(s=>{usersList=s.docs.map(d=>d.data());migratePw();setTimeout(staffSync,1500);if(cur==='adm')renderAdm();
     const np=usersList.filter(u=>u.pending).length;if(np>lastPend)toast('📝 '+np+' solicitud(es) de acceso por aprobar en Admin');lastPend=np},e=>console.error(e)));
   tab('dash');openEquipHash();
@@ -1523,6 +1525,7 @@ function renderAdm(){
     ${pend.map(u=>`<div class="border-t border-slate-700 flex justify-between items-start gap-2 flex-wrap" style="padding-top:.6rem"><div class="min-w-0" style="flex:1 1 12rem"><b>${esc(u.name)}</b><p class="text-xs text-slate-300">${esc(u.position||'Sin cargo')}</p><p class="text-xs text-slate-400">Usuario: <b class="text-slate-200">${esc(u.username)}</b> · ${u.createdAt?new Date(u.createdAt).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'}):''}</p></div>
       ${u.signature?`<img src="${esc(u.signature)}" alt="firma" style="height:2.6rem;max-width:7rem;object-fit:contain;background:#fff;border-radius:.35rem;padding:2px">`:''}
       <div class="flex gap-1">${Btn('✅ Aprobar',`openApprove('${u.uid}')`,'bg-emerald-500 text-slate-950')}${Btn('✖ Rechazar',`rejectReq('${u.uid}')`,'bg-red-500/20 text-red-400')}</div></div>`).join('')}</div>`:''}
+  ${permCard()}
   <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-2">
     <div class="flex justify-between items-center gap-2 flex-wrap"><div><h3 class="font-bold">👥 Personal</h3><p class="text-xs text-slate-400">${db?us.length+' registrado(s)'+(nosig?` · <span class="text-amber-400">${nosig} sin firma</span>`:''):'Disponible al conectar Firebase'}</p></div>${db?'<div class="flex gap-2 flex-wrap"><button onclick="renewAll()" class="btn bg-slate-700">🔄 Renovar accesos</button><button onclick="openUsers()" class="btn bg-slate-700">📋 Carga masiva</button><button onclick="openUser()" class="btn bg-amber-500 text-slate-950">+ Agregar persona</button></div>':''}</div>
     ${us.map(u=>`<div class="border-t border-slate-700" style="padding-top:.6rem"><div class="flex justify-between items-start gap-2 flex-wrap">

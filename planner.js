@@ -67,7 +67,7 @@ function plOpen(k,id){
     show(`<div class="flex justify-between items-start"><h3 class="font-bold">${a.k==='engrase'?'🛢️ Engrase '+esc(a.t):'🛞 Medición de neumáticos'} · ${esc(a.code)}</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
     <p class="text-sm text-slate-300 mt-2">${fmtD(a.d)} · ${a.done?'✓ Ejecutado':a.venc?'Atrasado':'Programado'}${a.h?' · '+a.h+' h estimadas':''}</p>
     <p class="text-xs text-slate-400 mt-2">El programa de engrase y las mediciones se ajustan en el apartado Engrase y Neumáticos.</p>
-    <div class="flex gap-2 justify-end mt-4"><button type="button" onclick="hide();eqnOpen('${a.k==='engrase'?'engrase':'neumaticos'}','${esc(a.code)}')" class="btn bg-amber-500 text-slate-950">Abrir en Engrase y Neumáticos</button></div>`,'28rem');return}
+    <div class="flex gap-2 justify-end mt-4"${permVe('gr')?'':' style="display:none"'}><button type="button" onclick="hide();eqnOpen('${a.k==='engrase'?'engrase':'neumaticos'}','${esc(a.code)}')" class="btn bg-amber-500 text-slate-950">Abrir en Engrase y Neumáticos</button></div>`,'28rem');return}
   const p=k==='pm'?pms.find(x=>x.id===id):null,b=k==='bk'?backlogs.find(x=>x.id===id):null,o=p||b;if(!o)return;plSel=p?p.id:'';
   const e=eqOf(o.fleetId),d=o.scheduledDate||today(),can=isSup()&&(p?p.status==='PROGRAMADO':bkOpen(b));
   const ver=p?`openDetailPm('${p.id}')`:`bkDetail('${b.id}')`,hr=p?pmHrs(p):null;
@@ -108,13 +108,13 @@ function plLoad(ev,days){
 /* ---------- Vista ---------- */
 function renderPlan(){
   const el=$('v-plan');if(!el)return;
-  if(!isSup()){el.innerHTML=dEmpty('La planificación es para el planner y los supervisores.');return}
+  if(!permVe('plan')){el.innerHTML=dEmpty('El planner no ha habilitado la planificación para tu perfil.');return}
   const days=plDays(),from=days[0],to=days[6],t=today(),ev=plEvents(from,to);
   const over=ev.filter(e=>e.over&&e.d<from),wk=ev.filter(e=>e.d>=from&&e.d<=to);
   const unsch=backlogs.filter(b=>bkOpen(b)&&!b.scheduledDate).sort((a,b)=>String(a.criticality).localeCompare(String(b.criticality))||(a.observationDate||'').localeCompare(b.observationDate||''));
   const hrsL=pms.map(p=>({p,r:pmHrs(p)})).filter(x=>x.r&&(x.r.k!=='OK'||x.r.adelantar)).sort((a,b)=>a.r.rem-b.r.rem);
   const tot=k=>wk.filter(e=>e.k===k&&!e.done).length,hT=Math.round(wk.filter(e=>!e.done).reduce((s,e)=>s+e.h,0)*10)/10;
-  el.innerHTML=`<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">📅</span><div><h2 class="text-xl font-bold">Planificación semanal</h2><p class="text-xs text-slate-400">${fmtD(from)} al ${fmtD(to)} · arrastra una tarjeta a otro día para reprogramarla (en el celular, tócala)</p></div></div>
+  el.innerHTML=`<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">📅</span><div><h2 class="text-xl font-bold">Planificación semanal</h2><p class="text-xs text-slate-400">${fmtD(from)} al ${fmtD(to)} ${isSup()?'· arrastra una tarjeta a otro día para reprogramarla (en el celular, tócala)':'· solo consulta'}</p></div></div>
    <div class="flex gap-1 flex-wrap"><button type="button" class="btn bg-slate-700" onclick="plGo(-1)">‹ Semana anterior</button><button type="button" class="btn bg-slate-700" onclick="plGo(0)">Esta semana</button><button type="button" class="btn bg-slate-700" onclick="plGo(1)">Siguiente ›</button></div></div>
   ${bkHpQueue()}<div class="kgrid">${kpi('Preventivos',tot('pm'),'en la semana','#60a5fa','🗓️')}${kpi('Backlogs programados',tot('bk'),unsch.length+' sin fecha','#f59e0b','🔧')}${kpi('Engrases EG/EP',tot('eg'),'del programa','#34d399','🛢️')}${kpi('Horas planificadas',hT,over.length+' trabajo(s) atrasado(s)',over.length?'#f87171':'#e2e8f0','⏱️')}</div>
   <div class="flex gap-3 flex-wrap text-xs text-slate-400 items-center"><label class="flex items-center gap-1"><input type="checkbox" ${plF.eng?'checked':''} onchange="plF.eng=this.checked;renderPlan()"> Engrases EG/EP</label><label class="flex items-center gap-1"><input type="checkbox" ${plF.ins?'checked':''} onchange="plF.ins=this.checked;renderPlan()"> Mediciones de neumáticos</label>${window.EQN_SUM?'':'<span>· Cargando engrases e inspecciones…</span>'}</div>
