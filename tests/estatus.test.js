@@ -104,3 +104,15 @@ test('Datos manipulados no entran',()=>{
   const r=draft();assert.ok(ES.safeReport(r));
   r.items.f1.estado='<img>';assert.equal(ES.safeReport(r),false);
 });
+
+test('V°B° del cierre: se congela con quién lo insertó y se borra al reabrir',()=>{
+  const sig='data:image/png;base64,iVBORw0KGgo=',vb={uid:'j',name:'Jefe',date:'2026-12-01',sig};
+  const c=ES.close(draft(),sup,{now:2,vb}).report;
+  assert.deepEqual([c.vb.name,c.vb.por,c.vb.porUid],['Jefe','Sup','s']);
+  assert.ok(ES.safeReport(c));
+  assert.ok(!ES.safeReport({...c,vb:{...c.vb,sig:'x" onerror="a'}}));
+  assert.throws(()=>ES.close(draft(),sup,{vb:{...vb,sig:''}}));
+  assert.equal(ES.reopen(c,jefe,'error',{now:3}).report.vb,undefined);
+  assert.equal(ES.close(draft(),sup,{now:2}).report.vb,undefined);
+  assert.deepEqual(ES.vbList([{...sup,active:true},{...jefe},plan,tec]).map(u=>u.uid),['j','s']);
+});

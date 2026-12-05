@@ -127,6 +127,21 @@ const ESPDF=(()=>{
     y+=8;
     if(k.inop){y+=5.5;T('ATENCIÓN: '+k.inop+' EQUIPO(S) INOPERATIVO(S)',PW/2,y,{size:9.5,bold:true,color:ROJO,align:'center'})}
 
+    /* cajetín V°B° (al final del reporte) */
+    const vb=report.estado==='CERRADO'?report.vb:null;
+    const VW=110,VH=11,SH=27,RH=7,LW=31,vx=(PW-VW)/2,vTot=VH+SH+RH*2;
+    y+=6;if(y+vTot+5>BOT){d.addPage();y=M}
+    const LAV=[221,228,241],BORDE=[112,122,138];
+    fill(LAV,vx,y,VW,VH);fill(LAV,vx,y+VH+SH,LW,RH*2);
+    d.setDrawColor(...BORDE);d.setLineWidth(.35);d.rect(vx,y,VW,vTot);
+    [VH,VH+SH,VH+SH+RH].forEach(h=>d.line(vx,y+h,vx+VW,y+h));d.line(vx+LW,y+VH+SH,vx+LW,y+vTot);
+    T('V°B° Supervisor / Jefe de Área',PW/2,y+7,{size:9.5,bold:true,align:'center'});
+    if(vb){try{const p=d.getImageProperties(vb.sig),s=Math.min((VW-8)/p.width,(SH-3)/p.height),w=p.width*s,h=p.height*s;d.addImage(vb.sig,(PW-w)/2,y+VH+(SH-h)/2,w,h)}catch(e){console.warn(e);T('(no se pudo cargar la firma)',PW/2,y+VH+SH/2,{size:7,color:ROJO,align:'center'})}}
+    T('NOMBRE:',vx+2.5,y+VH+SH+4.8,{size:8.5,bold:true});T('FECHA:',vx+2.5,y+VH+SH+RH+4.8,{size:8.5,bold:true});
+    if(vb){T(vb.name,vx+LW+2.5,y+VH+SH+4.8,{size:8.5,max:VW-LW-5});T(fecha(vb.date),vx+LW+2.5,y+VH+SH+RH+4.8,{size:8.5})}
+    y+=vTot;
+    if(vb&&vb.porUid!==vb.uid)T('Firma registrada insertada al cierre por '+vb.por,PW/2,y+3.5,{size:5.8,color:GRIS,align:'center',max:VW});
+
     const n=d.getNumberOfPages();
     for(let p=1;p<=n;p++){d.setPage(p);
       T(report.estado==='CERRADO'?'Cerrado por '+report.cerradoPor:'Borrador: los datos pueden cambiar',M,PH-5,{size:6,color:GRIS});

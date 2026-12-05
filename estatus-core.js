@@ -50,10 +50,13 @@ const ES=(()=>{
 
   // lo que llega de la base se valida antes de pintarlo: un dato manipulado no entra a la pantalla
   const ID=/^[\w.\-|]+$/,num=v=>Number.isFinite(v);
+  const SIG=/^data:image\/(png|jpe?g);base64,[A-Za-z0-9+/=]+$/;
+  const safeVb=v=>!!v&&typeof v.name==='string'&&typeof v.sig==='string'&&SIG.test(v.sig)&&/^\d{4}-\d\d-\d\d$/.test(v.date);
   function safeReport(r){
     if(!r||!/^\d{4}-\d\d-\d\d$/.test(r.fecha)||r.id!==r.fecha||!['BORRADOR','CERRADO'].includes(r.estado))return false;
     if((r.cats||[]).some(c=>!c||!ID.test(c.id)))return false;
     if(r.soloResumen)return!!r.resumen&&['total','op','sb','inop','paro','hrs','disp'].every(k=>num(r.resumen[k]));
+    if(r.vb&&!safeVb(r.vb))return false;
     return itemsOf(r).every(i=>i&&ID.test(i.eid)&&typeof i.codigo==='string'&&ESTADOS.includes(i.estado));
   }
 
@@ -143,6 +146,14 @@ const ES=(()=>{
   const isJefe=u=>!!u&&(u.role==='admin'||(u.role==='supervisor'&&/jefe/i.test(u.position||'')));
   const canClose=u=>!!u&&(u.role==='admin'||u.role==='supervisor');
   const canReopen=isJefe;
+  // V°B° del cierre: quién puede figurar, y los datos que quedan congelados en el reporte
+  const vbList=staff=>staff.filter(u=>u&&u.role==='supervisor'&&u.name&&u.active!==false)
+    .sort((a,b)=>isJefe(b)-isJefe(a)||String(a.name).localeCompare(String(b.name)));
+  function vbData(v,user,at){
+    const x={uid:String(v.uid||''),name:String(v.name||'').trim(),pos:String(v.pos||''),date:v.date,sig:v.sig,por:user.name,porUid:user.uid,en:at};
+    if(!x.name||!safeVb(x))throw new Error('El V°B° necesita nombre, fecha y la firma registrada.');
+    return x;
+  }
   const canEdit=(r,u)=>!!u&&!!r&&r.estado==='BORRADOR';
   function diff(a,b){
     const A={},B={},out=[];itemsOf(a).forEach(i=>A[i.codigo]=i);itemsOf(b).forEach(i=>B[i.codigo]=i);
@@ -155,7 +166,7 @@ const ES=(()=>{
     }
     return out;
   }
-  function close(report,user,{now,auditId}={}){
+  function close(report,user,{now,auditId,vb}={}){
     if(!canClose(user))throw new Error('Solo un supervisor o el planner puede cerrar el día.');
     if(report.estado!=='BORRADOR')throw new Error('El reporte ya está cerrado.');
     const err=validate(report);
@@ -163,6 +174,7 @@ const ES=(()=>{
     const at=now||Date.now(),items=itemsOf(report).map(i=>{const x={...i,hrs:isDown(i.estado)?parseHrs(i.hrs):0,motivo:String(i.motivo||'').trim()};delete x.nuevo;return x});
     const r={...report,items:toMap(items),estado:'CERRADO',cerradoPor:user.name,cerradoUid:user.uid,cerradoEn:at};
     r.resumen=kpis(items);
+    delete r.vb;if(vb)r.vb=vbData(vb,user,at);
     let audit=null;
     if(report.antesReapertura){
       const id=auditId||('ESA'+at);
@@ -181,6 +193,7 @@ const ES=(()=>{
     const audit={id,reportId:report.id,accion:'REAPERTURA',motivo:String(motivo).trim(),por:user.name,uid:user.uid,en:at,
       cerradoPor:report.cerradoPor,cerradoEn:report.cerradoEn,resumen:kpis(itemsOf(report))};
     const r={...report,estado:'BORRADOR',lastAudit:id,antesReapertura:JSON.parse(JSON.stringify(report.antesReapertura||report.items))};
+    delete r.vb; // los datos van a cambiar: el V°B° se vuelve a dar al cerrar
     return{report:r,audit};
   }
 
@@ -304,7 +317,7 @@ const ES=(()=>{
   }
 
   return{safeReport,ESTADOS,COLOR,DEF_CATS,DEF_MAP,CAT_AUX,norm,config,catOf,isDown,parseEstado,parseHrs,sugerencia,isActive,itemsOf,toMap,kpis,disp,pct,resumen,catsFor,byCategory,catSummary,
-    lastClosed,buildDraft,buildItems,missingItems,setEstado,validate,isJefe,canClose,canReopen,canEdit,close,reopen,diff,closed,stats,timeline,historyTable,
+    lastClosed,buildDraft,buildItems,missingItems,setEstado,validate,isJefe,canClose,canReopen,vbList,canEdit,close,reopen,diff,closed,stats,timeline,historyTable,
     parseEquipos,parseRegistro,parseHistorial,isoDate};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=ES;

@@ -98,11 +98,40 @@ function esClose(){
   const r=esRep();if(!r||!ES.canClose(me))return;
   const err=ES.validate(r);
   if(err.length){esShowErr(err);return}
-  const k=ES.kpis(ES.itemsOf(r));
-  ask('Cerrar el '+esFd(r.fecha)+': '+k.total+' equipos · '+k.op+' operativos · '+k.sb+' stand by · '+k.inop+' inoperativos · '+k.paro+' con paro · disponibilidad '+k.disp.toFixed(1)+'%. Después de cerrar no se podrá editar.',async()=>{
-    try{await esTransition(r.fecha,x=>ES.close(x,me,{auditId:uid('ESA')}));esModo='prev';toast('Día cerrado y guardado en el historial');renderEs()}
-    catch(e){e.errores?esShowErr(e.errores):esFail(e)}
-  },'Cerrar día','bg-emerald-500 text-slate-950');
+  const k=ES.kpis(ES.itemsOf(r)),L=esVbList();
+  const yo=L.find(u=>u.uid===me.uid&&u.sig);
+  show(`<h3 class="font-bold mb-2">🔒 Cerrar el ${esFd(r.fecha)}</h3><p class="text-xs text-slate-400 mb-3">${k.total} equipos · ${k.op} operativos · ${k.sb} stand by · ${k.inop} inoperativos · ${k.paro} con paro · disponibilidad ${k.disp.toFixed(1)}%. Después de cerrar no se podrá editar.</p>
+  <label class="block text-xs text-slate-400 font-semibold">V°B° Supervisor / Jefe de área
+  <select id="es-vb" class="inp mt-1 font-normal" onchange="esVbPaint()"><option value="">Sin firma digital (cajetín en blanco)</option>${L.map(u=>`<option value="${esc(u.uid)}" ${u.sig?'':'disabled'} ${yo&&u.uid===yo.uid?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}${u.sig?'':' (sin firma registrada)'}</option>`).join('')}</select></label>
+  <div id="es-vbbox" class="mt-2"></div>
+  <p class="text-[11px] text-slate-500 mt-2">La firma se toma del perfil de cada persona (su nombre arriba a la derecha, o Admin → Personal → ✏️).</p>
+  <p id="es-vberr" class="text-xs text-red-400 hidden mt-2"></p>
+  <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn bg-slate-700" onclick="hide()">Cancelar</button><button type="button" id="es-vbgo" class="btn bg-emerald-500 text-slate-950" onclick="esCloseDo('${r.fecha}')">Cerrar día</button></div>`,'30rem');
+  esVbPaint();
+}
+/* ---------- V°B° del cierre ---------- */
+function esVbList(){
+  const full=isAdmin()&&usersList.length;
+  const L=techList().map(u=>{const x=full?usersList.find(y=>y.uid===u.uid):staffList.find(y=>y.uid===u.uid);return{...u,sig:(x&&(x.signature||x.sig))||(u.uid===me.uid?mySig():'')}});
+  return ES.vbList(L);
+}
+const esVbSel=()=>esVbList().find(u=>u.uid===($('es-vb')||{}).value&&u.sig);
+function esVbPaint(){
+  const u=esVbSel(),el=$('es-vbbox');if(!el)return;
+  el.innerHTML=u?`<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3"><img src="${esc(u.sig)}" alt="Firma" style="height:5rem;max-width:100%;object-fit:contain" class="bg-white rounded mx-auto block"><p class="text-sm text-center mt-1"><b>${esc(u.name)}</b> · ${esFd(today())}</p>${u.uid===me.uid?'':`<label class="flex gap-2 text-xs mt-2 items-start"><input type="checkbox" id="es-vbok"><span>Confirmo que ${esc(u.name)} revisó este reporte y autorizó usar su firma. Quedará registrado que la inserté yo.</span></label>`}</div>`:'';
+}
+async function esCloseDo(fecha){
+  const er=m=>{const p=$('es-vberr');p.textContent=m;p.classList.remove('hidden')},u=esVbSel();
+  if(u&&u.uid!==me.uid&&!($('es-vbok')||{}).checked){er('Marca la confirmación de autorización para usar su firma.');return}
+  $('es-vbgo').disabled=true;
+  try{
+    const vb=u?{uid:u.uid,name:u.name,pos:u.position,date:today(),sig:await esSigSmall(u.sig)}:null;
+    await esTransition(fecha,x=>ES.close(x,me,{auditId:uid('ESA'),vb}));hide();esModo='prev';toast('Día cerrado y guardado en el historial');renderEs();
+  }catch(e){hide();e.errores?esShowErr(e.errores):esFail(e)}
+}
+// la copia de la firma que se guarda en cada reporte se reduce para no inflar el historial
+function esSigSmall(src){
+  return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=Math.min(700,i.width);c.height=Math.max(1,Math.round(c.width*i.height/i.width));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/png'))};i.onerror=()=>no(new Error('No se pudo leer la firma registrada.'));i.src=src});
 }
 function esShowErr(err){
   show(`<h3 class="font-bold text-red-400 mb-2">No se puede cerrar: ${err.length} dato(s) por corregir</h3><div class="space-y-1 text-sm">${err.map(e=>`<p><b class="text-amber-400">${esc(e.codigo)}</b> ${esc(e.msg)}</p>`).join('')}</div>
@@ -257,7 +286,7 @@ function esViewRep(el){
     ${open&&ES.canClose(me)?'<button type="button" class="btn bg-emerald-500 text-slate-950" onclick="esClose()">🔒 Cerrar día y guardar en historial</button>':''}
     ${!open&&ES.canReopen(me)?'<button type="button" class="btn bg-slate-700" onclick="esReopen()">↩️ Reabrir</button>':''}
     ${open&&isAdmin()&&!r.antesReapertura?'<button type="button" class="btn bg-red-500/20 text-red-400" onclick="esDelete()">🗑️</button>':''}</div>
-  <p class="text-xs text-slate-400 mt-1">${open?(r.base?'Copiado del cierre del '+esFd(r.base):'Primer reporte')+' · los cambios se guardan solos':'Cerrado por '+esc(r.cerradoPor)+' · '+new Date(r.cerradoEn).toLocaleString('es-PE')}</p>
+  <p class="text-xs text-slate-400 mt-1">${open?(r.base?'Copiado del cierre del '+esFd(r.base):'Primer reporte')+' · los cambios se guardan solos':'Cerrado por '+esc(r.cerradoPor)+' · '+new Date(r.cerradoEn).toLocaleString('es-PE')+(r.vb?' · V°B° '+esc(r.vb.name):' · sin V°B° digital')}</p>
   <div id="es-kpi">${esKpiHtml(ES.kpis(ES.itemsOf(r)))}</div>
   ${cap?`<div class="es-filters"><input class="inp" type="search" placeholder="Buscar código…" value="${esc(esF.q)}" oninput="esF.q=this.value;esPaint()">
     <select class="inp" onchange="esF.cat=this.value;esPaint()"><option value="">Todas las categorías</option>${ES.byCategory(ES.itemsOf(r),ES.catsFor(r,esCfg())).map(g=>`<option value="${esc(g.cat.id)}" ${esF.cat===g.cat.id?'selected':''}>${esc(g.cat.nombre)}</option>`).join('')}</select>
