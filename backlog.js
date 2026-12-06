@@ -210,8 +210,8 @@ function bkToHoja(b){
 // casilla del formulario: genera o no la hoja. Si el backlog ya tiene una, muestra el enlace en vez de duplicarla.
 function bkHpBox(b){
   const hj=b.hpId&&typeof hpById==='function'?hpById(b.hpId):null;
-  if(hj)return fsec(8,'Hoja de parada',`<p class="text-sm">Este backlog ya tiene la hoja <b class="mono text-amber-400">${esc(hj.num)}</b> (${esc((HP_ST[hj.status]||{}).l||hj.status)}).</p><button type="button" class="btn bg-slate-700 !py-1" onclick="hide();hpOpen('${esc(hj.id)}')">Abrir hoja de parada</button>`);
-  return fsec(8,'Hoja de parada',`<label class="hp-rd" style="align-items:flex-start"><input type="checkbox" name="genHp" value="1" onclick="this.dataset.touched=1"><span><b>Generar hoja de parada para esta actividad</b><br><small class="text-slate-400 font-normal">Se crea como borrador con los datos de este backlog (equipo, trabajo, repuestos, recursos y recomendaciones). Lo que no tenga correspondencia queda libre para que lo completes antes de aperturarla.</small></span></label>`);
+  if(hj)return fsec(7,'Hoja de parada',`<p class="text-sm">Este backlog ya tiene la hoja <b class="mono text-amber-400">${esc(hj.num)}</b> (${esc((HP_ST[hj.status]||{}).l||hj.status)}).</p><button type="button" class="btn bg-slate-700 !py-1" onclick="hide();hpOpen('${esc(hj.id)}')">Abrir hoja de parada</button>`);
+  return fsec(7,'Hoja de parada',`<label class="hp-rd" style="align-items:flex-start"><input type="checkbox" name="genHp" value="1" onclick="this.dataset.touched=1"><span><b>Generar hoja de parada para esta actividad</b><br><small class="text-slate-400 font-normal">Se crea como borrador con los datos de este backlog (equipo, trabajo, repuestos, recursos y recomendaciones). Lo que no tenga correspondencia queda libre para que lo completes antes de aperturarla.</small></span></label>`);
 }
 function bkHpAuto(F){ // al elegir una condición que implica parar el equipo, se marca la casilla (si el usuario no la tocó)
   const cb=F.querySelector('input[name=genHp]');if(!cb)return;
@@ -263,11 +263,8 @@ function openBack(id){
      <p class="text-xs text-slate-400 font-semibold">Recursos humanos (cantidad)</p><div class="g3">${BK_HR.map(k=>field('rh_'+k,k,rh[k]??'','min="0" step="1" inputmode="numeric"','number')).join('')}</div>
      <p class="text-xs text-slate-400 font-semibold">Equipos de soporte</p>${fxOpts('eqSop',BK_EQS,eqS,'checkbox')}${field('eqOtros','Otros equipos de soporte',b.eqOtros||'')}`)}
    ${fsec(5,'Solicitud de partes',`<div id="rw-bkparts"></div>`)}
-   ${fsec(6,'Planificación y seguimiento',`<div class="g2">${locked?`<label class="block text-xs text-slate-400 font-semibold">Estado<input class="inp mt-1 font-normal" value="${esc((BK_ST[b.status]||{}).l||b.status)}" disabled></label>`:`<label class="block text-xs text-slate-400 font-semibold">Estado<select class="inp mt-1 font-normal" name="status">${BK_OPEN.map(k=>`<option value="${k}" ${k===(b.status||'REGISTRADO')?'selected':''}>${BK_ST[k].l}</option>`).join('')}</select></label>`}${field('rqMain','N° de requerimiento principal',b.rqMain,'placeholder="RQ / SOLPED / OS"')}</div>
-     <div class="g2">${field('scheduledDate','Fecha programada',b.scheduledDate,'','date')}${field('cost','Costo estimado ($)',b.cost||'','min="0" step="0.01" inputmode="decimal"','number')}</div>
-     <div><div class="flex justify-between items-center gap-2 flex-wrap"><p class="text-xs text-slate-400 font-semibold">Requerimientos de repuestos y servicios</p><div class="flex gap-1"><button type="button" onclick="bkReqAdd('R')" class="btn bg-slate-700 !py-1">＋ Repuesto (RQ)</button><button type="button" onclick="bkReqAdd('S')" class="btn bg-slate-700 !py-1">＋ Servicio (OS)</button></div></div><div id="bk-reqs" class="space-y-2 mt-2"></div></div>`)}
    ${phxBox('bkf','Referencias, fotos y anexos (opcional, hasta 6)',b.photosBefore,b.conFotos!=null?b.conFotos:!!(b.photosBefore||[]).length,true)}
-   ${fsec(7,'Firma y V°B°',`${bkSupSel(b)}${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por».</p>`)}
+   ${fsec(6,'Firma y V°B°',`${bkSupSel(b)}${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por».</p>`)}
    ${bkHpBox(b)}
    <p id="bk-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',id?'Guardar cambios':'Registrar backlog')}</form>`,'48rem');
   rwInit('bkparts',b.parts||[],[{k:'np',ph:'N° parte',f:1},{k:'d',ph:'Descripción',f:3},{k:'cant',ph:'Cant.',f:.6,t:'number'},{k:'med',ph:'Medida',f:.8}],3);
@@ -312,8 +309,8 @@ async function saveBack(ev,id){
     description:f.description.trim(),actividad:(f.actividad||'').trim(),obsRec:(f.obsRec||'').trim(),
     criticality:f.criticality||'P2',workType:f.workType||BK_TYPE[0],evento:f.evento||'',condicion:f.condicion||'',needsStop:/parada|detenido|taller/i.test(f.condicion||''),
     durH:f.durH===''?'':Number(f.durH),hh:f.hh===''?'':Number(f.hh),lugarEj:f.lugarEj||'Site',rrhh,eqSop:F.querySelectorAll('input[name=eqSop]:checked').length?[...F.querySelectorAll('input[name=eqSop]:checked')].map(x=>x.value):[],eqOtros:(f.eqOtros||'').trim(),
-    parts:rwGet('bkparts'),rqMain:(f.rqMain||'').trim()||(reqs[0]||{}).num||'',scheduledDate:f.scheduledDate||'',cost:Number(f.cost||0),reqs,conFotos:fotOn,photosBefore:fotos,
-    status:old.status&&!bkOpen(old)?old.status:(f.status||'REGISTRADO')};
+    parts:rwGet('bkparts'),rqMain:old.rqMain||(reqs[0]||{}).num||'',scheduledDate:old.scheduledDate||'',cost:Number(old.cost||0),reqs,conFotos:fotOn,photosBefore:fotos,
+    status:old.status||'REGISTRADO'};
   const a0=bkApr(old),need=!id||a0==='OBSERVADO';
   if(need&&!sig.drawn)return bad('Falta la firma del solicitante: escribe su nombre (si tiene firma registrada se carga sola) o firma en el recuadro.');
   n.elab={...(old.elab||{}),name:n.detectedBy,date:n.observationDate,sig:sig.drawn?sigData():((old.elab&&nk(old.elab.name)===nk(n.detectedBy)&&old.elab.sig)||'')};

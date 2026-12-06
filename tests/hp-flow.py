@@ -184,6 +184,7 @@ async def main():
     await pg.select_option('#hp-eq','f2'); await pg.screenshot(path='/tmp/hp_form.png')
     await ev("hide()"); await ev("openBack()"); await pg.wait_for_timeout(400)
     chk('backlog: Proyecto y Lugar de inspección son texto libre, vacíos y sin lista',await ev("['proyecto','lugarInsp'].every(n=>{const i=document.querySelector('#modal input[name='+n+']');return i&&!i.getAttribute('list')&&i.value===''})") and not await ev("!!document.getElementById('dl-proyecto')||!!document.getElementById('dl-lugarInsp')"))
+    chk('backlog: sin el apartado Planificación y seguimiento',await ev("!document.getElementById('modal').innerText.includes('Planificación y seguimiento') && !document.querySelector('#modal [name=rqMain],#modal [name=scheduledDate],#modal [name=cost],#modal [name=status]')"))
     chk('backlog: equipo vacío hasta elegir la flota',await ev("$('bk-eq').options.length")==1)
     await pg.select_option('#bk-flota','CAMIÓN')
     chk('backlog: filtra equipos por flota',await ev("[...$('bk-eq').options].map(o=>o.text).join('|')")=='Selecciona el equipo|KOM-HD-02 · KOM HD')
