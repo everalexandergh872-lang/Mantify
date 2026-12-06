@@ -181,7 +181,7 @@ service cloud.firestore {
           || (n == 'ANULADA' && o == 'BORRADOR' && resource.data.apertura.uid == request.auth.uid)
           // el técnico solo mueve estados de inicio y culminación; relevo, finalizar y cerrar son del supervisor
           || (n != 'ANULADA' && (isSup() || n in ['PENDIENTE_ASIGNACION', 'PENDIENTE_INICIO', 'EN_EJECUCION', 'PENDIENTE_VERIFICACION'])
-              && (n != 'CERRADA' || o == 'FINALIZADA')));
+              && (n != 'CERRADA' || o == 'FINALIZADA' || (o == 'PENDIENTE_VERIFICACION' && isSup()))));  // verificar y cerrar en una sola firma
     }
     function hpSupOk() {
       return request.resource.data.get('supUid', '') == resource.data.get('supUid', '')

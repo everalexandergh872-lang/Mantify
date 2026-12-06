@@ -117,7 +117,7 @@ function hpCard(h,extra){
 }
 function hpMiView(){
   const T=hpTodo(),act=T.filter(x=>!['ejec','borrador','bandeja'].includes(x.k)),eje=T.filter(x=>x.k==='ejec'),bor=T.filter(x=>x.k==='borrador');
-  const row=x=>hpCard(x.h,`<p class="text-sm mt-2"><b>${esc(x.t)}</b></p><div class="cact flex gap-1 justify-end mt-2">${hpBt(x.cta,x.k==='acepta'?`hpClaimGo('${x.h.id}')`:x.k==='prog'?`hpProgDlg('${x.h.id}')`:x.k==='ini_sup'||x.k==='ini_tec'?`hpSignDlg('${x.h.id}','${x.k}')`:x.k==='relevo'?`hpRecvDlg('${x.h.id}')`:x.k==='verif'?`hpOpen('${x.h.id}','cie')`:x.k==='cierra'?`hpCerrarAsk('${x.h.id}')`:x.k==='borrador'?`hpForm('${x.h.id}')`:`hpOpen('${x.h.id}','${x.k==='ejec'?'eje':'res'}')`,'bg-amber-500 text-slate-950')}</div>`);
+  const row=x=>hpCard(x.h,`<p class="text-sm mt-2"><b>${esc(x.t)}</b></p><div class="cact flex gap-1 justify-end mt-2">${hpBt(x.cta,x.k==='acepta'?`hpClaimGo('${x.h.id}')`:x.k==='prog'?`hpProgDlg('${x.h.id}')`:x.k==='ini_sup'?(((x.h.firmas||{}).ini_sup)?`hpIniciarGo('${x.h.id}')`:`hpSignDlg('${x.h.id}','ini_sup')`):x.k==='relevo'?`hpRecvDlg('${x.h.id}')`:x.k==='verif'?`hpOpen('${x.h.id}','cie')`:x.k==='cierra'?`hpCerrarAsk('${x.h.id}')`:x.k==='borrador'?`hpForm('${x.h.id}')`:`hpOpen('${x.h.id}','${x.k==='ejec'?'eje':'res'}')`,'bg-amber-500 text-slate-950')}</div>`);
   const sec=(t,l)=>l.length?`<p class="font-semibold mt-4 mb-2">${t} (${l.length})</p><div class="grid gap-3 md:grid-cols-2">${l.map(row).join('')}</div>`:'';
   const mine=hojas.filter(h=>hpOpenSt(h)&&(hpIsSup(h)||hpIsTec(h)||hpMine(h))&&!T.some(x=>x.h.id===h.id));
   return `<p class="text-xs text-slate-400 mt-3">Lo que requiere tu acción como ${hpRoleL(hpRole()).toLowerCase()}. Los avisos nuevos también aparecen como mensaje al abrir la aplicación.</p>${sec('⚡ Requieren tu acción',act)}${sec('🛠️ En ejecución',eje)}${sec('📝 Borradores',bor)}${mine.length?`<p class="font-semibold mt-4 mb-2">Mis otras hojas abiertas (${mine.length})</p><div class="grid gap-3 md:grid-cols-2">${mine.map(h=>hpCard(h)).join('')}</div>`:''}
@@ -304,8 +304,8 @@ function hpOpen(id,tabk){
   if(hpDetId!==id||tabk)hpTab=tabk||hpTab;if(hpDetId!==id&&!tabk)hpTab='res';
   hpDetId=id;hpEv=null;hpWatch(id);hpDetail();
 }
-const HP_STEPS=['Apertura','Asignación','Programación','Inicio y firmas','Ejecución','Verificación','Cierre'];
-const HP_STEP_AT={BORRADOR:0,PENDIENTE_ASIGNACION:1,PENDIENTE_PROGRAMACION:2,ASIGNADA:3,PENDIENTE_INICIO:3,EN_EJECUCION:4,EN_RELEVO:4,PENDIENTE_VERIFICACION:5,FINALIZADA:6,CERRADA:7,ANULADA:-1};
+const HP_STEPS=['Apertura','Asignación y programación','Ejecución','Verificación y cierre'];
+const HP_STEP_AT={BORRADOR:0,PENDIENTE_ASIGNACION:1,PENDIENTE_PROGRAMACION:1,ASIGNADA:2,PENDIENTE_INICIO:2,EN_EJECUCION:2,EN_RELEVO:2,PENDIENTE_VERIFICACION:3,FINALIZADA:3,CERRADA:4,ANULADA:-1};
 function hpStepper(h){
   const at=HP_STEP_AT[h.status];if(at<0)return `<p class="text-sm text-slate-400 mt-2">🚫 Hoja anulada${h.anulacion?': '+esc(h.anulacion.motivo):''}</p>`;
   return `<div class="hp-step mt-2">${HP_STEPS.map((s,i)=>`<div class="hp-s ${i<at?'done':i===at?'cur':''}">${i<at?'✔ ':''}${s}</div>`).join('')}</div>`;
@@ -315,14 +315,14 @@ function hpNext(h){ // qué sigue y quién lo hace
   const who=(n,t)=>`<p class="text-sm">${t}</p>`;
   switch(h.status){
     case 'BORRADOR':if(hpMine(h)||hpJefe())L.push(['Esta hoja es un borrador. Complétala y aperturala para iniciar el flujo.',hpCanEdit(h)||hpMine(h)?B('✏️ Completar y aperturar',`hpForm('${id}')`):'']);break;
-    case 'PENDIENTE_ASIGNACION':L.push([h.supUid?`Asignada a <b>${esc(h.supName)}</b>: debe aceptar la responsabilidad.`:'Está en la bandeja general: un supervisor debe asumirla.',(hpCanClaim(h)?B(h.supUid===me.uid?'✔ Aceptar responsabilidad':'🙋 Asumir responsabilidad',`hpClaimGo('${id}')`):'')+(hpCanAssignSup(h)?B('👤 Asignar supervisor',`hpAssignDlg('${id}')`,'bg-slate-700'):'')+(h.supUid===me.uid||(hpJefe()&&h.supUid)?B('↩️ Devolver a bandeja',`hpReleaseDlg('${id}')`,'bg-slate-700'):'')]);break;
+    case 'PENDIENTE_ASIGNACION':L.push([h.supUid?`Asignada a <b>${esc(h.supName)}</b>: debe aceptarla y programarla (técnico, fecha y turno) en un solo paso.`:'Está en la bandeja general: un supervisor debe asumirla y programarla en un solo paso.',(hpCanClaim(h)?B(h.supUid===me.uid?'✔ Aceptar y programar':'🙋 Asumir y programar',`hpClaimGo('${id}')`):'')+(hpCanAssignSup(h)?B('👤 Asignar supervisor',`hpAssignDlg('${id}')`,'bg-slate-700'):'')+(h.supUid===me.uid||(hpJefe()&&h.supUid)?B('↩️ Devolver a bandeja',`hpReleaseDlg('${id}')`,'bg-slate-700'):'')]);break;
     case 'PENDIENTE_PROGRAMACION':L.push([`<b>${esc(h.supName)}</b> debe designar técnico(s), fecha y turno.`,hpCanProg(h)?B('🗓️ Programar',`hpProgDlg('${id}')`):'']);break;
     case 'ASIGNADA':case 'PENDIENTE_INICIO':{
-      const errs=hpStartErrors(h),mt=hpIsTec(h)&&!f.ini_tec,ms=hpSupAct(h)&&!f.ini_sup;
-      L.push([errs.length?esc(errs[0]):`Para iniciar se necesitan las dos firmas: ${f.ini_sup?'✔':'⏳'} supervisor · ${f.ini_tec?'✔':'⏳'} técnico.`,(!errs.length&&ms?B('✍️ Firmar autorización (supervisor)',`hpSignDlg('${id}','ini_sup')`):'')+(!errs.length&&mt?B('✍️ Firmar conformidad (técnico)',`hpSignDlg('${id}','ini_tec')`):'')]);break}
+      const errs=hpStartErrors(h),has=!!f.ini_sup;
+      L.push([errs.length?esc(errs[0]):has?'Autorizada por el supervisor: ya puede iniciarse la ejecución.':'Falta la firma de autorización del supervisor para iniciar.',(!errs.length&&has&&(hpSupAct(h)||hpIsTec(h))?B('▶ Iniciar ejecución',`hpIniciarGo('${id}')`):'')+(!errs.length&&!has&&hpSupAct(h)?B('✍️ Firmar autorización (supervisor)',`hpSignDlg('${id}','ini_sup')`):'')]);break}
     case 'EN_EJECUCION':L.push([`En ejecución · turno ${esc(h.turno||'')} · técnico(s): ${esc(hpTecs(h))}.`,(hpCanWork(h)?B('🛠️ Registrar actividades',`hpTab='eje';hpDetail()`):'')+(hpSupAct(h)?B('🔄 Generar relevo',`hpRelevoDlg('${id}')`,'bg-slate-700'):'')+(hpIsTec(h)?B('🏁 Culminar trabajos',`hpSignDlg('${id}','fin_tec')`,'bg-emerald-500 text-slate-950'):'')]);break;
     case 'EN_RELEVO':{const r=hpRels(h).find(x=>x.estado==='PENDIENTE');L.push([`Relevo N° ${r?r.n:''} entregado por <b>${esc(r?r.supSal.name:'')}</b>: falta que el supervisor entrante lo reciba.`,r&&isSup()&&r.supSal.uid!==me.uid?B('✍️ Recibir relevo',`hpRecvDlg('${id}')`):'']);break}
-    case 'PENDIENTE_VERIFICACION':L.push(['El técnico culminó los trabajos. El supervisor debe verificar actividades y evidencias y firmar.',hpSupAct(h)?B('🔍 Verificar y firmar',`hpSignDlg('${id}','fin_sup')`)+B('↩️ Devolver a ejecución',`hpReturnDlg('${id}')`,'bg-slate-700'):'']);break;
+    case 'PENDIENTE_VERIFICACION':L.push(['El técnico culminó los trabajos. El supervisor verifica actividades y evidencias; con su firma la hoja queda cerrada.',hpSupAct(h)?B('🔍 Verificar y cerrar',`hpSignDlg('${id}','fin_sup')`)+B('↩️ Devolver a ejecución',`hpReturnDlg('${id}')`,'bg-slate-700'):'']);break;
     case 'FINALIZADA':L.push(['Hoja verificada y firmada. Falta cerrarla.',hpSupAct(h)?B('✅ Cerrar hoja',`hpCerrarAsk('${id}')`,'bg-emerald-500 text-slate-950'):'']);break;
     case 'CERRADA':L.push([`Hoja cerrada el ${hpTs(h.cerradaAt)}${h.cerradaPor?' por '+esc(h.cerradaPor):''}.`,'']);break;
   }
@@ -361,10 +361,10 @@ function hpTabProg(h){
     <div class="igrid mt-2">${hpI('Técnico responsable',esc(hpTecs(h))||'Sin designar')}${hpI('Fecha de ejecución',h.fechaProg?fmtD(h.fechaProg):'')}${hpI('Turno',esc(h.turno||''))}${hpI('Estado',hpStBadge(h.status))}</div>${h.obsSup?`<p class="ilab mt-3">Observaciones del supervisor</p><p class="text-sm whitespace-pre-wrap">${esc(h.obsSup)}</p>`:''}</div>
   <div class="dcard"><div class="flex justify-between items-start gap-2"><p class="font-semibold">📝 Actividades programadas (${acts.length})</p>${pre&&(hpSupAct(h)||hpMine(h))?hpBt('＋ Actividad',`hpActDlg('${h.id}','')`):''}</div>
     ${acts.length?acts.map((a,i)=>`<div class="flex justify-between items-center gap-2 text-sm py-2 border-b border-slate-700"><span class="min-w-0"><b class="mono">${hpNn(i+1)}</b> ${esc(a.desc)}${a.obsPrev?`<br><span class="text-xs text-slate-400">${esc(a.obsPrev)}</span>`:''}<br><span class="text-xs">${hpBt('📷 Fotos del antes ('+hpPhotosOf(a,'ANTES').length+')',`hpEvDlg('${h.id}','${a.id}')`)}</span></span>${pre&&(hpSupAct(h)||hpMine(h))?`<span class="flex gap-1">${hpBt('✏️',`hpActDlg('${h.id}','${a.id}')`)}${hpBt('🗑️',`hpActDelAsk('${h.id}','${a.id}')`,'bg-red-500/20 text-red-400')}</span>`:''}</div>`).join(''):'<p class="text-sm text-slate-500 mt-2">Aún no hay actividades programadas.</p>'}</div>
-  <div class="dcard"><p class="font-semibold">✍️ Firmas de inicio</p><p class="text-xs text-slate-400">Se firman desde el celular con el dedo. Con ambas firmas la hoja pasa a EN EJECUCIÓN.</p>
+  <div class="dcard"><p class="font-semibold">✍️ Firmas de inicio</p><p class="text-xs text-slate-400">La firma del supervisor al asumir y programar autoriza el inicio y la hoja pasa a EN EJECUCIÓN. El técnico no firma al iniciar.</p>
    ${(h.firmas||{}).apertura?`<div class="mt-2">${hpSigCard(h,'apertura','Responsable de la apertura · '+hpRoleL((h.firmas.apertura||{}).role))}</div>`:''}
-   <div class="g2 mt-2">${hpSigCard(h,'ini_sup','Supervisor · autorización e inicio de la actividad')}${hpSigCard(h,'ini_tec','Técnico · recepción y conformidad para ejecutar')}</div>
-   ${(['ASIGNADA','PENDIENTE_INICIO'].includes(h.status))?`<div class="flex gap-1 flex-wrap mt-3">${hpSupAct(h)&&!(h.firmas||{}).ini_sup?hpBt('✍️ Firmar (supervisor)',`hpSignDlg('${h.id}','ini_sup')`,'bg-amber-500 text-slate-950'):''}${hpIsTec(h)&&!(h.firmas||{}).ini_tec?hpBt('✍️ Firmar (técnico)',`hpSignDlg('${h.id}','ini_tec')`,'bg-amber-500 text-slate-950'):''}</div>`:''}
+   <div class="g2 mt-2">${hpSigCard(h,'ini_sup','Supervisor · autorización e inicio de la actividad')}${(h.firmas||{}).ini_tec?hpSigCard(h,'ini_tec','Técnico · recepción y conformidad (hojas anteriores)'):''}</div>
+   ${(['ASIGNADA','PENDIENTE_INICIO'].includes(h.status))?`<div class="flex gap-1 flex-wrap mt-3">${hpSupAct(h)&&!(h.firmas||{}).ini_sup?hpBt('✍️ Firmar autorización (supervisor)',`hpSignDlg('${h.id}','ini_sup')`,'bg-amber-500 text-slate-950'):''}${(h.firmas||{}).ini_sup&&(hpSupAct(h)||hpIsTec(h))?hpBt('▶ Iniciar ejecución',`hpIniciarGo('${h.id}')`,'bg-emerald-500 text-slate-950'):''}</div>`:''}
    ${hpPre(h)&&h.status!=='BORRADOR'&&hpStartErrors(h).length?`<p class="text-xs text-amber-400 mt-2">Para poder firmar: ${hpStartErrors(h).map(esc).join(' ')}</p>`:''}</div>`;
 }
 function hpPhotosOf(a,t){return hpD.id===hpDetId?hpD.fotos.filter(f=>f.actId===a.id&&f.tipo===t):[]}
@@ -408,7 +408,7 @@ function hpTabCie(h){
    ${h.status==='EN_EJECUCION'?(errs.length?`<div class="mt-2 text-xs" style="color:#fbbf24"><p class="font-semibold">Antes de culminar:</p>${errs.slice(0,8).map(e=>`<p>• ${esc(e)}</p>`).join('')}</div>`:'<p class="text-xs text-emerald-400 mt-2">✔ Todas las actividades están resueltas.</p>'):''}
    ${hpIsTec(h)&&h.status==='EN_EJECUCION'?`<div class="mt-3">${hpBt('🏁 Culminar trabajos y firmar',`hpSignDlg('${h.id}','fin_tec')`,'bg-emerald-500 text-slate-950')}</div>`:''}</div>
   <div class="dcard"><p class="font-semibold">🔍 Verificación y cierre (supervisor)</p>${v.at?`<div class="igrid mt-2">${hpI('Verificado por',esc(v.name))}${hpI('Fecha y hora',hpTs(v.at))}</div>${v.obs?`<p class="ilab mt-2">Observaciones finales</p><p class="text-sm whitespace-pre-wrap">${esc(v.obs)}</p>`:''}`:'<p class="text-sm text-slate-400 mt-1">Pendiente de verificación.</p>'}
-   <div class="flex gap-1 flex-wrap mt-3">${h.status==='PENDIENTE_VERIFICACION'&&hpSupAct(h)?hpBt('🔍 Verificar y firmar',`hpSignDlg('${h.id}','fin_sup')`,'bg-amber-500 text-slate-950')+hpBt('↩️ Devolver a ejecución',`hpReturnDlg('${h.id}')`):''}${h.status==='FINALIZADA'&&hpSupAct(h)?hpBt('✅ Cerrar hoja',`hpCerrarAsk('${h.id}')`,'bg-emerald-500 text-slate-950'):''}${hpCanAnular(h)?hpBt('🚫 Anular hoja',`hpAnularDlg('${h.id}')`,'bg-red-500/20 text-red-400'):''}</div></div>
+   <div class="flex gap-1 flex-wrap mt-3">${h.status==='PENDIENTE_VERIFICACION'&&hpSupAct(h)?hpBt('🔍 Verificar y cerrar',`hpSignDlg('${h.id}','fin_sup')`,'bg-amber-500 text-slate-950')+hpBt('↩️ Devolver a ejecución',`hpReturnDlg('${h.id}')`):''}${h.status==='FINALIZADA'&&hpSupAct(h)?hpBt('✅ Cerrar hoja',`hpCerrarAsk('${h.id}')`,'bg-emerald-500 text-slate-950'):''}${hpCanAnular(h)?hpBt('🚫 Anular hoja',`hpAnularDlg('${h.id}')`,'bg-red-500/20 text-red-400'):''}</div></div>
   <div class="dcard"><p class="font-semibold">✍️ Firmas de conformidad del cierre</p><div class="g2 mt-2">${hpSigCard(h,'fin_tec','Técnico · responsable de la conclusión')}${hpSigCard(h,'fin_sup','Supervisor · V°B° de cierre')}</div>
    <div class="g2 mt-2">${hpSigCard(h,'ini_tec','Técnico · inicio (recepción y conformidad)')}${hpSigCard(h,'ini_sup','Supervisor · inicio (autorización)')}</div></div>
   <div class="dcard"><p class="font-semibold">📄 Documento y envío</p><p class="text-xs text-slate-400">PDF con el formato ${HP.cod}, historial de relevos y anexo fotográfico por actividad.</p>
@@ -422,7 +422,28 @@ function hpTabHis(h){
 }
 
 /* ======================== Acciones con diálogo ======================== */
-async function hpClaimGo(id){await hpClaim(id);if(hpDetId===id)hpDetail(true);toast('✔ Responsabilidad registrada')}
+async function hpIniciarGo(id){const r=await hpIniciar(id);if(r)toast('▶ Hoja en ejecución');hpOpen(id,'eje')}
+// Asumir/aceptar + programar + firmar, todo en una ventana
+function hpClaimGo(id){
+  const h=hpById(id);if(!h||!hpCanClaim(h))return note('No puedes asumir esta hoja en su estado actual.');
+  const errs=hpStartErrors({...h,supUid:me.uid,supAcepto:true,tecs:[{uid:'x'}],fechaProg:'x',turno:'DIA'});
+  if(errs.length)return note(errs[0]+' Agrégala en la pestaña Programación y vuelve a asumir la hoja.');
+  const P=pickList();
+  show(`<h3 class="font-bold text-lg">${h.supUid===me.uid?'✔ Aceptar':'🙋 Asumir'} y programar</h3><p class="text-xs text-slate-400">${esc(h.num)} · al firmar asumes la responsabilidad, programas la hoja y autorizas el inicio: pasa directo a EN EJECUCIÓN. El técnico no necesita firmar.</p>
+  <form onsubmit="hpClaimProgGo(event,'${id}')" class="space-y-3 mt-3"><div class="fsec"><p class="text-xs text-slate-400 font-semibold">Técnico(s) responsable(s) *</p><div class="flex gap-2 flex-wrap mt-1">${P.length?P.map(u=>`<label class="hp-rd"><input type="checkbox" name="t" value="${esc(u.uid)}"><span>${esc(u.name)}<small> ${esc(u.role==='supervisor'?'(sup.)':'')}</small></span></label>`).join(''):'<p class="text-xs text-amber-400">No hay personal en el directorio. El planner debe registrar a los técnicos en Admin.</p>'}</div></div>
+  <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Fecha de ejecución *<input class="inp mt-1 font-normal" type="date" name="f" value="${esc(h.fechaProg||today())}" required></label>
+   <div><p class="text-xs text-slate-400 font-semibold">Turno *</p><div class="flex gap-3 mt-2"><label class="hp-rd"><input type="radio" name="tu" value="DIA" ${hpNow().hora>='07:00'&&hpNow().hora<'19:00'?'checked':''}><span>Día</span></label><label class="hp-rd"><input type="radio" name="tu" value="NOCHE" ${hpNow().hora>='07:00'&&hpNow().hora<'19:00'?'':'checked'}><span>Noche</span></label></div></div></div>
+  <label class="block text-xs text-slate-400 font-semibold">Observaciones del supervisor<textarea class="inp mt-1 font-normal" name="o" rows="2" maxlength="800">${esc(h.obsSup||'')}</textarea></label>${sigBox('Tu firma (autorización de inicio)')}${hpErrBox('hp-perr')}${btns(`hpOpen('${id}')`,'Firmar y poner en ejecución','bg-emerald-500')}</form>`);
+  sigInit(mySig());
+}
+async function hpClaimProgGo(ev,id){
+  ev.preventDefault();if(hpBusy)return;const f=new FormData(ev.target),P=pickList(),tecs=f.getAll('t').map(u=>P.find(x=>x.uid===u)).filter(Boolean).map(u=>({uid:u.uid,name:u.name,pos:u.position||''}));
+  if(!tecs.length)return hpShowErr('hp-perr','Designa al menos un técnico responsable.');
+  if(!sig.drawn)return hpShowErr('hp-perr','Falta tu firma: dibújala con el dedo o el mouse en el recuadro blanco.');
+  const fecha=f.get('f'),turno=f.get('tu'),clash=hojas.filter(x=>x.id!==id&&hpOpenSt(x)&&x.fechaProg===fecha&&x.turno===turno&&(x.tecs||[]).some(t=>tecs.some(n=>n.uid===t.uid))),sd=sigData();
+  const go=async()=>{if(hpBusy)return;hpBusy=true;try{const r=await hpAsumirProg(id,{tecs,fecha,turno,obs:f.get('o')},sd);if(r){toast('✔ Hoja asumida y en ejecución');hpOpen(id,'eje')}}finally{hpBusy=false}};
+  if(clash.length)ask('Posible duplicidad: '+clash.map(x=>x.num).join(', ')+' ya tiene(n) asignado a un mismo técnico en esa fecha y turno. ¿Continuar de todos modos?',go,'Continuar','bg-amber-500 text-slate-950');else go();
+}
 function hpAssignDlg(id){
   const h=hpById(id);if(!h||!hpCanAssignSup(h))return note('Solo el jefe de mantenimiento puede asignar supervisores.');
   const S=techList().filter(u=>u.role==='supervisor'||u.role==='admin');
@@ -459,7 +480,7 @@ function hpSignDlg(id,key){
   if(key==='fin_sup'){const miss=hpActs(h).filter(a=>a.estado==='EJECUTADA'&&!hpD.fotos.some(f=>f.actId===a.id&&f.tipo==='DESPUES')).length;
     extra=`<div class="fsec"><p class="text-xs text-slate-400">Actividades: ${hpActs(h).filter(a=>a.estado==='EJECUTADA').length} ejecutadas de ${hpActs(h).length} · fotos: ${hpD.fotos.length}${miss?` · <span class="text-amber-400">${miss} ejecutada(s) sin foto DESPUÉS</span>`:''}</p><label class="hp-rd mt-2"><input type="checkbox" name="vok" required><span>Verifiqué las actividades realizadas y revisé las evidencias fotográficas</span></label><label class="block text-xs text-slate-400 font-semibold mt-2">Observaciones finales<textarea class="inp mt-1 font-normal" name="vo" rows="2" maxlength="800"></textarea></label></div>`;}
   show(`<h3 class="font-bold text-lg">✍️ ${esc(HP_FIRMAS[key])}</h3><p class="text-xs text-slate-400">${esc(h.num)} · firma <b>${esc(me.name)}</b>. Quedan registrados tu usuario, la fecha y la hora.</p>
-  <form onsubmit="hpSignGo(event,'${id}','${key}')" class="space-y-3 mt-3">${extra}${sigBox('Tu firma')}${hpErrBox('hp-serr')}${btns(`hpOpen('${id}')`,'Firmar y confirmar','bg-emerald-500')}</form>`);
+  <form onsubmit="hpSignGo(event,'${id}','${key}')" class="space-y-3 mt-3">${extra}${sigBox('Tu firma')}${hpErrBox('hp-serr')}${btns(`hpOpen('${id}')`,key==='fin_sup'?'Firmar y cerrar la hoja':'Firmar y confirmar','bg-emerald-500')}</form>`);
   sigInit(mySig());
 }
 async function hpSignGo(ev,id,key){
@@ -467,7 +488,7 @@ async function hpSignGo(ev,id,key){
   const f=new FormData(ev.target),x={};
   if(key==='fin_tec')x.cierre={fecha:f.get('cf'),hora:f.get('ch'),horom:String(f.get('cm')??'').trim(),obs:f.get('co')};
   if(key==='fin_sup'){x.verifOk=!!f.get('vok');x.obs=f.get('vo')}
-  hpBusy=true;try{const r=await hpSign(id,key,sigData(),x);if(r){toast('✍️ Firma registrada');hpOpen(id,key==='fin_tec'||key==='fin_sup'?'cie':'prog')}}finally{hpBusy=false}
+  hpBusy=true;try{const r=await hpSign(id,key,sigData(),x);if(r){toast(key==='fin_sup'?'✅ Hoja verificada y cerrada':'✍️ Firma registrada');hpOpen(id,key==='fin_tec'||key==='fin_sup'?'cie':key==='ini_sup'?'eje':'prog')}}finally{hpBusy=false}
 }
 function hpReturnDlg(id){show(`<h3 class="font-bold text-lg">↩️ Devolver a ejecución</h3><p class="text-xs text-slate-400">El técnico deberá corregir y volver a culminar.</p><form onsubmit="hpReturnGo(event,'${id}')" class="space-y-3 mt-3"><label class="block text-xs text-slate-400 font-semibold">Motivo *<textarea class="inp mt-1 font-normal" name="m" rows="3" maxlength="500" required></textarea></label>${btns(`hpOpen('${id}','cie')`,'Devolver')}</form>`)}
 async function hpReturnGo(ev,id){ev.preventDefault();const r=await hpReturn(id,new FormData(ev.target).get('m'));if(r)toast('↩️ Devuelta a ejecución');hpOpen(id,'eje')}

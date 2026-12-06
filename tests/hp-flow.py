@@ -1,6 +1,6 @@
 import asyncio, http.server, threading, functools, sys, json
 from playwright.async_api import async_playwright
-ROOT='/home/claude/mantify'
+ROOT=__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 class Q(http.server.SimpleHTTPRequestHandler):
   def log_message(self,*a):pass
 h=functools.partial(Q,directory=ROOT)
@@ -44,25 +44,17 @@ async def main():
     r2=await ev("hpCreate("+H("modo:'BANDEJA',supUid:'',supName:'',supAcepto:false,status:'PENDIENTE_ASIGNACION'")+").then(h=>h.id)")
     chk('correlativo distinto',r2!=hid and r2>hid,(hid,r2))
     chk('técnico no puede asumir', (await ev("isSup()"))==False)
-    # 2 dos supervisores compiten: el 1° toma, el 2° es rechazado
-    await as_('s1'); await ev(f"hpClaim('{hid}')")
-    st=await ev(f"hpById('{hid}')"); chk('sup1 asume -> PENDIENTE_PROGRAMACION',st['status']=='PENDIENTE_PROGRAMACION' and st['supUid']=='s1',st['status'])
-    await as_('s2'); await ev(f"hpClaim('{hid}')")
-    st=await ev(f"hpById('{hid}')"); chk('sup2 no puede quitársela',st['supUid']=='s1')
-    # hoja 2: asignada a s1 modo SUP directa por jefe
+    # 2 asumir + programar + firmar en un solo paso (sin firma del técnico)
     await as_('s1')
-    # 3 programación
-    bad=await ev(f"hpSaveProg('{hid}',{{tecs:[],fecha:'2026-11-30',turno:'DIA'}}).then(()=>hpById('{hid}').status)")
-    chk('programar sin técnico no avanza',bad=='PENDIENTE_PROGRAMACION',bad)
-    await ev(f"hpSaveProg('{hid}',{{tecs:[{{uid:'t1',name:'Tec Uno'}},{{uid:'t1',name:'Tec Uno'}}],fecha:'2026-11-30',turno:'DIA'}})")
-    st=await ev(f"hpById('{hid}')"); chk('programada -> ASIGNADA, técnicos sin duplicar',st['status']=='ASIGNADA' and len(st['tecs'])==1,st['status'])
-    # 4 firmas inicio: orden sup luego tec; estado intermedio
-    await as_('t2'); await ev(f"hpSign('{hid}','ini_tec',{SIG})")
-    chk('técnico no asignado no firma',(await ev(f"hpById('{hid}').firmas.ini_tec"))is None or not await ev(f"!!hpById('{hid}').firmas.ini_tec"))
-    await as_('s1'); await ev(f"hpSign('{hid}','ini_sup',{SIG})")
-    st=await ev(f"hpById('{hid}')"); chk('1 firma -> PENDIENTE_INICIO',st['status']=='PENDIENTE_INICIO',st['status'])
-    await as_('t1'); await ev(f"hpSign('{hid}','ini_tec',{SIG})")
-    st=await ev(f"hpById('{hid}')"); chk('2 firmas -> EN_EJECUCION',st['status']=='EN_EJECUCION' and st['inicioReal'],st['status'])
+    bad=await ev(f"hpAsumirProg('{hid}',{{tecs:[],fecha:'2026-11-30',turno:'DIA'}},{SIG}).then(()=>hpById('{hid}').status)")
+    chk('asumir sin técnico no avanza',bad=='PENDIENTE_ASIGNACION',bad)
+    await ev(f"hpAsumirProg('{hid}',{{tecs:[{{uid:'t1',name:'Tec Uno'}},{{uid:'t1',name:'Tec Uno'}}],fecha:'2026-11-30',turno:'DIA'}},{SIG})")
+    st=await ev(f"hpById('{hid}')"); chk('sup1 asume y programa -> EN_EJECUCION, técnicos sin duplicar',st['status']=='EN_EJECUCION' and st['supUid']=='s1' and len(st['tecs'])==1 and st['inicioReal'],st['status'])
+    chk('firma del supervisor autoriza el inicio; el técnico no firma',await ev(f"!!hpById('{hid}').firmas.ini_sup && !hpById('{hid}').firmas.ini_tec"))
+    await as_('s2'); await ev(f"hpAsumirProg('{hid}',{{tecs:[{{uid:'t2',name:'Tec Dos'}}],fecha:'2026-12-01',turno:'DIA'}},{SIG})")
+    st=await ev(f"hpById('{hid}')"); chk('sup2 no puede quitársela',st['supUid']=='s1')
+    await as_('t1'); await ev(f"hpAsumirProg('{r2}',{{tecs:[{{uid:'t1',name:'Tec Uno'}}],fecha:'2026-12-01',turno:'DIA'}},{SIG})")
+    chk('técnico no puede asumir',(await ev(f"hpById('{r2}').status"))=='PENDIENTE_ASIGNACION')
     # 5 actividades
     await ev(f"hpSaveAct('{hid}',{{id:'a1',desc:'Drenar aceite',estado:'EJECUTADA',ini:'2026-11-30T08:10',fin:'2026-11-30T09:00',resp:{{uid:'t1',name:'Tec Uno'}},obs:'ok'}})")
     chk('act sin justificar NO_EJECUTADA rechazada',await ev(f"hpSaveAct('{hid}',{{id:'a9',desc:'x',estado:'NO_EJECUTADA'}})")==False)
@@ -96,13 +88,12 @@ async def main():
     await ev(f"hpSign('{hid}','fin_tec',{SIG},{{cierre:{{fecha:'2026-11-30',hora:'22:30',horom:1003,obs:'listo'}}}})")
     st=await ev(f"hpById('{hid}')"); chk('técnico culmina -> PENDIENTE_VERIFICACION',st['status']=='PENDIENTE_VERIFICACION',st['status'])
     await as_('s2'); await ev(f"hpSign('{hid}','fin_sup',{SIG},{{verifOk:true,obs:'ok'}})")
-    st=await ev(f"hpById('{hid}')"); chk('verifica -> FINALIZADA',st['status']=='FINALIZADA',st['status'])
-    await ev(f"hpCerrar('{hid}')")
+    st=await ev(f"hpById('{hid}')"); chk('verificar y cerrar en una firma -> CERRADA con fecha y responsable',st['status']=='CERRADA' and st['cerradaAt'] and st['cerradaPor'],st['status'])
     st=await ev(f"hpById('{hid}')"); chk('cierra -> CERRADA con fecha',st['status']=='CERRADA' and st['cerradaAt'],st['status'])
     await ev(f"hpSaveAct('{hid}',{{id:'a1',desc:'cambio',estado:'EJECUTADA',ini:'2026-11-30T08:10',fin:'2026-11-30T09:00'}})")
     chk('hoja cerrada no admite cambios',(await ev(f"hpById('{hid}').acts.a1.desc"))=='Drenar aceite')
-    nf=await ev("hpLsGet('hp_firmas').length"); chk('firmas guardadas (4 inicio/cierre + 2 relevo)=6',nf==6,nf)
-    na=await ev("hpLsGet('hp_audit').length"); chk('auditoría registrada',na>=18,na)
+    nf=await ev("hpLsGet('hp_firmas').length"); chk('firmas guardadas (3 inicio/cierre + 2 relevo)=5',nf==5,nf)
+    na=await ev("hpLsGet('hp_audit').length"); chk('auditoría registrada',na>=14,na)
     # anulación: solo jefe
     await as_('s1'); await ev(f"hpAnular('{r2}','x')"); chk('supervisor común no anula',(await ev(f"hpById('{r2}').status"))=='PENDIENTE_ASIGNACION')
     await as_('j1'); await ev(f"hpAnular('{r2}','Duplicada')"); chk('jefe anula',(await ev(f"hpById('{r2}').status"))=='ANULADA')

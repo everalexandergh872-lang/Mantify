@@ -25,7 +25,7 @@ const HP_ST={
   PENDIENTE_INICIO:{l:'Pendiente de inicio',c:'#38bdf8',i:'✍️',d:'Falta alguna firma de inicio'},
   EN_EJECUCION:{l:'En ejecución',c:'#10b981',i:'🛠️',d:'Trabajos en curso'},
   EN_RELEVO:{l:'En relevo de guardia',c:'#a78bfa',i:'🔄',d:'Esperando que el supervisor entrante reciba el relevo'},
-  PENDIENTE_VERIFICACION:{l:'Pendiente de verificación',c:'#c084fc',i:'🔍',d:'El supervisor debe verificar y firmar el cierre'},
+  PENDIENTE_VERIFICACION:{l:'Pendiente de verificación',c:'#c084fc',i:'🔍',d:'El supervisor debe verificar y cerrar con su firma'},
   FINALIZADA:{l:'Finalizada',c:'#2dd4bf',i:'🏁',d:'Verificada y firmada; falta cerrar la hoja'},
   CERRADA:{l:'Cerrada',c:'#22c55e',i:'✅',d:'Hoja cerrada'},
   ANULADA:{l:'Anulada',c:'#64748b',i:'🚫',d:'Hoja anulada'}
@@ -164,7 +164,7 @@ const hpAu=(acc,det,x)=>({id:uid('u'),acc,det:String(det||''),...(x||{})});
 function hpPreStatus(h){
   if(!h.supUid||!h.supAcepto)return 'PENDIENTE_ASIGNACION';
   if(!((h.tecs||[]).length&&h.fechaProg&&h.turno))return 'PENDIENTE_PROGRAMACION';
-  const f=h.firmas||{};return (f.ini_tec||f.ini_sup)?'PENDIENTE_INICIO':'ASIGNADA';
+  return 'ASIGNADA'; // el inicio lo autoriza la firma del supervisor; el técnico ya no firma
 }
 // requisitos para poder firmar el inicio de la actividad
 function hpStartErrors(h){
@@ -222,6 +222,35 @@ async function hpClaim(id){
       audit:hpAu(h.supUid?'ACEPTA':'ASUME',(h.supUid?'Aceptó la responsabilidad de la hoja':'Asumió la hoja desde la bandeja general')+' · '+me.name)};
   }));
 }
+// Asume (o acepta) la hoja y la programa en UN solo paso: la firma del supervisor autoriza el inicio y la hoja pasa a EN EJECUCIÓN
+async function hpAsumirProg(id,d,sigData){
+  return hpRun(hpTx(id,h=>{
+    if(!isSup())throw hpErr('Solo un supervisor o el jefe de mantenimiento puede asumir una hoja.');
+    if(h.status!=='PENDIENTE_ASIGNACION')throw hpErr('La hoja ya no está pendiente de asignación (estado actual: '+(HP_ST[h.status]||{}).l+').');
+    if(h.supUid&&h.supUid!==me.uid&&!hpJefe())throw hpErr('Esta hoja ya está asignada a '+(h.supName||'otro supervisor')+'. Solo el jefe de mantenimiento puede reasignarla.');
+    const seen=new Set(),tecs=(d.tecs||[]).filter(t=>t&&t.uid&&!seen.has(t.uid)&&seen.add(t.uid));
+    if(!tecs.length)throw hpErr('Designa al menos un técnico responsable.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha||''))throw hpErr('Indica la fecha de ejecución.');
+    if(!['DIA','NOCHE'].includes(d.turno))throw hpErr('Indica el turno de ejecución.');
+    const now=Date.now(),nw=hpNow(),n={...h,supUid:me.uid,supName:me.name,supPos:me.position||'',supAcepto:true,tecs,fechaProg:d.fecha,turno:d.turno};
+    const e=hpStartErrors(n);if(e.length)throw hpErr(e[0]);
+    const fid=id+'__ini_sup__'+now;
+    return{patch:{supUid:me.uid,supName:me.name,supPos:me.position||'',supAcepto:true,supAt:now,tecs,fechaProg:d.fecha,turno:d.turno,obsSup:String(d.obs||'').trim(),
+        'firmas.ini_sup':{uid:me.uid,name:me.name,pos:me.position||'',role:hpRole(),at:now,fid},inicioReal:{at:now,fecha:nw.fecha,hora:nw.hora},status:'EN_EJECUCION'},
+      audit:hpAu('ASUME_PROGRAMA',(h.supUid?'Aceptó':'Asumió')+' la hoja, programó '+hpDT(d.fecha)+' · turno '+d.turno+' · técnico(s): '+tecs.map(t=>t.name).join(', ')+' y firmó la autorización: la hoja pasa a EN EJECUCIÓN · '+me.name,{firma:'ini_sup'}),
+      extra:[{col:'hp_firmas',data:clean({id:fid,hojaId:h.id,num:h.num,key:'ini_sup',uid:me.uid,name:me.name,pos:me.position||'',role:hpRole(),ts:now,data:sigData})}]};
+  }));
+}
+// Hojas antiguas que ya tienen la autorización del supervisor pero seguían esperando al técnico: se inician sin más firmas
+async function hpIniciar(id){
+  return hpRun(hpTx(id,h=>{
+    if(!(hpSupAct(h)||hpIsTec(h)))throw hpErr('Solo el supervisor o el técnico asignado pueden iniciar la hoja.');
+    if(!['ASIGNADA','PENDIENTE_INICIO'].includes(h.status))throw hpErr('La hoja no está lista para iniciar.');
+    if(!(h.firmas||{}).ini_sup)throw hpErr('Falta la firma de autorización del supervisor.');
+    const e=hpStartErrors(h);if(e.length)throw hpErr(e[0]);const nw=hpNow();
+    return{patch:{status:'EN_EJECUCION',inicioReal:{at:Date.now(),fecha:nw.fecha,hora:nw.hora}},audit:hpAu('INICIA','Inició la ejecución (autorizada por el supervisor) · '+me.name)};
+  }));
+}
 // El supervisor devuelve la hoja a la bandeja general (solo antes de iniciar)
 async function hpRelease(id,motivo){
   return hpRun(hpTx(id,h=>{
@@ -260,6 +289,11 @@ async function hpSaveProg(id,d){
 // Firma: guarda la imagen en hp_firmas (inmutable) y el dato en la hoja, dentro de la misma transacción
 async function hpSign(id,key,sigData,x){
   x=x||{};
+  const r=await hpSignTx(id,key,sigData,x);
+  if(r&&key==='fin_sup')await hpAfterClose(id); // verificar y cerrar es una sola firma
+  return r;
+}
+async function hpSignTx(id,key,sigData,x){
   return hpRun(hpTx(id,h=>{
     const f=h.firmas||{},now=Date.now(),me_={uid:me.uid,name:me.name,pos:me.position||'',role:hpRole(),at:now};
     const need=(ok,m)=>{if(!ok)throw hpErr(m)};
@@ -284,13 +318,13 @@ async function hpSign(id,key,sigData,x){
     }else if(key==='fin_sup'){
       need(hpSupAct(h),'Solo el supervisor responsable (o el jefe) puede firmar la verificación.');need(h.status==='PENDIENTE_VERIFICACION','La hoja no está pendiente de verificación.');
       need(x.verifOk,'Confirma que verificaste las actividades y revisaste las evidencias fotográficas.');need(!f.fin_sup,'La firma de verificación ya fue registrada.');
-      patch.verif={obs:String(x.obs||'').trim(),uid:me.uid,name:me.name,at:now};st='FINALIZADA';det='Verificó las actividades y evidencias y firmó el cierre';
+      patch.verif={obs:String(x.obs||'').trim(),uid:me.uid,name:me.name,at:now};patch.cerradaAt=now;patch.cerradaPor=me.name;st='CERRADA';det='Verificó las actividades y evidencias, firmó y cerró la hoja';
     }else throw hpErr('Firma no válida.');
     const fid=id+'__'+key+'__'+now;
     patch['firmas.'+key]={...me_,fid};
     if(['ini_tec','ini_sup'].includes(key)){
-      const both=(key==='ini_tec'?true:!!f.ini_tec)&&(key==='ini_sup'?true:!!f.ini_sup);
-      st=both?'EN_EJECUCION':'PENDIENTE_INICIO';if(both){patch.inicioReal={at:now,fecha:hpNow().fecha,hora:hpNow().hora};det+=' · ambas firmas completas: la hoja pasa a EN EJECUCIÓN'}
+      const go=key==='ini_sup'||!!f.ini_sup; // basta la autorización del supervisor
+      st=go?'EN_EJECUCION':'PENDIENTE_INICIO';if(go){patch.inicioReal={at:now,fecha:hpNow().fecha,hora:hpNow().hora};det+=' · la hoja pasa a EN EJECUCIÓN'}
     }
     patch.status=st;
     return{patch,audit:hpAu('FIRMA_'+key.toUpperCase(),det+' · '+me.name,{firma:key}),
@@ -312,9 +346,12 @@ async function hpCerrar(id){
     const f=h.firmas||{};if(!f.fin_tec||!f.fin_sup)throw hpErr('Faltan firmas de cierre.');
     return{patch:{status:'CERRADA',cerradaAt:Date.now(),cerradaPor:me.name},audit:hpAu('CIERRA','Cerró la hoja de parada')};
   }));
-  // la hoja cerrada cierra el backlog o el preventivo de origen y genera su reporte
-  if(r){try{await bkOnHojaCerrada(id);await pmOnHojaCerrada(id)}catch(e){console.error(e);note('La hoja se cerró, pero no se pudo cerrar el backlog o preventivo vinculado: '+((e&&e.message)||e))}}
+  if(r)await hpAfterClose(id);
   return r;
+}
+// la hoja cerrada cierra el backlog o el preventivo de origen y genera su reporte
+async function hpAfterClose(id){
+  try{await bkOnHojaCerrada(id);await pmOnHojaCerrada(id)}catch(e){console.error(e);note('La hoja se cerró, pero no se pudo cerrar el backlog o preventivo vinculado: '+((e&&e.message)||e))}
 }
 // Eliminar una hoja de parada (solo el planner): borra la hoja con sus fotos, firmas y auditoría. No se puede deshacer.
 async function hpDelete(id){
@@ -474,16 +511,15 @@ function hpTodo(){
   hojas.forEach(h=>{
     if(!hpOpenSt(h))return;const f=h.firmas||{};
     if(isSup()){
-      if(h.status==='PENDIENTE_ASIGNACION'&&h.supUid===me.uid)add(h,'acepta','Te asignaron esta hoja: acepta la responsabilidad','Aceptar');
+      if(h.status==='PENDIENTE_ASIGNACION'&&h.supUid===me.uid)add(h,'acepta','Te asignaron esta hoja: acéptala y prográmala (técnico, fecha y turno)','Aceptar y programar');
       else if(h.status==='PENDIENTE_ASIGNACION'&&!h.supUid)add(h,'bandeja',hpJefe()?'Sin supervisor: asigna uno o publícala':'En la bandeja general: puedes asumirla','Ver');
       if(hpIsSup(h)&&h.status==='PENDIENTE_PROGRAMACION')add(h,'prog','Designa técnicos, fecha y turno','Programar');
-      if(hpIsSup(h)&&['ASIGNADA','PENDIENTE_INICIO'].includes(h.status)&&!f.ini_sup)add(h,'ini_sup','Firma la autorización de inicio','Firmar');
+      if(hpIsSup(h)&&['ASIGNADA','PENDIENTE_INICIO'].includes(h.status))add(h,'ini_sup',f.ini_sup?'Autorizada: inicia la ejecución':'Firma la autorización de inicio',f.ini_sup?'Iniciar':'Firmar');
       if(h.status==='EN_RELEVO'&&hpRels(h).some(r=>r.estado==='PENDIENTE'&&r.supSal.uid!==me.uid))add(h,'relevo','Relevo de guardia pendiente de recepción','Recibir');
-      if(hpIsSup(h)&&h.status==='PENDIENTE_VERIFICACION')add(h,'verif','Verifica las actividades y firma el cierre','Verificar');
+      if(hpIsSup(h)&&h.status==='PENDIENTE_VERIFICACION')add(h,'verif','Verifica las actividades y firma: la hoja se cierra con esa firma','Verificar y cerrar');
       if(hpIsSup(h)&&h.status==='FINALIZADA')add(h,'cierra','Finalizada: ciérrala','Cerrar');
     }
     if(hpIsTec(h)){
-      if(['ASIGNADA','PENDIENTE_INICIO'].includes(h.status)&&!f.ini_tec)add(h,'ini_tec','Te asignaron esta hoja: firma recepción y conformidad','Firmar');
       if(h.status==='EN_EJECUCION')add(h,'ejec','En ejecución: registra actividades y fotos','Registrar');
     }
     if(h.status==='BORRADOR'&&hpMine(h))add(h,'borrador','Borrador sin aperturar','Completar');
