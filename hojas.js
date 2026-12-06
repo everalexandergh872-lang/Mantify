@@ -488,7 +488,7 @@ function hpTodo(){
 }
 function hpBadge(){
   const n=hpTodo().filter(x=>!['ejec','borrador'].includes(x.k)).length;
-  const t=$('t-hp');if(t)t.innerHTML='<span class="ic">🛑'+(n?`<span class="bdg" style="border-width:1px;background:#d97706;color:#fff;border-color:#d97706;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Hojas de parada</span>';
+  const t=$('t-hp');if(t)t.innerHTML='<span class="ic">🛑'+(n?`<span class="bdg" style="border-width:1px;background:#d97706;color:#fff;border-color:#d97706;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl"><span class="m-hide">Hojas de parada</span><span class="m-only">Paradas</span></span>';
   return n;
 }
 function hpNotify(){
