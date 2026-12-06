@@ -150,6 +150,8 @@ async def main():
     chk('técnico en Cierre: ve validación y PDF (hoja cerrada), sin firmas ni verificación',('Validada y cerrada' in tc) and ('Previsualizar' in tc) and ('Firmas de conformidad' not in tc) and ('Verificación y cierre (supervisor)' not in tc),tc[:300])
     await as_('s2'); await ev(f"hpOpen('{hid}')")
     ts=await ev("[...document.querySelectorAll('#hpd .hp-s,#hpd .hp-tabs2 button')].map(b=>b.textContent.trim())")
+    await ev(f"hpTab='prog';hpDetail()");tps=await ev("document.querySelector('#hpd').innerText")
+    chk('supervisor: Asignación sin tarjeta de firmas de inicio','Firmas de inicio' not in tps,tps[:200])
     chk('supervisor no ve Historial',not any('Historial' in x for x in ts),ts)
     await as_('j1'); await ev(f"hpOpen('{hid}')")
     tj2=await ev("[...document.querySelectorAll('#hpd .hp-s,#hpd .hp-tabs2 button')].map(b=>b.textContent.trim())")
