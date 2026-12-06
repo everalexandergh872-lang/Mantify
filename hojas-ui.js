@@ -12,7 +12,7 @@ function hpTabsFor(h){
   return hpTabs.filter(([k])=>k==='res'||k==='prog'||k==='cie'
     ||(k==='eje'&&run)
     ||(k==='rel'&&(hpRels(h).length>0||(hpSupAct(h)&&['EN_EJECUCION','EN_RELEVO'].includes(h.status))))
-    ||(k==='his'&&hpRole()!=='tecnico'));
+    ||(k==='his'&&isAdmin())); // Historial y auditoría: solo planner / administrador
 }
 // apartado donde esta persona tiene algo pendiente en esta hoja (se marca con un punto)
 const HP_TODO_TAB={incomp:'cie',prog:'prog',ini_sup:'prog',ejec:'eje',relevo:'rel',verif:'cie',cierra:'cie'};

@@ -33,7 +33,7 @@ async def main():
       {uid:'j1',name:'Jefe Mtto',role:'supervisor',position:'Jefe de Mantenimiento',active:true}]})()""")
     U={'t1':"{uid:'t1',name:'Tec Uno',role:'tecnico',position:'Mecánico'}",'t2':"{uid:'t2',name:'Tec Dos',role:'tecnico',position:'Mecánico'}",
        's1':"{uid:'s1',name:'Sup Uno',role:'supervisor',position:'Supervisor'}",'s2':"{uid:'s2',name:'Sup Dos',role:'supervisor',position:'Supervisor'}",
-       'j1':"{uid:'j1',name:'Jefe Mtto',role:'supervisor',position:'Jefe de Mantenimiento'}"}
+       'j1':"{uid:'j1',name:'Jefe Mtto',role:'supervisor',position:'Jefe de Mantenimiento'}",'a1':"{uid:'a1',name:'Planner',role:'admin',position:'Planner'}"}
     async def as_(u): await ev("me="+U[u]+";hpUnwatch();render()")
     SIG="'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='"
     H=lambda extra='': "({fleetId:'f1',equipoCod:'CAT-D8-01',flota:'TRACTOR',proveedor:'',area:'Taller',componente:'Motor',resp:'EMPRESA',turnoAp:'DIA',prioridad:'ALTA',fecha:'2026-11-30',hora:'08:00',horom:1000,motivo:'MCI',motOtro:'',sintoma:'Fuga de aceite',sistemas:['MOTOR'],sisOtro:'',descripcion:'Cambio de sello',recs:['Revisar torque'],obs:'',acts:{a1:{id:'a1',n:1,desc:'Drenar aceite',estado:'PENDIENTE'},a2:{id:'a2',n:2,desc:'Cambiar sello',estado:'PENDIENTE'}},tecs:[],firmas:{},relevos:{},"+extra+"})"
@@ -145,7 +145,13 @@ async def main():
     chk('técnico en Cierre: ve validación y PDF (hoja cerrada), sin firmas ni verificación',('Validada y cerrada' in tc) and ('Previsualizar' in tc) and ('Firmas de conformidad' not in tc) and ('Verificación y cierre (supervisor)' not in tc),tc[:300])
     await as_('s2'); await ev(f"hpOpen('{hid}')")
     ts=await ev("[...document.querySelectorAll('#hpd .hp-s,#hpd .hp-tabs2 button')].map(b=>b.textContent.trim())")
-    chk('supervisor ve Historial',any('Historial' in x for x in ts),ts)
+    chk('supervisor no ve Historial',not any('Historial' in x for x in ts),ts)
+    await as_('j1'); await ev(f"hpOpen('{hid}')")
+    tj2=await ev("[...document.querySelectorAll('#hpd .hp-s,#hpd .hp-tabs2 button')].map(b=>b.textContent.trim())")
+    chk('jefe de mantenimiento (supervisor) no ve Historial',not any('Historial' in x for x in tj2),tj2)
+    await as_('a1'); await ev(f"hpOpen('{hid}')")
+    ta=await ev("[...document.querySelectorAll('#hpd .hp-s,#hpd .hp-tabs2 button')].map(b=>b.textContent.trim())")
+    chk('planner / administrador ve Historial',any('Historial' in x for x in ta),ta)
     await ev("hide()")
     await as_('s2'); await ev(f"hpTab='eje';hpOpen('{hid}','eje')");te=await ev("document.querySelector('#hpd').innerText")
     chk('ejecución sin fotos del después','DESPUÉS' not in te.upper() and 'Foto' in te and 'Avance de actividades' in te,te[:200])
