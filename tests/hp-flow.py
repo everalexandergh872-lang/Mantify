@@ -132,6 +132,7 @@ async def main():
     chk('jefe revisa y desaparece la alerta de esa hoja',not await ev("hpTodo().some(x=>x.k==='incomp'&&x.h.id==='"+h2+"')"))
     await as_('j1'); await ev(f"hpOpen('{h2}','cie')"); tcj=(await ev("document.querySelector('#hpd').innerText")).lower()
     chk('jefe ve actividades sin completar con su motivo y el análisis',('actividades sin completar' in tcj) and ('falta repuesto' in tcj) and ('estado final del equipo' in tcj) and ('revisado por' in tcj),tcj[:300])
+    chk('Cierre (jefe): resumen con contadores y lista de actividades',all(x in tcj for x in ['resumen del trabajo realizado','realizadas','no realizadas','avance','motivo: falta repuesto']),tcj[:400])
     blk=await ev(f"hpAnBlock(hpById('{h2}'),{{}},'t')"); chk('bloque de análisis con causa, acción, pruebas y estado final',all(x in blk for x in ['Causa raíz *','Acción realizada','Pruebas y verificación','Estado final del equipo *']))
     await ev("hide()")
     # apartados del detalle según perfil
