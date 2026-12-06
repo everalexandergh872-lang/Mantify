@@ -138,6 +138,10 @@ async def main():
     chk('jefe ve actividades sin completar con su motivo y el análisis',('actividades sin completar' in tcj) and ('falta repuesto' in tcj) and ('estado final del equipo' in tcj) and ('revisado por' in tcj),tcj[:300])
     chk('Cierre (jefe): sin tarjeta de firmas',('firmas de conformidad' not in tcj),tcj[:200])
     chk('Cierre (jefe): resumen con contadores y lista de actividades',all(x in tcj for x in ['resumen del trabajo realizado','realizadas','no realizadas','avance','motivo: falta repuesto']),tcj[:400])
+    await ev(f"hpOpen('{h2}','res')");tbk=await ev("document.querySelector('#hpd').innerText")
+    chk('hoja de backlog: botón para ver el PDF del backlog','Ver PDF del backlog' in tbk,tbk[:200])
+    await ev(f"hpBkPdf('{h2}')");await pg.wait_for_timeout(2500);tbk2=await ev("document.getElementById('modal').innerText")
+    chk('PDF del backlog: vista previa y volver a la hoja',('Volver a la hoja' in tbk2) and ('Visualizar' in tbk2),tbk2[:200])
     blk=await ev(f"hpAnBlock(hpById('{h2}'),{{}},'t')"); chk('bloque de análisis con causa, acción, pruebas y estado final',all(x in blk for x in ['Causa raíz *','Acción realizada','Pruebas y verificación','Estado final del equipo *']))
     await ev("hide()")
     # apartados del detalle según perfil

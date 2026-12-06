@@ -358,6 +358,16 @@ function hpDetail(keep){
 }
 const hpSigCard=(h,k,title)=>{const meta=(h.firmas||{})[k],img=meta?hpSigImg(hpD.firmas,meta):'';
   return `<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 hp-sig"><p class="text-[11px] text-slate-400 font-semibold">${title}</p>${meta?`${img?`<img src="${esc(img)}" alt="Firma de ${esc(meta.name)}" class="mt-1">`:'<p class="text-xs text-slate-500 mt-1">Cargando firma…</p>'}<p class="text-xs mt-1"><b>${esc(meta.name)}</b>${meta.pos?' · '+esc(meta.pos):''}</p><p class="text-[11px] text-slate-400">${hpTs(meta.at)}</p>${meta.por?`<p class="text-[11px] text-slate-500">Registrada por ${esc(meta.por)}</p>`:''}`:`<p class="text-xs text-amber-400 mt-2">⏳ Pendiente de firma</p>`}</div>`};
+const hpBkOf=h=>h&&h.bkId?(typeof backlogs!=='undefined'?backlogs.find(x=>x.id===h.bkId):null)||null:null; // backlog del que nació la hoja
+// Previsualiza el PDF del backlog de origen y permite volver a la hoja (informativo)
+async function hpBkPdf(id){
+  const h=hpById(id),b=hpBkOf(h);if(!b)return note('No se encontró el backlog de origen de esta hoja.');
+  const prev=window.fileOut;
+  window.fileOut=(blob,name,title)=>{window.fileOut=prev;const url=URL.createObjectURL(blob);
+    show(`<h3 class="font-bold text-emerald-400 mb-1">${title}</h3><p class="text-xs text-slate-400 mb-1">${esc(name)}</p><p class="text-xs text-slate-500 mb-3">Backlog de origen de la hoja ${esc(h.num)} (informativo).</p>${pdfBtns({blob,name,url})}
+    <div class="flex justify-end mt-3"><button type="button" onclick="hpOpen('${id}')" class="btn bg-slate-800 border border-slate-600">Volver a la hoja</button></div>`)};
+  try{await makePdfBk(b.id)}catch(e){console.error(e);note('No se pudo generar el PDF del backlog.')}finally{window.fileOut=prev}
+}
 function hpTabRes(h){
   const a=h.apertura||{},acts=hpActs(h);
   return `<div class="dcard"><div class="igrid">${hpI('Código / N° parada',esc(h.num))}${hpI('Equipo',esc(h.equipoCod))}${hpI('Flota',esc(h.flota))}${hpI('Proveedor',esc(h.proveedor))}
@@ -365,7 +375,7 @@ function hpTabRes(h){
    ${hpI('Motivo de parada',esc(HP_MOT_L(h.motivo)+(h.motOtro?' - '+h.motOtro:'')))}${hpI('Síntoma',esc(h.sintoma))}${hpI('Prioridad',esc(h.prioridad))}${hpI('Área de trabajo',esc(h.area))}${hpI('Sistema / componente',esc(h.componente))}
    ${hpI('Sistemas',esc((h.sistemas||[]).map(s=>s==='OTRO'&&h.sisOtro?'OTRO: '+h.sisOtro:s).join(', ')))}${hpI('Abierta por',esc(a.name||'')+(a.role?' ('+hpRoleL(a.role)+')':''))}${hpI('Apertura',hpTs(a.at))}
    ${hpI('Supervisor responsable',h.supUid?esc(h.supName)+(!h.supAcepto?' (sin aceptar)':''):'Libre · sin asumir')}${hpI('Técnico(s)',esc(hpTecs(h)))}${hpI('Fecha / turno asignado',h.fechaProg?fmtD(h.fechaProg)+' · '+esc(h.turno||''):'')}${hpI('Estado',hpStBadge(h.status))}${hpCloseBy(h)?hpI('Cerrada por',esc(hpCloseBy(h))):''}${hpCloseParts(h).length?hpI('Cierre',hpTs((hpCloseParts(h).slice(-1)[0]||{}).at)):''}</div></div>
-  <div class="dcard"><p class="ilab">Descripción de la actividad o intervención</p><p class="text-sm whitespace-pre-wrap">${esc(h.descripcion||'—')}</p>${h.obs?`<p class="ilab mt-3">Observaciones generales</p><p class="text-sm whitespace-pre-wrap">${esc(h.obs)}</p>`:''}${h.obsSup?`<p class="ilab mt-3">Observaciones del supervisor</p><p class="text-sm whitespace-pre-wrap">${esc(h.obsSup)}</p>`:''}</div>
+  <div class="dcard"><p class="ilab">Descripción de la actividad o intervención</p><p class="text-sm whitespace-pre-wrap">${esc(h.descripcion||'—')}</p>${hpBkOf(h)?`<div class="mt-3">${hpBt('📄 Ver PDF del backlog '+esc(h.bkNum||bkNo(hpBkOf(h))),`hpBkPdf('${h.id}')`)}<p class="text-xs text-slate-500 mt-1">Solo informativo: para tener una idea general de la falla reportada.</p></div>`:''}${h.obs?`<p class="ilab mt-3">Observaciones generales</p><p class="text-sm whitespace-pre-wrap">${esc(h.obs)}</p>`:''}${h.obsSup?`<p class="ilab mt-3">Observaciones del supervisor</p><p class="text-sm whitespace-pre-wrap">${esc(h.obsSup)}</p>`:''}</div>
   <div class="dcard"><p class="ilab">Actividades (${acts.length})</p>${acts.length?`<ol class="mt-1" style="list-style:none;padding:0">${acts.map((x,i)=>`<li class="text-sm py-1 border-b border-slate-700 flex justify-between gap-2"><span><b class="mono">${hpNn(i+1)}</b> ${esc(x.desc)}${x.extra?' <span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">añadida en ejecución</span>':''}</span>${hpAeB(x.estado||'PENDIENTE')}</li>`).join('')}</ol>`:'<p class="text-sm text-slate-500">Sin actividades.</p>'}
    ${(h.recs||[]).length?`<p class="ilab mt-3">Recomendaciones técnicas</p><ol class="mt-1" style="list-style:decimal;padding-left:1.2rem">${h.recs.map(r=>`<li class="text-sm">${esc(r)}</li>`).join('')}</ol>`:''}</div>
   <div class="flex gap-2 flex-wrap mt-3">${hpCanEdit(h)?hpBt('✏️ Editar datos',`hpForm('${h.id}')`):''}${hpCanDelete(h)?hpBt('🗑️ Eliminar hoja',`hpDeleteAsk('${h.id}')`,'bg-red-500/20 text-red-400'):''}${hpJefe()&&!hpCanEdit(h)&&h.status!=='ANULADA'?hpBt('🔐 Modificación especial',`hpForm('${h.id}',{special:1})`):''}${hpCanAnular(h)?hpBt('🚫 Anular',`hpAnularDlg('${h.id}')`,'bg-red-500/20 text-red-400'):''}</div>`;
