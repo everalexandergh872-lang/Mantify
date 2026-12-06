@@ -263,7 +263,7 @@ function openBack(id){
      <p class="text-xs text-slate-400 font-semibold">Recursos humanos (cantidad)</p><div class="g3">${BK_HR.map(k=>field('rh_'+k,k,rh[k]??'','min="0" step="1" inputmode="numeric"','number')).join('')}</div>
      <p class="text-xs text-slate-400 font-semibold">Equipos de soporte</p>${fxOpts('eqSop',BK_EQS,eqS,'checkbox')}${field('eqOtros','Otros equipos de soporte',b.eqOtros||'')}`)}
    ${fsec(5,'Solicitud de partes',`<div id="rw-bkparts"></div>`)}
-   ${phxBox('bkf','Referencias, fotos y anexos (opcional, hasta 6)',b.photosBefore,b.conFotos!=null?b.conFotos:!!(b.photosBefore||[]).length,true)}
+   ${phxBox('bkf','Referencias, fotos y anexos (opcional, hasta 6)',(b.photosBefore||[]).map((src,i)=>({src,et:'ANTES',d:(b.photosBeforeDesc||[])[i]||''})),b.conFotos!=null?b.conFotos:!!(b.photosBefore||[]).length,true,true)}
    ${fsec(6,'Firma y V°B°',`${bkSupSel(b)}${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por».</p>`)}
    ${bkHpBox(b)}
    <p id="bk-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',id?'Guardar cambios':'Registrar backlog')}</form>`,'48rem');
@@ -301,7 +301,7 @@ async function saveBack(ev,id){
   const reqs=bkReqT.filter(r=>String(r.num).trim()||String(r.desc).trim()).map(r=>({...r,num:String(r.num).trim(),desc:String(r.desc).trim(),provider:String(r.provider).trim()}));
   if(reqs.some(r=>!r.num))return bad('Cada requerimiento necesita su N° (RQ, SOLPED u OS).');
   const rrhh={};BK_HR.forEach(k=>{const v=f['rh_'+k];if(v!==''&&v!=null&&Number(v)>0)rrhh[k]=Number(v)});
-  const fotOn=phxOn('bkf'),fotos=fotOn?phxGet('bkf').map(p=>p.src):[];
+  const fotOn=phxOn('bkf'),fotG=fotOn?phxGet('bkf'):[],fotos=fotG.map(p=>p.src),fotosD=fotG.map(p=>p.d);
   const n={photosAfter:[],closeDate:'',closeTech:'',closeNotes:'',...old,
     id:id||'BKL-'+Date.now().toString().slice(-7),fleetId:f.fleetId,observationDate:f.observationDate,detectedBy:(f.detectedBy||'').trim(),source:(f.source||'').trim(),hoursAt:f.hoursAt===''?'':Number(f.hoursAt),
     ubic:(f.ubic||'').trim(),proyecto:(f.proyecto||'').trim(),lugarInsp:(f.lugarInsp||'').trim(),respons:f.respons||'EMPRESA',
@@ -309,7 +309,7 @@ async function saveBack(ev,id){
     description:f.description.trim(),actividad:(f.actividad||'').trim(),obsRec:(f.obsRec||'').trim(),
     criticality:f.criticality||'P2',workType:f.workType||BK_TYPE[0],evento:f.evento||'',condicion:f.condicion||'',needsStop:/parada|detenido|taller/i.test(f.condicion||''),
     durH:f.durH===''?'':Number(f.durH),hh:f.hh===''?'':Number(f.hh),lugarEj:f.lugarEj||'Site',rrhh,eqSop:F.querySelectorAll('input[name=eqSop]:checked').length?[...F.querySelectorAll('input[name=eqSop]:checked')].map(x=>x.value):[],eqOtros:(f.eqOtros||'').trim(),
-    parts:rwGet('bkparts'),rqMain:old.rqMain||(reqs[0]||{}).num||'',scheduledDate:old.scheduledDate||'',cost:Number(old.cost||0),reqs,conFotos:fotOn,photosBefore:fotos,
+    parts:rwGet('bkparts'),rqMain:old.rqMain||(reqs[0]||{}).num||'',scheduledDate:old.scheduledDate||'',cost:Number(old.cost||0),reqs,conFotos:fotOn,photosBefore:fotos,photosBeforeDesc:fotosD,
     status:old.status||'REGISTRADO'};
   const a0=bkApr(old),need=!id||a0==='OBSERVADO';
   if(need&&!sig.drawn)return bad('Falta la firma del solicitante: escribe su nombre (si tiene firma registrada se carga sola) o firma en el recuadro.');
@@ -342,6 +342,7 @@ function bkDetail(id,keep){
   const e=eqOf(b.fleetId),v=bkVenc(b),open=bkOpen(b);
   const info=(l,x,c)=>`<div><p class="ilab">${l}</p><p class="${c||''}">${x}</p></div>`;
   const ph=a=>(a&&a.length)?a.map(s=>`<img src="${esc(s)}" class="w-24 h-24 object-cover rounded border border-slate-700">`).join(''):'<p class="text-xs text-slate-500">Sin fotos.</p>';
+  const phd=b=>(b.photosBefore&&b.photosBefore.length)?b.photosBefore.map((s,i)=>`<figure class="m-0" style="width:6rem"><img src="${esc(s)}" class="w-24 h-24 object-cover rounded border border-slate-700">${(b.photosBeforeDesc||[])[i]?`<figcaption class="text-[11px] text-slate-400 mt-1" style="word-break:break-word">${esc((b.photosBeforeDesc||[])[i])}</figcaption>`:''}</figure>`).join(''):'<p class="text-xs text-slate-500">Sin fotos.</p>';
   const moves=open?BK_OPEN.filter(k=>k!==b.status).map(k=>`<button type="button" onclick="bkMove('${b.id}','${k}')" class="mvb"><i style="background:${BK_ST[k].c}"></i>${BK_ST[k].l}</button>`).join(''):'';
   show(`<div id="bkd"><div class="flex justify-between items-center mb-2"><button type="button" onclick="hide();bkDetId=null" class="text-sm text-slate-400">← Volver</button><button type="button" onclick="hide();bkDetId=null" class="text-slate-400 text-xl">✕</button></div>
   <div class="dhero" style="--c:${(BK_ST[b.status]||{}).c||'#334155'}"><p class="mono text-sm text-slate-400">${esc(bkNo(b))}</p><h3 class="text-2xl font-extrabold leading-tight">${esc(b.component)}</h3><p class="text-slate-400">${esc(b.system)}</p>
@@ -362,7 +363,7 @@ function bkDetail(id,keep){
    <div class="dcard"><div class="flex justify-between items-center"><div><p class="font-semibold">Requerimientos de repuestos y servicios</p><p class="text-xs text-slate-400">Actualiza el estado de cada requerimiento</p></div>${open?`<button onclick="openBack('${b.id}')" class="btn bg-slate-700 !py-1">✏️ Editar</button>`:''}</div>
      ${(b.reqs||[]).length?(b.reqs||[]).map(r=>`<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 mt-2"><div class="flex justify-between gap-2 flex-wrap"><div class="min-w-0"><span class="text-xs font-bold ${r.type==='S'?'text-violet-300':'text-orange-300'}">${RQ_T[r.type]}</span> <b class="mono">${esc(r.num)}</b><p class="text-sm">${esc(r.desc||'')}${r.provider?' · <span class="text-slate-400">'+esc(r.provider)+'</span>':''}</p><p class="text-xs ${rqLate(r)?'text-red-400':'text-slate-400'}">Solicitado ${fmtD(r.reqDate)} · estimado ${fmtD(r.estDate)}${rqLate(r)?' ⚠':''}</p></div>
        <div class="rqst">${Object.keys(RQ_ST).map(k=>`<button type="button" ${open?`onclick="bkReqSet('${b.id}','${r.id}','${k}')"`:'disabled'} class="${r.st===k?'on':''}" style="--c:${RQ_ST[k].c}">${RQ_ST[k].l}</button>`).join('')}</div></div></div>`).join(''):'<p class="text-xs text-slate-500 mt-2">Sin requerimientos.</p>'}</div>
-   <div class="dcard"><p class="font-semibold">Fotos</p><p class="text-xs text-slate-400 mb-2">Referencias del backlog${bkAfter(b).length?' y evidencia del reporte':''}</p><div class="flex flex-wrap gap-2">${ph(b.photosBefore)}</div>${bkAfter(b).length?`<p class="ilab mt-3 mb-1">Reporte de mantenimiento</p><div class="flex flex-wrap gap-2">${ph(bkAfter(b))}</div>`:''}</div>
+   <div class="dcard"><p class="font-semibold">Fotos</p><p class="text-xs text-slate-400 mb-2">Referencias del backlog${bkAfter(b).length?' y evidencia del reporte':''}</p><div class="flex flex-wrap gap-2">${phd(b)}</div>${bkAfter(b).length?`<p class="ilab mt-3 mb-1">Reporte de mantenimiento</p><div class="flex flex-wrap gap-2">${ph(bkAfter(b))}</div>`:''}</div>
    ${bkClosed(b)?`<div class="dcard" style="border-color:rgba(16,185,129,.4)"><p class="font-semibold text-emerald-400">Reporte de cierre</p><p class="text-sm mt-1">${fmtD(b.closeDate)} · ${esc(b.closeTech)}${b.closePos?' ('+esc(b.closePos)+')':''}${b.closeHours!=null&&b.closeHours!==''?' · Horómetro '+fmtH(b.closeHours):''}${b.downtimeH?' · '+esc(b.downtimeH)+' h fuera de servicio':''}</p>${b.closeNotes?`<p class="text-sm text-slate-300 mt-1 whitespace-pre-line">${esc(b.closeNotes)}</p>`:''}
      ${b.supName?`<p class="text-sm mt-2"><b class="text-emerald-400">Validado:</b> ${esc(b.supName)}${b.supPos?' ('+esc(b.supPos)+')':''} · ${fmtD(b.supDate)}${b.supNotes?' · '+esc(b.supNotes):''}</p>`:'<p class="text-sm text-violet-300 mt-2">Pendiente de validación del supervisor.</p>'}
      <div class="flex gap-3 flex-wrap mt-2">${b.closeSignature?`<img src="${esc(b.closeSignature)}" style="height:4rem" class="bg-white rounded">`:''}${b.supSignature?`<img src="${esc(b.supSignature)}" style="height:4rem" class="bg-white rounded">`:''}</div></div>`:''}

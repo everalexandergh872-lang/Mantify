@@ -191,6 +191,19 @@ async def main():
     await pg.select_option('#bk-eq','f2'); chk('backlog: elige el equipo de la flota',await ev("document.querySelector('#modal select[name=fleetId]').value")=='f2')
     await ev("hide()"); await ev("openBackPre({code:'CAT-D8-01',component:'Sello'})"); await pg.wait_for_timeout(300)
     chk('backlog desde alerta: preselecciona flota y equipo',await ev("$('bk-flota').value")=='TRACTOR' and await ev("document.querySelector('#modal select[name=fleetId]').value")=='f1')
+    # fotos del backlog con descripción breve: formulario, detalle y PDF
+    PNG="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    await ev("hide()"); await ev("backlogs.find(b=>b.id==='bk1').photosBefore=['"+PNG+"'];backlogs.find(b=>b.id==='bk1').photosBeforeDesc=['Fuga en cañería principal'];backlogs.find(b=>b.id==='bk1').conFotos=true")
+    await ev("openBack('bk1')"); await pg.wait_for_timeout(500)
+    chk('backlog: cada foto tiene su descripción breve en el formulario',await ev("(document.querySelector('#phx-bkf input[placeholder^=\"Qué se observa\"]')||{}).value")=='Fuga en cañería principal')
+    await ev("hide()"); await ev("window.__fo=fileOut;window.fileOut=(b,n,t)=>{window.__blob=b};makePdfBk('bk1')"); await pg.wait_for_timeout(3500)
+    b64=await ev("(async()=>{const b=window.__blob;window.fileOut=window.__fo;if(!b)return '';const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)})()")
+    open('/tmp/bk_fotos.pdf','wb').write(__import__('base64').b64decode(b64 or ''))
+    import subprocess
+    try: ptxt=subprocess.run(['pdftotext','/tmp/bk_fotos.pdf','-'],capture_output=True,text=True,timeout=30).stdout
+    except Exception as e: ptxt='ERR '+str(e)
+    chk('PDF del backlog: la foto sale con su descripción',('FOTO 1' in ptxt) and ('Fuga en' in ptxt),ptxt[-300:])
+    await ev("hide()")
     print('SUMMARY',len(OK),'ok',len(BAD),'fail',BAD)
     print('PAGE ERRORS',[e for e in errs if 'ERR_FAILED' not in e and 'firebase' not in e])
     await b.close()

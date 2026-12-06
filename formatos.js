@@ -46,8 +46,8 @@ function rwRender(key){
 const rwGet=key=>!RW[key]?[]:RW[key].a.map(r=>{const o={};RW[key].cols.forEach(c=>o[c.k]=String(r[c.k]??'').trim());return o}).filter(o=>Object.values(o).some(Boolean));
 // Fotos con la condición "¿adjuntar fotos?" y, si aplica, etapa (ANTES / DURANTE / DESPUÉS) y descripción
 let PHX={};
-function phxBox(key,label,arr,on,noLbl){
-  PHX[key]={a:(arr||[]).map(p=>typeof p==='string'?{src:p,et:'ANTES',d:''}:{...p}),noLbl:!!noLbl};
+function phxBox(key,label,arr,on,noLbl,descOnly){ // descOnly: sin etapa, solo una descripción corta por foto
+  PHX[key]={a:(arr||[]).map(p=>typeof p==='string'?{src:p,et:'ANTES',d:''}:{...p}),noLbl:!!noLbl,descOnly:!!descOnly};
   return `<div class="fsec"><label class="flex items-center gap-2 font-semibold" style="cursor:pointer"><input type="checkbox" id="phx-on-${key}" ${on?'checked':''} onchange="$('phx-b-${key}').style.display=this.checked?'':'none'" style="width:22px;height:22px;accent-color:#f59e0b"> 📷 ${label}</label>
   <p class="text-[11px] text-slate-400 mt-1">Marca la casilla solo si quieres adjuntar fotos. Sin marcar, el documento sale sin panel fotográfico.</p>
   <div id="phx-b-${key}" style="display:${on?'':'none'}" class="mt-2 space-y-2"><input type="file" accept="image/*" multiple onchange="phxAdd(this,'${key}')"><div id="phx-${key}" class="phxg"></div></div></div>`;
@@ -55,7 +55,7 @@ function phxBox(key,label,arr,on,noLbl){
 function phxRender(key){
   const P=PHX[key],el=$('phx-'+key);if(!P||!el)return;
   el.innerHTML=P.a.map((p,i)=>`<div class="phxc"><div class="relative"><img src="${esc(p.src)}" alt="Foto ${i+1}"><button type="button" onclick="PHX['${key}'].a.splice(${i},1);phxRender('${key}')" class="absolute -top-1 -right-1 bg-red-600 rounded-full w-5 h-5 text-xs" aria-label="Quitar foto">×</button></div>
-    <p class="text-[11px] font-bold text-slate-400 mt-1">FOTO ${i+1}</p>${P.noLbl?'':`<select class="inp" onchange="PHX['${key}'].a[${i}].et=this.value">${FX_ET.map(x=>`<option ${x===p.et?'selected':''}>${x}</option>`).join('')}</select><input class="inp mt-1" placeholder="Qué se observa" maxlength="200" value="${esc(p.d||'')}" oninput="PHX['${key}'].a[${i}].d=this.value">`}</div>`).join('')||'<p class="text-xs text-slate-500">Sin fotos todavía.</p>';
+    <p class="text-[11px] font-bold text-slate-400 mt-1">FOTO ${i+1}</p>${P.descOnly?`<input class="inp mt-1" placeholder="Qué se observa (breve)" maxlength="120" aria-label="Descripción de la foto ${i+1}" value="${esc(p.d||'')}" oninput="PHX['${key}'].a[${i}].d=this.value">`:P.noLbl?'':`<select class="inp" onchange="PHX['${key}'].a[${i}].et=this.value">${FX_ET.map(x=>`<option ${x===p.et?'selected':''}>${x}</option>`).join('')}</select><input class="inp mt-1" placeholder="Qué se observa" maxlength="200" value="${esc(p.d||'')}" oninput="PHX['${key}'].a[${i}].d=this.value">`}</div>`).join('')||'<p class="text-xs text-slate-500">Sin fotos todavía.</p>';
 }
 async function phxAdd(inp,key){
   const P=PHX[key];if(!P)return;
@@ -609,9 +609,11 @@ function pdfKit(opt){
     y+=hH+bH+2*rH};
   // panel fotográfico: 2 columnas; si hay etiquetas, fila FOTO n | etapa | descripción
   K.photos=(list,lbl)=>{
-    const w=CW/2,ih=lbl?58:62,rh=lbl?5:0;
+    const dsc=lbl==='d',w=CW/2,ih=lbl?(dsc?56:58):62,rh=lbl?(dsc?8:5):0;
     for(let i=0;i<list.length;i+=2){K.need(ih+rh+.5);[0,1].forEach(j=>{const p=list[i+j],x=M+j*w;if(!p&&j)return;doc.setDrawColor(...PDFC.bd);doc.setLineWidth(.2);doc.rect(x,y,w,ih);if(p)fit(p.src||p,x+2,y+2,w-4,ih-4);
-      if(lbl){const yy=y+ih;doc.setFillColor(...PDFC.lab);doc.rect(x,yy,w*.16,rh,'FD');doc.rect(x+w*.16,yy,w*.2,rh);doc.rect(x+w*.36,yy,w*.64,rh);doc.setFont('helvetica','bold');doc.setFontSize(6.6);doc.setTextColor(...PDFC.tx);
+      if(lbl&&dsc){const yy=y+ih;doc.setFillColor(...PDFC.lab);doc.rect(x,yy,w*.16,rh,'FD');doc.rect(x+w*.16,yy,w*.84,rh);doc.setFont('helvetica','bold');doc.setFontSize(6.6);doc.setTextColor(...PDFC.tx);
+        doc.text('FOTO '+(i+j+1),x+w*.08,yy+rh/2+1,{align:'center'});if(p){doc.setFont('helvetica','normal');const L=doc.splitTextToSize(t(p.d||''),w*.84-2).slice(0,2);L.forEach((ln,k)=>doc.text(ln,x+w*.16+1,yy+(L.length>1?3.2+k*3:rh/2+1)))}}
+      else if(lbl){const yy=y+ih;doc.setFillColor(...PDFC.lab);doc.rect(x,yy,w*.16,rh,'FD');doc.rect(x+w*.16,yy,w*.2,rh);doc.rect(x+w*.36,yy,w*.64,rh);doc.setFont('helvetica','bold');doc.setFontSize(6.6);doc.setTextColor(...PDFC.tx);
         doc.text('FOTO '+(i+j+1),x+w*.08,yy+3.4,{align:'center'});if(p){doc.setFont('helvetica','normal');doc.text(t(p.et||''),x+w*.26,yy+3.4,{align:'center'});doc.text(doc.splitTextToSize(t(p.d||''),w*.64-2)[0]||'',x+w*.36+1,yy+3.4)}}});
       y+=ih+rh}};
   K.out=(name,ttl,ref)=>{const n=doc.getNumberOfPages();for(let p=1;p<=n;p++){doc.setPage(p);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(110,120,135);doc.text(t(ref+'  |  Página '+p+' de '+n),W/2,H-5,{align:'center'})}
@@ -627,8 +629,8 @@ async function makePdfBk(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;let K=null;
   const logo=await f40Logo().catch(()=>'');
   for(const s of [1,.94,.88,.82,.76,.7,.64,.58]){K=pdfKit({s});if(!K)return;pdfBkBody(K,b,logo);if(K.pages()===1)break}
-  const e=eqOf(b.fleetId),fot=(b.conFotos!==false)?(b.photosBefore||[]):[];
-  if(fot.length){K.newPage();K.sec('REFERENCIAS, FOTOS, ANEXOS',72);K.photos(fot,false)}
+  const e=eqOf(b.fleetId),fot=(b.conFotos!==false)?(b.photosBefore||[]).map((src,i)=>({src,d:(b.photosBeforeDesc||[])[i]||''})):[];
+  if(fot.length){K.newPage();K.sec('REFERENCIAS, FOTOS, ANEXOS',72);K.photos(fot,'d')}
   K.out('Backlog_'+bkNo(b)+'_'+e.code+'.pdf','📄 Backlog listo',bkNo(b)+' - '+e.code);
 }
 // Cajetín del formato de backlog: logo | título | código, vigencia y versión
