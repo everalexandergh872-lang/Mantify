@@ -225,6 +225,13 @@ let bkReqT=[];
 const sysSel=(v)=>{const a=[...BK_SYS];if(v&&!a.includes(v))a.unshift(v);return `<select class="inp mt-1 font-normal" name="system" required><option value="">Selecciona el sistema</option>${a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`};
 const lst=(n,o,v,ph)=>`<input class="inp mt-1 font-normal" name="${n}" list="dl-${n}" value="${esc(v||'')}" placeholder="${esc(ph||'')}" maxlength="200"><datalist id="dl-${n}">${o.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
 const fsec=(n,t,body)=>`<div class="fsec"><p class="fsec-h"><span>${n}</span>${t}</p><div class="space-y-3">${body}</div></div>`;
+const bkFlotas=eqs=>[...new Set(eqs.map(e=>e.category).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b)));
+// al elegir la flota, el selector de equipos muestra solo los equipos de esa flota
+function bkFormFlota(fl,keep){
+  const s=$('bk-eq');if(!s)return;
+  const L=fleetIn('bk',s.value).filter(e=>(e.category||'')===fl).sort((a,b)=>String(a.code).localeCompare(String(b.code)));
+  s.innerHTML='<option value="">'+(fl?(L.length?'Selecciona el equipo':'Esta flota no tiene equipos'):'Primero elige la flota')+'</option>'+L.map(f=>`<option value="${f.id}">${esc(f.code)} · ${esc(f.brand)} ${esc(f.model)}</option>`).join('');s.value=keep||'';
+}
 function openBack(id){
   const b=backlogs.find(x=>x.id===id)||{};
   if(!fleetIn('bk',b.fleetId).length){note(fleet.length?'Ningún equipo está habilitado en Backlogs (usa 🧩 Equipos).':'Primero registra un equipo en la pestaña Equipos.');return}
@@ -234,7 +241,8 @@ function openBack(id){
   const rh=b.rrhh||{},eqS=b.eqSop||[];
   show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${id?'Editar backlog '+esc(bkNo(b)||id):'Nuevo backlog'}</h3><p class="text-xs text-slate-400">Formato de backlog (F-MT-21) · el N° se asigna solo</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <form onsubmit="saveBack(event,'${id||''}')" class="space-y-4 mt-3">
-   ${fsec(1,'Datos del backlog',`<label class="block text-xs text-slate-400 font-semibold">Equipo *<select class="inp mt-1 font-normal" name="fleetId" required>${eqs.map(f=>`<option value="${f.id}" ${f.id===b.fleetId?'selected':''}>${esc(f.code)} · ${esc(f.category||'')} · ${esc(f.brand)} ${esc(f.model)}</option>`).join('')}</select></label>
+   ${fsec(1,'Datos del backlog',`<label class="block text-xs text-slate-400 font-semibold">Flota *<select id="bk-flota" class="inp mt-1 font-normal" name="flotaSel" onchange="bkFormFlota(this.value)" required><option value="">Selecciona la flota</option>${bkFlotas(eqs).map(f=>`<option value="${esc(f)}" ${f===(eqOf(b.fleetId).category||'')&&b.fleetId?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+     <label class="block text-xs text-slate-400 font-semibold">Equipo *<select id="bk-eq" class="inp mt-1 font-normal" name="fleetId" required><option value="">${b.fleetId?'Selecciona el equipo':'Primero elige la flota'}</option>${eqs.filter(f=>b.fleetId&&(f.category||'')===(eqOf(b.fleetId).category||'')).map(f=>`<option value="${f.id}" ${f.id===b.fleetId?'selected':''}>${esc(f.code)} · ${esc(f.brand)} ${esc(f.model)}</option>`).join('')}</select></label>
      <div class="g2">${field('observationDate','Fecha de detección *',b.observationDate||today(),`required max="${today()}" onchange="bkLimPrev()"`,'date')}<label class="block text-xs text-slate-400 font-semibold">Elaborado por *<input class="inp mt-1 font-normal" name="detectedBy" required maxlength="80" list="dl-solic" autocomplete="off" value="${esc(b.detectedBy||(id?'':me.name))}" oninput="clearTimeout(window._bks);window._bks=setTimeout(()=>bkSigName(this.value),350)"></label>${stList('dl-solic',techList().map(u=>u.name))}</div>
      <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Ubicación${lst('ubic',prev('ubic'),b.ubic??(id?'':e0.location||''),'Ej. Tajo, taller, chancadora')}</label><label class="block text-xs text-slate-400 font-semibold">Proyecto${lst('proyecto',prev('proyecto'),b.proyecto,'Ej. Canteras y rellenos Tía María')}</label></div>
      <div class="g2">${field('hoursAt','Horómetro / km',b.hoursAt??(id?'':e0.hours??''),'min="0" step="any" inputmode="decimal"','number')}<label class="block text-xs text-slate-400 font-semibold">Lugar de inspección${lst('lugarInsp',[...ST_LUG,...prev('lugarInsp')],b.lugarInsp,'Campo, taller…')}</label></div>
@@ -263,7 +271,7 @@ function openBack(id){
   rwInit('bkparts',b.parts||[],[{k:'np',ph:'N° parte',f:1},{k:'d',ph:'Descripción',f:3},{k:'cant',ph:'Cant.',f:.6,t:'number'},{k:'med',ph:'Medida',f:.8}],3);
   phxRender('bkf');bkReqRender();bkLimPrev();bkHpAuto(document.querySelector('#modal form'));
   const s0=b.elab&&b.elab.sig&&nk(b.elab.name)===nk(b.detectedBy)?b.elab.sig:'';if(s0)sigInit(s0);else bkSigName(b.detectedBy||(id?'':me.name));
-  const s=document.querySelector('#modal select[name=fleetId]'),h=document.querySelector('#modal input[name=hoursAt]');if(s&&h&&!id)s.onchange=()=>{h.value=eqOf(s.value).hours??''};
+  const s=document.querySelector('#modal select[name=fleetId]'),h=document.querySelector('#modal input[name=hoursAt]');if(s&&h&&!id)s.onchange=()=>{const e=eqOf(s.value);h.value=e.hours??'';const u=document.querySelector('#modal input[name=ubic]');if(u&&!u.value&&e.location)u.value=e.location};
 }
 // Abre "Nuevo backlog" con datos ya llenos (lo usan las alertas de Engrase y Neumáticos)
 function openBackPre(p){
@@ -271,7 +279,7 @@ function openBackPre(p){
   openBack();const F=document.querySelector('#modal form');if(!F)return;
   const set=(n,v)=>{const el=F.querySelector(`[name="${n}"]`);if(el&&v!=null&&v!=='')el.value=v};
   const e=fleet.find(x=>String(x.code).toUpperCase()===String(p.code||'').toUpperCase());
-  if(e){const s=F.querySelector('select[name=fleetId]');if(s&&[...s.options].some(o=>o.value===e.id)){s.value=e.id;if(s.onchange)s.onchange()}}
+  if(e){const fs=F.querySelector('select[name=flotaSel]');if(fs&&[...fs.options].some(o=>o.value===(e.category||''))){fs.value=e.category||'';bkFormFlota(fs.value)}const s=F.querySelector('select[name=fleetId]');if(s&&[...s.options].some(o=>o.value===e.id)){s.value=e.id;if(s.onchange)s.onchange()}}
   set('component',p.component);set('description',p.description);set('source',p.source||'Inspección del técnico');set('sintoma',p.sintoma);
   if(p.system){const s=F.querySelector('select[name=system]');if(s&&[...s.options].some(o=>o.value===p.system||o.textContent===p.system))s.value=p.system}
   if(p.prio){const r=F.querySelector(`input[name=criticality][value="${p.prio}"]`);if(r)r.checked=true}
