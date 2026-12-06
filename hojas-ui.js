@@ -155,7 +155,18 @@ function hpDashCard(){ // tarjeta del Inicio
 }
 
 /* ======================== Formulario de apertura / edición (SGG-FOR-MTTO-41) ======================== */
-const hpRow=(name,v,id)=>`<div class="flex gap-2 mt-1 hp-r" ${id?`data-id="${esc(id)}"`:''}><input class="inp" name="${name}" maxlength="400" value="${esc(v||'')}" placeholder="Describe el trabajo…"><button type="button" class="btn bg-red-500/20 !py-1" aria-label="Quitar" onclick="this.closest('.hp-r').remove()">✕</button></div>`;
+const hpRow=(name,v,id,x)=>name!=='act'?`<div class="flex gap-2 mt-1 hp-r" ${id?`data-id="${esc(id)}"`:''}><input class="inp" name="${name}" maxlength="400" value="${esc(v||'')}" placeholder="Describe el trabajo…"><button type="button" class="btn bg-red-500/20 !py-1" aria-label="Quitar" onclick="this.closest('.hp-r').remove()">✕</button></div>`
+ :`<div class="hp-r mt-2" ${id?`data-id="${esc(id)}"`:''} style="border:1px solid #334155;border-radius:.7rem;padding:.55rem"><div class="flex gap-2"><input class="inp" name="act" maxlength="400" value="${esc(v||'')}" placeholder="Describe el trabajo…"><button type="button" class="btn bg-red-500/20 !py-1" aria-label="Quitar" onclick="this.closest('.hp-r').remove()">✕</button></div>
+ <input class="inp mt-1" name="actObs" maxlength="400" value="${esc((x&&x.obsPrev)||'')}" placeholder="Observación: qué se encontró o qué hay que hacer (opcional)">
+ <div class="flex gap-2 items-center flex-wrap mt-1"><label class="btn bg-amber-500 text-slate-950 !py-1" style="display:inline-flex;align-items:center;cursor:pointer">📷 Fotos del ANTES<input type="file" accept="image/*" multiple style="display:none" onchange="hpRowPh(this)"></label><span class="text-xs text-slate-400 hp-phn">${id&&typeof hpD!=='undefined'&&hpD.id===id?'':''}</span></div><div class="hp-ph hp-rph mt-1"></div></div>`;
+async function hpRowPh(inp){
+  const row=inp.closest('.hp-r'),files=[...inp.files];inp.value='';if(!files.length)return;const n=row.querySelector('.hp-phn');n.textContent='Procesando…';
+  row._ph=(row._ph||[]).concat(await hpPhotoFiles(files));hpRowPhDraw(row);
+}
+function hpRowPhDraw(row){
+  const ph=row._ph||[];row.querySelector('.hp-phn').textContent=ph.length?ph.length+' foto(s) por guardar':'';
+  row.querySelector('.hp-rph').innerHTML=ph.map((p,i)=>`<div><img src="${p.data}" alt="Foto ${i+1}"><button type="button" class="text-[11px] text-red-400" onclick="const r=this.closest('.hp-r');r._ph.splice(${i},1);hpRowPhDraw(r)">Quitar</button></div>`).join('');
+}
 function hpAddRow(box,name){const b=$(box);b.insertAdjacentHTML('beforeend',hpRow(name,''));const i=b.querySelectorAll('input');i[i.length-1].focus()}
 function hpFormMot(){const m=(document.querySelector('#hpf [name=mot]:checked')||{}).value||'';$('hp-sint').style.display=HP_SINT.includes(m)?'':'none';$('hp-motot').style.display=m==='OTRO'?'':'none'}
 const hpFlotas=()=>[...new Set(fleet.map(e=>e.category).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b)));
@@ -211,7 +222,7 @@ function hpForm(id,opt){
      <p class="text-xs text-slate-400 font-semibold mt-3">Sistema</p><div class="flex gap-2 flex-wrap mt-1">${HP_SIS.map(s=>`<label class="hp-rd"><input type="checkbox" name="sis" value="${esc(s)}" ${(v.sistemas||[]).includes(s)?'checked':''}><span>${esc(s)}</span></label>`).join('')}</div>
      <label class="block text-xs text-slate-400 font-semibold mt-2">Otro sistema (si marcaste OTRO)<input class="inp mt-1 font-normal" name="sisOtro" maxlength="120" value="${esc(v.sisOtro||'')}"></label></div>
    <div class="fsec"><div class="fsec-h"><span>4</span>Descripción de la actividad o intervención</div><textarea class="inp" name="descripcion" rows="3" maxlength="1500" placeholder="Qué se va a intervenir y por qué">${esc(v.descripcion||'')}</textarea></div>
-   <div class="fsec"><div class="fsec-h"><span>5</span>Tareas adicionales a ejecutar (actividades programadas)</div>${pre?`<div id="hp-fa">${(progs.length?progs:[{}]).map(a=>hpRow('act',a.desc,a.id)).join('')}</div><button type="button" class="btn bg-slate-700 !py-1 mt-2" onclick="hpAddRow('hp-fa','act')">＋ Agregar actividad</button>`:'<p class="text-xs text-slate-400">Las actividades se gestionan en la pestaña Ejecución una vez iniciada la hoja.</p>'}</div>
+   <div class="fsec"><div class="fsec-h"><span>5</span>Tareas adicionales a ejecutar (actividades programadas)</div>${pre?`<div id="hp-fa">${(progs.length?progs:[{}]).map(a=>hpRow('act',a.desc,a.id,a)).join('')}</div><button type="button" class="btn bg-slate-700 !py-1 mt-2" onclick="hpAddRow('hp-fa','act')">＋ Agregar actividad</button>`:'<p class="text-xs text-slate-400">Las actividades se gestionan en la pestaña Ejecución una vez iniciada la hoja.</p>'}</div>
    <div class="fsec"><div class="fsec-h"><span>6</span>Recomendaciones técnicas</div><div id="hp-fr">${((v.recs&&v.recs.length)?v.recs:['']).map(r=>hpRow('rec',r)).join('')}</div><button type="button" class="btn bg-slate-700 !py-1 mt-2" onclick="hpAddRow('hp-fr','rec')">＋ Agregar recomendación</button></div>
    <div class="fsec"><div class="fsec-h"><span>7</span>Observaciones generales</div><textarea class="inp" name="obs" rows="3" maxlength="2000">${esc(v.obs||'')}</textarea></div>
    ${asig}${hpErrBox('hp-ferr')}
@@ -223,7 +234,7 @@ async function hpFormSave(ev,id,special){
   ev.preventDefault();if(hpBusy)return;const form=ev.target,f=new FormData(form),draft=!!form._d,g=k=>String(f.get(k)??'').trim(),old=id?hpById(id):null;
   const err=m=>hpShowErr('hp-ferr',m);
   const fid=g('fleetId')||(old?old.fleetId:'');if(!fid)return err('Selecciona el equipo.');
-  const mot=g('mot'),sis=f.getAll('sis'),acts=[...form.querySelectorAll('#hp-fa .hp-r')].map(r=>({id:r.dataset.id||'',d:r.querySelector('input').value.trim()})).filter(x=>x.d),recs=f.getAll('rec').map(x=>String(x).trim()).filter(Boolean);
+  const mot=g('mot'),sis=f.getAll('sis'),acts=[...form.querySelectorAll('#hp-fa .hp-r')].map(r=>({id:r.dataset.id||'',d:r.querySelector('input').value.trim(),o:((r.querySelector('[name=actObs]')||{}).value||'').trim(),ph:r._ph||[]})).filter(x=>x.d),recs=f.getAll('rec').map(x=>String(x).trim()).filter(Boolean);
   const modo=(!old||old.status==='BORRADOR')?'BANDEJA':(old?old.modo:'BANDEJA'); // la apertura siempre deja la hoja libre (sin supervisor asignado)
   if(!draft){
     if((!old||hpPre(old)||special)&&(!g('fecha')||!g('hora')))return err('Indica la fecha y la hora de la parada.');
@@ -257,17 +268,17 @@ async function hpFormSave(ev,id,special){
     if(!old){
       let sup=null;if(modo==='SUP')sup=techList().find(u=>u.uid===g('supUid'));else if(modo==='AUTO'&&isSup())sup=me;
       if(sup&&sup.uid===me.uid&&isSup()){sup={uid:me.uid,name:me.name,position:me.position||''}}
-      const acc=!!sup&&(modo==='AUTO'||sup.uid===me.uid),acts_={};acts.forEach((a,i)=>{const aid=uid('a');acts_[aid]={id:aid,n:i+1,desc:a.d,estado:'PENDIENTE',extra:false,addedBy:me.name,addedUid:me.uid,addedAt:Date.now()}});
+      const acc=!!sup&&(modo==='AUTO'||sup.uid===me.uid),acts_={},phQ=[];acts.forEach((a,i)=>{const aid=uid('a');acts_[aid]={id:aid,n:i+1,desc:a.d,obsPrev:a.o,estado:'PENDIENTE',extra:false,addedBy:me.name,addedUid:me.uid,addedAt:Date.now()};a.ph.forEach(p=>phQ.push({...p,actId:aid,actN:i+1,tipo:'ANTES'}))});
       const h={...base,acts:acts_,modo:sup?(acc?'AUTO':'SUP'):'BANDEJA',supUid:sup?sup.uid:'',supName:sup?sup.name:'',supPos:sup?(sup.position||''):'',supAcepto:acc,tecs:[],firmas:{},relevos:{}};
       h.status=draft?'BORRADOR':hpPreStatus(h);
-      const r=await hpRun(hpCreate(h,apSig,opener));if(!r)return;toast('✅ '+r.num+(draft?' guardada como borrador':' aperturada'));hpOpen(r.id);
+      const r=await hpRun(hpCreate(h,apSig,opener));if(!r)return;if(phQ.length)await hpRun(hpWritePhotos(r.id,phQ,r));toast('✅ '+r.num+(draft?' guardada como borrador':' aperturada'));hpOpen(r.id);
     }else{
-      let extraF;const patch={...base};const diff=Object.keys(base).filter(k=>JSON.stringify(base[k])!==JSON.stringify(old[k]??(Array.isArray(base[k])?[]:'')));
+      let extraF;const phQ=[];const patch={...base};const diff=Object.keys(base).filter(k=>JSON.stringify(base[k])!==JSON.stringify(old[k]??(Array.isArray(base[k])?[]:'')));
       if(hpPre(old)){ // actividades programadas: actualizar, agregar y quitar (solo antes de iniciar)
         const keep=new Set(acts.filter(a=>a.id).map(a=>a.id));
         hpActs(old).forEach(a=>{if(!keep.has(a.id)&&!hpD.fotos.some(x=>x.actId===a.id)){patch['acts.'+a.id]=null;diff.push('actividad '+hpNn(hpActIdx(old,a))+' quitada')}});
         let nn=Math.max(0,...hpActs(old).map(a=>a.n||0));
-        acts.forEach(a=>{if(a.id&&(old.acts||{})[a.id]){if(old.acts[a.id].desc!==a.d){patch['acts.'+a.id]={...old.acts[a.id],desc:a.d};diff.push('actividad editada')}}else{const aid=uid('a');patch['acts.'+aid]={id:aid,n:++nn,desc:a.d,estado:'PENDIENTE',extra:!hpPre(old),addedBy:me.name,addedUid:me.uid,addedAt:Date.now()};diff.push('actividad agregada')}});
+        acts.forEach(a=>{if(a.id&&(old.acts||{})[a.id]){const o_=old.acts[a.id];if(o_.desc!==a.d||(o_.obsPrev||'')!==a.o){patch['acts.'+a.id]={...o_,desc:a.d,obsPrev:a.o};diff.push('actividad editada')}a.ph.forEach(p=>phQ.push({...p,actId:a.id,actN:o_.n||0,tipo:'ANTES'}))}else{const aid=uid('a');patch['acts.'+aid]={id:aid,n:++nn,desc:a.d,obsPrev:a.o,estado:'PENDIENTE',extra:!hpPre(old),addedBy:me.name,addedUid:me.uid,addedAt:Date.now()};diff.push('actividad agregada');a.ph.forEach(p=>phQ.push({...p,actId:aid,actN:nn,tipo:'ANTES'}))}});
       }
       if(old.status==='BORRADOR'){ // se apertura desde borrador
         let sup=null;if(modo==='SUP')sup=techList().find(u=>u.uid===g('supUid'));else if(modo==='AUTO'&&isSup())sup=me;
@@ -278,7 +289,7 @@ async function hpFormSave(ev,id,special){
           extraF=[{col:'hp_firmas',data:clean({id:fid,hojaId:old.id,num:old.num,key:'apertura',uid:op.uid,name:op.name,pos:op.pos||'',role:op.role,ts:now,data:apSig,...por})}]}
       }
       const det=(special?'MODIFICACIÓN ESPECIAL ('+g('motEsp')+') · ':'')+(old.status==='BORRADOR'&&!draft?'Aperturó la hoja desde borrador · ':'')+(diff.length?'Cambió: '+[...new Set(diff)].join(', '):'Sin cambios en los datos');
-      const r=await hpRun(hpSave(id,patch,special?'MODIF_ESPECIAL':old.status==='BORRADOR'&&!draft?'APERTURA':'EDITA',det,extraF));if(r===null)return;toast('✅ Cambios guardados');hpOpen(id);
+      const r=await hpRun(hpSave(id,patch,special?'MODIF_ESPECIAL':old.status==='BORRADOR'&&!draft?'APERTURA':'EDITA',det,extraF));if(r===null)return;if(phQ.length)await hpRun(hpWritePhotos(id,phQ));toast('✅ Cambios guardados');hpOpen(id);
     }}finally{hpBusy=false}};
   if(dup&&!old)ask('Ya hay una hoja abierta para este equipo ('+dup.num+' · '+HP_ST[dup.status].l+'). ¿Crear otra de todas formas?',go,'Crear otra','bg-amber-500 text-slate-950');else go();
 }
@@ -346,7 +357,7 @@ function hpTabProg(h){
   <div class="dcard"><div class="flex justify-between items-start gap-2"><p class="font-semibold">🗓️ Programación y técnico</p>${hpCanProg(h)&&h.supAcepto?hpBt(h.fechaProg?'✏️ Actualizar':'🗓️ Programar',`hpProgDlg('${h.id}')`):''}</div>
     <div class="igrid mt-2">${hpI('Técnico responsable',esc(hpTecs(h))||'Sin designar')}${hpI('Fecha de ejecución',h.fechaProg?fmtD(h.fechaProg):'')}${hpI('Turno',esc(h.turno||''))}${hpI('Estado',hpStBadge(h.status))}</div>${h.obsSup?`<p class="ilab mt-3">Observaciones del supervisor</p><p class="text-sm whitespace-pre-wrap">${esc(h.obsSup)}</p>`:''}</div>
   <div class="dcard"><div class="flex justify-between items-start gap-2"><p class="font-semibold">📝 Actividades programadas (${acts.length})</p>${pre&&(hpSupAct(h)||hpMine(h))?hpBt('＋ Actividad',`hpActDlg('${h.id}','')`):''}</div>
-    ${acts.length?acts.map((a,i)=>`<div class="flex justify-between items-center gap-2 text-sm py-2 border-b border-slate-700"><span class="min-w-0"><b class="mono">${hpNn(i+1)}</b> ${esc(a.desc)}</span>${pre&&(hpSupAct(h)||hpMine(h))?`<span class="flex gap-1">${hpBt('✏️',`hpActDlg('${h.id}','${a.id}')`)}${hpBt('🗑️',`hpActDelAsk('${h.id}','${a.id}')`,'bg-red-500/20 text-red-400')}</span>`:''}</div>`).join(''):'<p class="text-sm text-slate-500 mt-2">Aún no hay actividades programadas.</p>'}</div>
+    ${acts.length?acts.map((a,i)=>`<div class="flex justify-between items-center gap-2 text-sm py-2 border-b border-slate-700"><span class="min-w-0"><b class="mono">${hpNn(i+1)}</b> ${esc(a.desc)}${a.obsPrev?`<br><span class="text-xs text-slate-400">${esc(a.obsPrev)}</span>`:''}<br><span class="text-xs">${hpBt('📷 Fotos del antes ('+hpPhotosOf(a,'ANTES').length+')',`hpEvDlg('${h.id}','${a.id}')`)}</span></span>${pre&&(hpSupAct(h)||hpMine(h))?`<span class="flex gap-1">${hpBt('✏️',`hpActDlg('${h.id}','${a.id}')`)}${hpBt('🗑️',`hpActDelAsk('${h.id}','${a.id}')`,'bg-red-500/20 text-red-400')}</span>`:''}</div>`).join(''):'<p class="text-sm text-slate-500 mt-2">Aún no hay actividades programadas.</p>'}</div>
   <div class="dcard"><p class="font-semibold">✍️ Firmas de inicio</p><p class="text-xs text-slate-400">Se firman desde el celular con el dedo. Con ambas firmas la hoja pasa a EN EJECUCIÓN.</p>
    ${(h.firmas||{}).apertura?`<div class="mt-2">${hpSigCard(h,'apertura','Responsable de la apertura · '+hpRoleL((h.firmas.apertura||{}).role))}</div>`:''}
    <div class="g2 mt-2">${hpSigCard(h,'ini_sup','Supervisor · autorización e inicio de la actividad')}${hpSigCard(h,'ini_tec','Técnico · recepción y conformidad para ejecutar')}</div>
@@ -359,7 +370,8 @@ function hpTabEje(h){
   const tot=acts.length,ok=acts.filter(a=>a.estado==='EJECUTADA').length;
   const card=(a,i)=>{const an=hpPhotosOf(a,'ANTES'),de=hpPhotosOf(a,'DESPUES'),mine=a.resp&&a.resp.uid===(me||{}).uid;
     return `<div class="hp-act" style="${mine?'border-color:#f59e0b88':''}"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">ACTIVIDAD ${hpNn(i+1)}${a.extra?' · <span style="color:#fbbf24">AÑADIDA DURANTE LA EJECUCIÓN por '+esc(a.addedBy||'')+'</span>':''}</span><p class="font-semibold">${esc(a.desc)}</p></div>${hpAeB(a.estado||'PENDIENTE')}</div>
-     <div class="igrid mt-2">${hpI('Responsable',esc((a.resp||{}).name||''))}${hpI('Inicio',hpDT(a.ini))}${hpI('Término',hpDT(a.fin))}${hpI('Fotos',`${an.length} antes · ${de.length} después`)}</div>
+     <div class="igrid mt-2">${hpI('Responsable',esc((a.resp||{}).name||''))}${hpI('Inicio',hpDT(a.ini))}${hpI('Término',hpDT(a.fin))}${hpI('Fotos del antes',String(an.length)+(de.length?' · '+de.length+' después (anterior)':''))}</div>
+     ${a.obsPrev?`<p class="text-xs mt-2"><b class="text-amber-400">Indicado al registrar:</b> ${esc(a.obsPrev)}</p>`:''}
      ${a.obs?`<p class="text-xs mt-2"><b class="text-slate-400">Observaciones:</b> ${esc(a.obs)}</p>`:''}${a.just?`<p class="text-xs mt-1" style="color:#fca5a5"><b>Justificación:</b> ${esc(a.just)}</p>`:''}
      ${an.length+de.length?`<div class="hp-ph mt-2">${[...an,...de].slice(0,6).map(f=>`<img src="${esc(f.data)}" alt="${f.tipo}" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:''}
      <div class="flex gap-1 flex-wrap mt-2">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`)+(!a.ini&&a.estado!=='EJECUTADA'?hpBt('▶ Iniciar',`hpActQuick('${h.id}','${a.id}','ini')`,'bg-blue-500/20 text-blue-400'):'')+(a.estado!=='EJECUTADA'?hpBt('✔ Terminar',`hpActQuick('${h.id}','${a.id}','fin')`,'bg-emerald-500/20 text-emerald-400'):''):''}${hpBt('📷 Evidencias ('+(an.length+de.length)+')',`hpEvDlg('${h.id}','${a.id}')`,an.length+de.length?'bg-slate-700':'bg-amber-500 text-slate-950')}</div></div>`};
@@ -474,6 +486,7 @@ function hpActDlg(id,aid){
   const v=a||{estado:'PENDIENTE',resp:(h.tecs||[])[0]||null};
   show(`<h3 class="font-bold text-lg">${a?'✏️ Actividad '+hpNn(hpActIdx(h,a)):'＋ '+(pre?'Actividad programada':'Actividad adicional')}</h3><p class="text-xs text-slate-400">${esc(h.num)}${!a&&!pre?' · quedará registrada como AÑADIDA DURANTE LA EJECUCIÓN':''}</p>
   <form onsubmit="hpActGo(event,'${id}','${aid||''}')" class="space-y-3 mt-3"><label class="block text-xs text-slate-400 font-semibold">Descripción del trabajo *<textarea class="inp mt-1 font-normal" name="d" rows="2" maxlength="500" required>${esc(v.desc||'')}</textarea></label>
+   <label class="block text-xs text-slate-400 font-semibold">Observación inicial (qué se encontró o qué hay que hacer)<textarea class="inp mt-1 font-normal" name="op" rows="2" maxlength="500">${esc(v.obsPrev||'')}</textarea></label>
    ${pre&&!a?'':`<div class="g2"><label class="block text-xs text-slate-400 font-semibold">Responsable de ejecución<select class="inp mt-1 font-normal" name="r"><option value="">—</option>${P.map(t=>`<option value="${esc(t.uid)}" ${v.resp&&v.resp.uid===t.uid?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
    <label class="block text-xs text-slate-400 font-semibold">Estado de ejecución<select class="inp mt-1 font-normal" name="e" onchange="$('hp-just').style.display=['NO_EJECUTADA','REPROGRAMADA','PARCIAL','PENDIENTE','EN_PROCESO'].includes(this.value)?'':'none'">${Object.keys(HP_AE).map(k=>`<option value="${k}" ${k===(v.estado||'PENDIENTE')?'selected':''}>${HP_AE[k].l}</option>`).join('')}</select></label>
    <label class="block text-xs text-slate-400 font-semibold">Inicio (fecha y hora)<input class="inp mt-1 font-normal" type="datetime-local" name="i" value="${esc(hpDtL(v.ini))}"></label>
@@ -485,7 +498,7 @@ function hpActDlg(id,aid){
 async function hpActGo(ev,id,aid){
   ev.preventDefault();if(hpBusy)return;const f=new FormData(ev.target),h=hpById(id),old=aid?(h.acts||{})[aid]:null,g=k=>String(f.get(k)??'').trim();
   const rid=g('r'),pr=rid?[...(h.tecs||[]),{uid:h.supUid,name:h.supName}].find(t=>t.uid===rid):null;
-  const a={...(old||{}),id:aid||uid('a'),desc:g('d')};
+  const a={...(old||{}),id:aid||uid('a'),desc:g('d'),obsPrev:g('op')};
   if(f.has('e')){a.estado=g('e');a.resp=pr?{uid:pr.uid,name:pr.name}:null;a.ini=g('i');a.fin=g('f');a.obs=g('o');a.just=g('j')}
   hpBusy=true;try{const r=await hpSaveAct(id,a);if(r===false){const e=hpActNorm(h,a);hpShowErr('hp-actr',e[0]||'No se pudo guardar.');return}hpOpen(id,hpPre(h)?'prog':'eje')}finally{hpBusy=false}
 }
@@ -500,13 +513,13 @@ async function hpObsGo(ev,id){ev.preventDefault();const o=String(new FormData(ev
 /* ---- Evidencias fotográficas por actividad (ANTES / DESPUÉS, sin límite) ---- */
 function hpEvDlg(id,aid,keep){
   const h=hpById(id),a=h&&(h.acts||{})[aid];if(!a)return;hpEv={id,aid};hpDetId=id;hpWatch(id);
-  const can=hpCanWork(h)&&hpOpenSt(h),ph=t=>hpD.fotos.filter(f=>f.actId===aid&&f.tipo===t);
+  const can=hpCanEvid(h),ph=t=>hpD.fotos.filter(f=>f.actId===aid&&f.tipo===t);
   const sec=(t,l)=>`<div class="fsec"><div class="flex justify-between items-center gap-2 flex-wrap"><p class="font-semibold">${l} (${ph(t).length})</p>${can?`<div class="flex gap-1"><label class="btn bg-amber-500 text-slate-950 !py-1" style="display:inline-flex;align-items:center;cursor:pointer">📸 Cámara<input type="file" accept="image/*" capture="environment" style="display:none" onchange="hpPick(this,'${id}','${aid}','${t}')"></label><label class="btn bg-slate-700 !py-1" style="display:inline-flex;align-items:center;cursor:pointer">🖼️ Galería<input type="file" accept="image/*" multiple style="display:none" onchange="hpPick(this,'${id}','${aid}','${t}')"></label></div>`:''}</div>
     <div class="hp-ph mt-2">${ph(t).map(f=>`<div><img src="${esc(f.data)}" alt="${t}" onclick="hpPhotoView('${f.id}')" loading="lazy"><input class="inp mt-1" style="font-size:11px;padding:.25rem .4rem" placeholder="Descripción" value="${esc(f.desc||'')}" maxlength="200" ${can?`onchange="hpPhotoDesc('${f.id}',this.value)"`:'readonly'}><p class="text-[10px] text-slate-400">${hpTs(f.ts)} · ${esc(f.by)}</p>${can&&(f.byUid===me.uid||hpSupAct(h))?`<button type="button" class="text-[11px] text-red-400" onclick="hpPhotoDelAsk('${f.id}')">Quitar</button>`:''}</div>`).join('')||'<p class="text-xs text-slate-500">Sin fotografías.</p>'}</div></div>`;
   const m=$('modal'),sc=keep&&m.firstElementChild?m.firstElementChild.scrollTop:0;
-  show(`<div id="hpev"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><h3 class="font-bold text-lg">📷 Evidencias · actividad ${hpNn(hpActIdx(h,a))}</h3><p class="text-xs text-slate-400">${esc(h.num)} · ${esc(a.desc)}</p></div>${hpBt('✕ Volver',`hpOpen('${id}','eje')`)}</div>
-   <p class="text-[11px] text-slate-400 mt-2">Sin límite de fotografías. Cada foto guarda su fecha, hora y quien la cargó, asociadas al código ${esc(h.num)} y a esta actividad.</p>
-   <div id="hp-up" class="text-xs text-amber-400 mt-1"></div><div class="space-y-2 mt-2">${sec('ANTES','ANTES')}${sec('DESPUES','DESPUÉS')}</div></div>`,'52rem');
+  show(`<div id="hpev"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><h3 class="font-bold text-lg">📷 Evidencias · actividad ${hpNn(hpActIdx(h,a))}</h3><p class="text-xs text-slate-400">${esc(h.num)} · ${esc(a.desc)}</p></div>${hpBt('✕ Volver',`hpOpen('${id}','${hpPre(h)?'prog':'eje'}')`)}</div>
+   <p class="text-[11px] text-slate-400 mt-2">Fotos del ANTES: muestran lo observado antes de intervenir. Las puede cargar quien registra la hoja, el supervisor o el técnico, sin esperar aceptación. Cada foto guarda fecha, hora y quien la cargó.</p>
+   <div id="hp-up" class="text-xs text-amber-400 mt-1"></div><div class="space-y-2 mt-2">${a.obsPrev?`<div class="fsec"><p class="ilab">Observación</p><p class="text-sm whitespace-pre-wrap">${esc(a.obsPrev)}</p></div>`:''}${sec('ANTES','FOTOS DEL ANTES')}${ph('DESPUES').length?sec('DESPUES','DESPUÉS (registro anterior)'):''}</div></div>`,'52rem');
   if(sc&&m.firstElementChild)m.firstElementChild.scrollTop=sc;
 }
 async function hpPick(inp,id,aid,tipo){

@@ -82,6 +82,7 @@ const hpSupAct=h=>!!h&&isSup()&&(hpJefe()||hpIsSup(h)); // actúa como superviso
 // Todo el personal con sesión puede ver cada hoja para descargar el PDF y enviarlo (las acciones de edición siguen restringidas por perfil)
 const hpCanSee=h=>!!h&&!!me;
 const hpCanWork=h=>!!h&&(hpIsTec(h)||hpSupAct(h)); // registra actividades y fotos
+const hpCanEvid=h=>!!h&&hpOpenSt(h)&&(hpCanWork(h)||(hpMine(h)&&hpPre(h))); // fotos ANTES: también quien registra la hoja, sin esperar al técnico
 const hpCanEdit=h=>!!h&&hpOpenSt(h)&&(hpJefe()||hpIsSup(h)||(hpMine(h)&&['BORRADOR','PENDIENTE_ASIGNACION'].includes(h.status)&&!h.supAcepto));
 // Quién abrió y quién cerró la hoja (siempre visible en lista, detalle y PDF)
 const hpOpenBy=h=>{const a=(h.firmas||{}).apertura||h.apertura||{};return a.name?a.name+(a.role?' ('+hpRoleL(a.role)+')':''):''};
@@ -418,8 +419,8 @@ async function hpPhotoFiles(files){ // convierte archivos a fotos comprimidas, s
   if(bad.length)note('No se pudieron leer estas imágenes: '+bad.slice(0,5).join(', '));
   return out;
 }
-async function hpWritePhotos(hid,list){
-  const h=hpById(hid);if(!h||!list.length)return;const now=Date.now(),docs=list.map((p,i)=>clean({id:uid('f'),hojaId:hid,num:h.num,actId:p.actId||'',actN:p.actN||0,tipo:p.tipo,relId:p.relId||'',desc:String(p.desc||'').trim(),data:p.data,byUid:me.uid,by:me.name,ts:now+i,orig:p.name||''}));
+async function hpWritePhotos(hid,list,hOv){
+  const h=hpById(hid)||hOv;if(!h||!list.length)return;const now=Date.now(),docs=list.map((p,i)=>clean({id:uid('f'),hojaId:hid,num:h.num,actId:p.actId||'',actN:p.actN||0,tipo:p.tipo,relId:p.relId||'',desc:String(p.desc||'').trim(),data:p.data,byUid:me.uid,by:me.name,ts:now+i,orig:p.name||''}));
   if(db&&me.uid!=='local'){for(let i=0;i<docs.length;i+=8){const b=db.batch();docs.slice(i,i+8).forEach(d=>b.set(db.collection('hp_fotos').doc(d.id),d));await b.commit()}}
   else{const a=hpLsGet('hp_fotos');a.push(...docs);try{hpLsSet('hp_fotos',a)}catch(_){}hpWatchLocal()}
   const au=hpAuditDoc(h,'FOTO','Cargó '+docs.length+' foto(s) '+(docs[0].tipo==='RELEVO'?'del relevo':docs[0].tipo+' de la actividad '+hpNn(docs[0].actN)));
@@ -427,7 +428,7 @@ async function hpWritePhotos(hid,list){
 }
 async function hpAddPhotos(hid,actId,tipo,files){
   const h=hpById(hid),a=h&&(h.acts||{})[actId];if(!h||!a)return;
-  if(!hpOpenSt(h)||!(hpCanWork(h)))return note('No tienes permiso para cargar fotografías en esta hoja o ya está cerrada.');
+  if(!hpCanEvid(h))return note('No tienes permiso para cargar fotografías en esta hoja o ya está cerrada.');
   const ph=await hpPhotoFiles(files);if(!ph.length)return;
   await hpRun(hpWritePhotos(hid,ph.map(p=>({...p,actId,actN:hpActIdx(h,a),tipo}))));
 }

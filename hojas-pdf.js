@@ -148,6 +148,7 @@ function hpPdfBody(K,h,D,logo){
   acts.forEach((a,i)=>{
     const an=F.filter(x=>x.actId===a.id&&x.tipo==='ANTES'),de=F.filter(x=>x.actId===a.id&&x.tipo==='DESPUES');
     K.need(26);K.row([{v:'ACTIVIDAD '+hpNn(i+1)+': '+a.desc+(a.extra?'  (añadida durante la ejecución)':''),w:1,fill:PDFC.lab,b:true,al:'left',sz:7.2}],6);
+    if(a.obsPrev)K.row([{v:'Observación: '+a.obsPrev,w:1,al:'left',sz:7}],5.2);
     hpPhotoPairs(K,an,de,ctr,i+1);
     K.gap(2);
   });
