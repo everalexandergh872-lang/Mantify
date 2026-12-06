@@ -341,7 +341,7 @@ function hpNext(h){ // qué sigue y quién lo hace
     case 'EN_RELEVO':{const r=hpRels(h).find(x=>x.estado==='PENDIENTE');L.push([`Relevo N° ${r?r.n:''} entregado por <b>${esc(r?r.supSal.name:'')}</b>: falta que el supervisor entrante lo reciba.`,r&&isSup()&&r.supSal.uid!==me.uid?B('✍️ Recibir relevo',`hpRecvDlg('${id}')`):'']);break}
     case 'PENDIENTE_VERIFICACION':if(hpTab==='cie'&&hpRole()!=='tecnico')break;L.push(['El técnico culminó los trabajos. El supervisor verifica actividades y evidencias; con su firma la hoja queda cerrada.',hpSupAct(h)?B('🔍 Verificar y cerrar',`hpSignDlg('${id}','fin_sup')`)+B('↩️ Devolver a ejecución',`hpReturnDlg('${id}')`,'bg-slate-700'):'']);break;
     case 'FINALIZADA':if(hpTab==='cie'&&hpRole()!=='tecnico')break;L.push(['Hoja verificada y firmada. Falta cerrarla.',hpSupAct(h)?B('✅ Cerrar hoja',`hpCerrarAsk('${id}')`,'bg-emerald-500 text-slate-950'):'']);break;
-    case 'CERRADA':L.push([`Hoja cerrada el ${hpTs(h.cerradaAt)}${h.cerradaPor?' por '+esc(h.cerradaPor):''}.`,'']);break;
+    case 'CERRADA':break; // la hoja cerrada ya se ve en la insignia de estado y en el resumen
   }
   return L.map(([t,b])=>`<div class="dcard" style="border-color:${(HP_ST[h.status]||{}).c}88;margin-top:.6rem"><p class="text-sm"><b>Siguiente paso:</b> ${t}</p>${b?`<div class="flex gap-1 flex-wrap mt-2">${b}</div>`:''}</div>`).join('');
 }
