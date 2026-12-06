@@ -167,7 +167,9 @@ async function hpPdf(h){
 /* ---------- Diálogo del documento: descargar, visualizar, compartir y enviar ---------- */
 let hpPdfCur=null;
 async function hpMakePdf(id){
-  const h=hpById(id);if(!h)return;hpDetId=hpDetId===id?id:null;
+  const h=hpById(id);if(!h)return;
+  if(!hpCanPdf(h))return note('El PDF estará disponible cuando el supervisor valide y cierre la hoja.');
+  hpDetId=hpDetId===id?id:null;
   show(`<h3 class="font-bold text-lg">📄 Generando ${esc(h.num)}…</h3><p class="text-sm text-slate-400 mt-2">Armando el formato ${HP.cod} con firmas, historial de relevos y anexo fotográfico. Puede tardar unos segundos si hay muchas fotos.</p>`);
   let P=null;try{P=await hpPdf(h)}catch(e){console.error(e);note('No se pudo generar el PDF: '+((e&&e.message)||e));return}
   if(!P){hide();return}hpPdfCur={id,...P,url:URL.createObjectURL(P.blob)};hpSendDlg(id,true);

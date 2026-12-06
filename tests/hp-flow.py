@@ -100,6 +100,8 @@ async def main():
     chk('técnico no ve Historial y sí Ejecución/Relevos(hay relevo)',not any('Historial' in x for x in tt) and any('Ejecución' in x for x in tt) and any('Relevos' in x for x in tt),tt)
     await ev("hpTab='prog';hpDetail()");tp=await ev("document.querySelector('#hpd').innerText")
     chk('técnico en Asignación: ve programación pero no actividades ni firmas de inicio','Programación y técnico' in tp and 'Actividades programadas' not in tp and 'Firmas de inicio' not in tp)
+    await ev("hpTab='cie';hpDetail()");tc=await ev("document.querySelector('#hpd').innerText")
+    chk('técnico en Cierre: ve validación y PDF (hoja cerrada), sin firmas ni verificación',('Validada y cerrada' in tc) and ('Previsualizar' in tc) and ('Firmas de conformidad' not in tc) and ('Verificación y cierre (supervisor)' not in tc),tc[:300])
     await as_('s2'); await ev(f"hpOpen('{hid}')")
     ts=await ev("[...document.querySelectorAll('#hpd .subbar button')].map(b=>b.textContent.trim())")
     chk('supervisor ve Historial',any('Historial' in x for x in ts),ts)

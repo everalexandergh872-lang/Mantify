@@ -99,7 +99,7 @@ function hpActsRow(h){ // botones de acción según permisos y estado
   if(hpSupAct(h)&&h.status==='EN_EJECUCION')L.push(hpBt('🔄',`hpRelevoDlg('${id}')`,'','title="Generar relevo de guardia"'));
   if(hpSupAct(h)&&h.status==='FINALIZADA')L.push(hpBt('✅ Cerrar',`hpCerrarAsk('${id}')`,'bg-emerald-500/20 text-emerald-400','title="Cerrar la hoja"'));
   if(h.status==='PENDIENTE_VERIFICACION'&&hpSupAct(h))L.push(hpBt('🔍',`hpOpen('${id}','cie')`,'bg-violet text-white','title="Verificar y cerrar"'));
-  L.push(hpBt('📄',`hpMakePdf('${id}')`,'','title="Exportar PDF"'));
+  if(hpCanPdf(h))L.push(hpBt('📄',`hpMakePdf('${id}')`,'','title="Exportar PDF"'));
   if(hpCanDelete(h))L.push(hpBt('🗑️',`hpDeleteAsk('${id}')`,'bg-red-500/20 text-red-400','title="Eliminar hoja"'));
   return L.join('');
 }
@@ -345,7 +345,7 @@ function hpDetail(keep){
   const tabsV=hpTabsFor(h);if(!tabsV.some(t=>t[0]===hpTab))hpTab='res';const pend=hpPendTab(h);
   const body=hpTab==='prog'?hpTabProg(h):hpTab==='eje'?hpTabEje(h):hpTab==='rel'?hpTabRel(h):hpTab==='cie'?hpTabCie(h):hpTab==='his'?hpTabHis(h):hpTabRes(h);
   show(`<div id="hpd"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="ilab">Hoja de parada · ${HP.cod}</p><p class="text-xl font-bold mono">${esc(h.num)} ${hpStBadge(h.status)}</p><p class="text-sm"><b class="text-amber-400">${esc(h.equipoCod||e.code)}</b> <span class="text-slate-400">${esc(h.flota||e.category||'')} ${esc(e.brand||'')} ${esc(e.model||'')}</span> ${hpPrB(h.prioridad)}</p></div>
-   <div class="flex gap-1">${hpBt('📄 PDF',`hpMakePdf('${h.id}')`)}${hpBt('✕','hide()','','aria-label="Cerrar"')}</div></div>
+   <div class="flex gap-1">${hpCanPdf(h)?hpBt('📄 PDF',`hpMakePdf('${h.id}')`):''}${hpBt('✕','hide()','','aria-label="Cerrar"')}</div></div>
    ${hpStepper(h)}${hpNext(h)}
    <div class="subbar mt-3">${tabsV.map(([k,l])=>`<button type="button" onclick="hpTab='${k}';hpDetail()" class="btn ${hpTab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}${pend===k&&hpTab!==k?' <span style="color:#f59e0b" title="Tienes algo pendiente aquí">●</span>':''}</button>`).join('')}</div>
    <div class="mt-3">${body}</div></div>`,'60rem');
@@ -391,7 +391,7 @@ function hpTabEje(h){
      ${an.length+de.length?`<div class="hp-ph mt-2">${[...an,...de].slice(0,6).map(f=>`<img src="${esc(f.data)}" alt="${f.tipo}" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:''}
      <div class="flex gap-1 flex-wrap mt-2">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`)+(!a.ini&&a.estado!=='EJECUTADA'?hpBt('▶ Iniciar',`hpActQuick('${h.id}','${a.id}','ini')`,'bg-blue-500/20 text-blue-400'):'')+(a.estado!=='EJECUTADA'?hpBt('✔ Terminar',`hpActQuick('${h.id}','${a.id}','fin')`,'bg-emerald-500/20 text-emerald-400'):''):''}${hpBt('📷 Evidencias ('+(an.length+de.length)+')',`hpEvDlg('${h.id}','${a.id}')`,an.length+de.length?'bg-slate-700':'bg-amber-500 text-slate-950')}</div></div>`};
   return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="font-semibold">🛠️ Registro de ejecución</p><p class="text-xs text-slate-400">${ok} de ${tot} actividades ejecutadas · cada actividad tiene su propio registro y evidencias ANTES / DESPUÉS ilimitadas.</p></div>
-    <div class="flex gap-1 flex-wrap">${can?hpBt('＋ Actividad adicional',`hpActDlg('${h.id}','')`,'bg-amber-500 text-slate-950'):''}${can?hpBt('✏️ Observaciones generales',`hpObsDlg('${h.id}')`):''}</div></div>
+    <div class="flex gap-1 flex-wrap">${can?hpBt('＋ Actividad adicional',`hpActDlg('${h.id}','')`,'bg-amber-500 text-slate-950'):''}${hpIsTec(h)&&h.status==='EN_EJECUCION'?hpBt('🏁 Culminar trabajos y firmar',`hpSignDlg('${h.id}','fin_tec')`,'bg-emerald-500 text-slate-950'):''}${can?hpBt('✏️ Observaciones generales',`hpObsDlg('${h.id}')`):''}</div></div>
     ${!run?'<p class="text-xs text-amber-400 mt-2">La ejecución se habilita cuando el supervisor y el técnico firman el inicio.</p>':''}
     ${h.devuelta&&h.status==='EN_EJECUCION'?`<p class="text-xs mt-2" style="color:#fca5a5">↩️ Devuelta por ${esc(h.devuelta.by)}: ${esc(h.devuelta.motivo)}</p>`:''}</div>
    <div class="space-y-2 mt-2">${acts.length?acts.map(card).join(''):'<p class="text-sm text-slate-500">Sin actividades registradas.</p>'}</div>`;
@@ -413,7 +413,20 @@ function hpRelevoCard(h,r){
    ${ph.length?`<p class="ilab mt-2">Fotografías del estado actual (${ph.length})</p><div class="hp-ph mt-1">${ph.map(f=>`<img src="${esc(f.data)}" alt="Relevo" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:(r.nFotos?`<p class="text-xs text-slate-500 mt-2">${r.nFotos} foto(s) cargándose…</p>`:'')}
    <div class="g2 mt-3">${(()=>{const sg=(m,t)=>`<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 hp-sig"><p class="text-[11px] text-slate-400 font-semibold">${t}</p>${m?`<img src="${esc(hpSigImg(hpD.firmas,m))}" alt="Firma" class="mt-1"><p class="text-xs mt-1"><b>${esc(m.name)}</b></p><p class="text-[11px] text-slate-400">${hpTs(m.at)}</p>`:'<p class="text-xs text-amber-400 mt-2">⏳ Pendiente</p>'}</div>`;return sg(r.firmaSal,'Supervisor saliente')+sg(r.firmaEnt,'Supervisor entrante')})()}</div></div>`;
 }
+// El técnico solo descarga/envía el PDF cuando la hoja ya fue validada (cerrada) por el supervisor
+const hpCanPdf=h=>!!h&&(hpRole()!=='tecnico'||h.status==='CERRADA');
+function hpTabCieTec(h){
+  const st=h.status,sup=esc(h.supName||'el supervisor');let est;
+  if(st==='CERRADA')est=`<p class="text-sm" style="color:#4ade80">✅ <b>Validada y cerrada</b> por ${esc(hpCloseBy(h)||h.cerradaPor||h.supName||'el supervisor')}${h.cerradaAt?' · '+hpTs(h.cerradaAt):''}.</p>`;
+  else if(st==='PENDIENTE_VERIFICACION'||st==='FINALIZADA')est=`<p class="text-sm">⏳ <b>Pendiente de validación</b> por <b>${sup}</b>.</p>`;
+  else if(st==='ANULADA')est='<p class="text-sm text-slate-400">🚫 Hoja anulada.</p>';
+  else est=`<p class="text-sm text-slate-400">Aún no se culminan los trabajos. Cuando los culmines (apartado Ejecución), la hoja quedará pendiente de validación por <b>${sup}</b>.</p>`;
+  const devu=h.devuelta&&st==='EN_EJECUCION'?`<p class="text-xs mt-2" style="color:#fca5a5">↩️ Devuelta por ${esc(h.devuelta.by)}: ${esc(h.devuelta.motivo)}</p>`:'';
+  return `<div class="dcard"><p class="font-semibold">🔍 Validación del cierre</p><div class="mt-2">${est}${devu}</div></div>
+  <div class="dcard"><p class="font-semibold">📄 Documento</p>${st==='CERRADA'?`<p class="text-xs text-slate-400">Hoja validada: puedes previsualizar el PDF, descargarlo o enviarlo por WhatsApp.</p><div class="flex gap-1 flex-wrap mt-3">${hpBt('📄 Previsualizar · Descargar · WhatsApp',`hpMakePdf('${h.id}')`,'bg-amber-500 text-slate-950')}</div>`:'<p class="text-xs text-slate-400 mt-1">El PDF estará disponible cuando el supervisor valide y cierre la hoja.</p>'}</div>`;
+}
 function hpTabCie(h){
+  if(hpRole()==='tecnico')return hpTabCieTec(h);
   const c=h.cierre||{},v=h.verif||{},errs=hpActErrors(h),f=h.firmas||{};
   return `<div class="dcard"><p class="font-semibold">🏁 Culminación (técnico)</p>
    ${c.fecha?`<div class="igrid mt-2">${hpI('Fecha de cierre',fmtD(c.fecha))}${hpI('Hora de cierre',esc(c.hora))}${hpI('Horómetro final',c.horom!==''&&c.horom!=null?fmtH(c.horom):'')}${hpI('Registrado por',esc(c.name))}</div>${c.tecObs?`<p class="ilab mt-2">Observaciones del técnico</p><p class="text-sm whitespace-pre-wrap">${esc(c.tecObs)}</p>`:''}`:'<p class="text-sm text-slate-400 mt-1">Aún no se registra la culminación.</p>'}
@@ -422,7 +435,7 @@ function hpTabCie(h){
   <div class="dcard"><p class="font-semibold">🔍 Verificación y cierre (supervisor)</p>${v.at?`<div class="igrid mt-2">${hpI('Verificado por',esc(v.name))}${hpI('Fecha y hora',hpTs(v.at))}</div>${v.obs?`<p class="ilab mt-2">Observaciones finales</p><p class="text-sm whitespace-pre-wrap">${esc(v.obs)}</p>`:''}`:'<p class="text-sm text-slate-400 mt-1">Pendiente de verificación.</p>'}
    <div class="flex gap-1 flex-wrap mt-3">${h.status==='PENDIENTE_VERIFICACION'&&hpSupAct(h)?hpBt('🔍 Verificar y cerrar',`hpSignDlg('${h.id}','fin_sup')`,'bg-amber-500 text-slate-950')+hpBt('↩️ Devolver a ejecución',`hpReturnDlg('${h.id}')`):''}${h.status==='FINALIZADA'&&hpSupAct(h)?hpBt('✅ Cerrar hoja',`hpCerrarAsk('${h.id}')`,'bg-emerald-500 text-slate-950'):''}${hpCanAnular(h)?hpBt('🚫 Anular hoja',`hpAnularDlg('${h.id}')`,'bg-red-500/20 text-red-400'):''}</div></div>
   <div class="dcard"><p class="font-semibold">✍️ Firmas de conformidad del cierre</p><div class="g2 mt-2">${hpSigCard(h,'fin_tec','Técnico · responsable de la conclusión')}${hpSigCard(h,'fin_sup','Supervisor · V°B° de cierre')}</div>
-   <div class="g2 mt-2">${hpSigCard(h,'ini_tec','Técnico · inicio (recepción y conformidad)')}${hpSigCard(h,'ini_sup','Supervisor · inicio (autorización)')}</div></div>
+   <div class="g2 mt-2">${(h.firmas||{}).ini_tec?hpSigCard(h,'ini_tec','Técnico · inicio (recepción y conformidad)'):''}${hpSigCard(h,'ini_sup','Supervisor · inicio (autorización)')}</div></div>
   <div class="dcard"><p class="font-semibold">📄 Documento y envío</p><p class="text-xs text-slate-400">PDF con el formato ${HP.cod}, historial de relevos y anexo fotográfico por actividad.</p>
    <div class="flex gap-1 flex-wrap mt-3">${hpBt('📄 Generar PDF',`hpMakePdf('${h.id}')`,'bg-amber-500 text-slate-950')}${hpBt('✉️ Enviar / compartir',`hpSendDlg('${h.id}')`)}</div>
    ${(h.envios||[]).length?`<p class="ilab mt-3">Documentos enviados</p><div class="space-y-1 mt-1">${h.envios.slice().reverse().map(e=>`<p class="text-xs"><b>${hpTs(e.ts)}</b> · ${esc(e.by)} · ${esc({correo:'correo',compartir:'compartido',descarga:'descargado'}[e.via]||e.via)}${(e.dest||[]).length?' → '+esc(e.dest.map(d=>d.email||d.name).join(', ')):''}</p>`).join('')}</div>`:'<p class="text-xs text-slate-500 mt-2">Aún no se registra ningún envío.</p>'}</div>`;
