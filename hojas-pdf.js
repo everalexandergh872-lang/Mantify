@@ -27,27 +27,20 @@ function hpPhotoCell(K,p,x,y,w,ih,ch,ctr,defDesc){
   doc.setFillColor(...PDFC.lab);doc.rect(x,y+ih,w,ch,'FD');doc.setTextColor(...PDFC.tx);
   doc.setFont('helvetica','bold');doc.setFontSize(6.8);doc.text(t('FOTO '+String(ctr.n).padStart(2,'0')+'  |  '+(p.tipo==='RELEVO'?'RELEVO':p.tipo==='DESPUES'?'DESPUÉS':'ANTES')+(p.actN?'  |  ACTIVIDAD '+hpNn(p.actN):'')),x+2,y+ih+3.4);
   doc.setFont('helvetica','normal');doc.setFontSize(6.4);
-  const ds=doc.splitTextToSize(t(p.desc||defDesc||''),w-4)[0]||'';doc.text(ds,x+2,y+ih+6.6);
-  doc.text(t(hpTs(p.ts)+'  |  '+(p.by||'')),x+2,y+ih+9.6);
+  const ds=doc.splitTextToSize(t(p.cap||p.desc||defDesc||''),w-4)[0]||'';doc.text(ds,x+2,y+ih+6.6);
+  let yy=y+ih+9.6;
+  if(p.obs){doc.text(doc.splitTextToSize(t('Obs.: '+p.obs),w-4)[0]||'',x+2,yy);yy+=3}
+  doc.text(t(hpTs(p.ts)+'  |  '+(p.by||'')),x+2,yy);
 }
 // cuadrícula de fotos (2 por fila) con numeración, clasificación, descripción, fecha/hora y usuario
-function hpPhotoGrid(K,list,ctr,defDesc){
-  const {CW,M}=K,w=CW/2,ih=62,ch=11.5;
+function hpPhotoGrid(K,list,ctr,defDesc,chh){
+  const {CW,M}=K,w=CW/2,ih=62,ch=chh||11.5;
   for(let i=0;i<list.length;i+=2){
     K.need(ih+ch+1.5);const y=K.y();
     [0,1].forEach(j=>{const p=list[i+j];if(p)hpPhotoCell(K,p,M+j*w,y,w,ih,ch,ctr,defDesc)});
     K.gap(ih+ch);
   }
 }
-// Fotos del ANTES de una actividad (2 por fila), con su encabezado y cantidad
-function hpPhotosAntes(K,an,ctr,n){
-  const {doc,t,CW,M}=K,SUBF=[235,240,247];
-  K.need(5.2+(an.length?73.5:12));
-  K.row([{v:'FOTOS DEL ANTES ('+an.length+')',w:1,fill:SUBF,b:true,al:'left',sz:7}],5.2);
-  if(!an.length){K.row([{v:'Sin fotografías del antes',w:1,al:'center',sz:6.6}],6);return}
-  hpPhotoGrid(K,an,ctr,'Evidencia ANTES - actividad '+hpNn(n));
-}
-
 function hpPdfBody(K,h,D,logo){
   const {lab,val,chk,doc,M,CW,t}=K,N=HP.navy,W=[255,255,255],e=hpEq(h),f=h.firmas||{},img=k=>hpSigImg(D.firmas,f[k]);
   const bar=(s)=>K.row([{v:s,w:1,fill:N,fc:W,b:true,al:'center',sz:7.6}],5.4);
@@ -137,13 +130,15 @@ function hpPdfBody(K,h,D,logo){
   K.newPage();bar('ANEXO FOTOGRÁFICO – EVIDENCIAS (FOTOS DEL ANTES)');K.gap(1.5);
   const ctr={n:0},F=D.fotos,SUB=(s,fill)=>K.row([{v:s,w:1,fill:fill||[235,240,247],b:true,al:'left',sz:7}],5.2);
   if(!acts.length&&!F.length)K.row([{v:'Sin evidencias fotográficas registradas',w:1,al:'center',sz:7}],6);
+  // todas las fotos del ANTES una a continuación de otra (2 por fila), cada una identificada con su actividad y observación
+  const flow=[],sinFoto=[];
   acts.forEach((a,i)=>{
     const an=F.filter(x=>x.actId===a.id&&x.tipo==='ANTES');
-    K.need(26);K.row([{v:'ACTIVIDAD '+hpNn(i+1)+': '+a.desc+(a.extra?'  (añadida durante la ejecución)':''),w:1,fill:PDFC.lab,b:true,al:'left',sz:7.2}],6);
-    if(a.obsPrev)K.row([{v:'Observación: '+a.obsPrev,w:1,al:'left',sz:7}],5.2);
-    hpPhotosAntes(K,an,ctr,i+1);
-    K.gap(2);
+    if(!an.length)sinFoto.push(hpNn(i+1));
+    an.forEach(ph=>flow.push({...ph,actN:i+1,cap:'Act. '+hpNn(i+1)+': '+a.desc+(ph.desc?' · '+ph.desc:''),obs:a.obsPrev||''}));
   });
+  if(flow.length)hpPhotoGrid(K,flow,ctr,'',15);
+  if(sinFoto.length){K.gap(1.5);K.row([{v:'Actividades sin fotografías del antes: '+sinFoto.join(', '),w:1,al:'left',sz:7}],6)}
   R.forEach(r=>{const ph=F.filter(x=>x.relId===r.id);if(!ph.length)return;K.need(26);K.row([{v:'RELEVO N° '+r.n+': ESTADO ACTUAL DEL EQUIPO ('+ph.length+')',w:1,fill:PDFC.lab,b:true,al:'left',sz:7.2}],6);hpPhotoGrid(K,ph,ctr,'Estado del equipo al relevo N° '+r.n);K.gap(2)});
 }
 
