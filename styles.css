@@ -675,3 +675,21 @@ html.light #hpd .igrid>div{border-color:#e2e8f0}
 .es-line{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;width:100%;text-align:left;padding:.55rem 0;border-top:1px solid #334155;min-height:44px}
 .es-tl{display:flex;flex-wrap:wrap;gap:3px}.es-tl button{width:16px;height:28px;border-radius:3px}
 html.light .es-group,html.light .es-card{background:#fff;border-color:#d5dce6}html.light .es-chips button:not(.on){color:#0f172a}
+
+/* ===== Barra inferior móvil: estilo mejorado (< 640 px) ===== */
+.m-only{display:none}
+@media(max-width:639px){
+ .m-only{display:inline}
+ #nav{background:rgba(15,23,42,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(148,163,184,.18);border-radius:18px 18px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.35);padding-top:.35rem;gap:.1rem}
+ #nav .navb,#nav .navb:hover{background:transparent!important;color:#94a3b8!important;gap:3px;min-height:56px;border-radius:14px;position:relative;-webkit-tap-highlight-color:transparent;transition:color .15s}
+ #nav .navb .ic{display:grid;place-items:center;width:48px;height:28px;border-radius:14px;font-size:18px;transition:background .18s,transform .18s}
+ #nav .navb .lbl{font-size:10.5px;font-weight:600;letter-spacing:.01em;overflow:visible}
+ #nav .navb:active .ic{transform:scale(.92)}
+ #nav .navb.bg-amber-500,#nav .navb.more-on,#t-more.more-on{color:#fbbf24!important}
+ #nav .navb.bg-amber-500 .ic,#t-more.more-on .ic{background:rgba(245,158,11,.22);box-shadow:inset 0 0 0 1px rgba(245,158,11,.35)}
+ #nav .navb.bg-amber-500 .lbl,#t-more.more-on .lbl{font-weight:800}
+ html.light #nav{background:rgba(255,255,255,.94);border-top-color:#d5dce6;box-shadow:0 -8px 24px rgba(15,23,42,.1)}
+ html.light #nav .navb,html.light #nav .navb:hover{color:#64748b!important}
+ html.light #nav .navb.bg-amber-500,html.light #t-more.more-on{color:#b45309!important}
+ html.light #nav .navb.bg-amber-500 .ic,html.light #t-more.more-on .ic{background:rgba(245,158,11,.18);box-shadow:inset 0 0 0 1px rgba(245,158,11,.4)}
+}
