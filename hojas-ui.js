@@ -29,11 +29,13 @@ function hpGo(v){hpF.v=v;hpLim=40;if(cur!=='hp')tab('hp');else renderHp()}
 
 function hpFiltered(){
   const q=nk(hpF.q),eq=nk(hpF.eq),cod=nk(hpF.cod);
+  const soloTec=hpRole()==='tecnico'; // el técnico solo consulta las hojas realizadas (finalizadas o cerradas)
   return hojas.filter(hpCanSee).filter(h=>{const e=hpEq(h);
+    if(soloTec&&!['FINALIZADA','CERRADA'].includes(h.status))return false;
     if(hpF.st&&h.status!==hpF.st)return false;if(hpF.pr&&h.prioridad!==hpF.pr)return false;if(hpF.turno&&hpTurnoL(h)!==hpF.turno)return false;
     if(hpF.sup&&h.supUid!==hpF.sup)return false;if(hpF.tec&&(h.tecs||[]).every(t=>t.uid!==hpF.tec))return false;
     if(hpF.d1&&(h.fecha||'')<hpF.d1)return false;if(hpF.d2&&(h.fecha||'')>hpF.d2)return false;
-    if(eq&&![e.category,e.brand,e.model,h.flota,(e.brand||'')+(e.model||'')].some(v=>nk(v).includes(eq)))return false;
+    if(eq&&![e.category,e.brand,e.model,h.flota,(e.brand||'')+(e.model||''),h.equipoCod,e.code].some(v=>nk(v).includes(eq)))return false;
     if(cod&&!nk(h.equipoCod||e.code).includes(cod))return false;
     return !q||[h.num,h.descripcion,h.area,h.componente,h.equipoCod,h.supName,hpTecs(h),h.proveedor].some(v=>nk(v).includes(q))})
    .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||String(b.num).localeCompare(String(a.num)));
@@ -44,11 +46,11 @@ function hpClear(){hpF={...hpF,q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr
 function renderHp(){
   const el=$('v-hp');if(!el||!me)return;
   const todo=hpTodo().filter(x=>!['ejec','borrador'].includes(x.k)).length,sup=isSup(),jefe=hpJefe();
-  const subs=[['panel','📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
+  const subs=[['panel',hpRole()==='tecnico'?'📄 Hojas realizadas':'📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
   const bar=`<div class="subbar">${subs.map(([k,l])=>`<button type="button" onclick="hpGo('${k}')" class="btn ${hpF.v===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   const warn=hpRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore de las hojas de parada.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden ver ni crear hojas.</p></div>`:'';
   const head=warn+`<div class="pghead"><div class="flex items-center gap-3 min-w-0"><span class="pgic">🛑</span><div class="min-w-0"><h2 class="text-xl font-bold">Hojas de parada</h2><p class="text-xs text-slate-400">${HP.cod} · Versión ${HP.ver} · vigente desde ${HP.vig}</p></div></div>
-    <div class="flex gap-2 flex-wrap"><button onclick="hpForm()" class="btn bg-amber-500 text-slate-950">＋ Nueva hoja de parada</button>${hpF.v==='panel'?`<button onclick="hpExportCsv()" class="btn bg-slate-700">📊 Excel</button>`:''}</div></div>`;
+    <div class="flex gap-2 flex-wrap"><button onclick="hpForm()" class="btn bg-amber-500 text-slate-950">＋ Nueva hoja de parada</button>${hpF.v==='panel'&&hpRole()!=='tecnico'?`<button onclick="hpExportCsv()" class="btn bg-slate-700">📊 Excel</button>`:''}</div></div>`;
   if(db&&!loadedCols.has('hp_hojas')){el.innerHTML=bar+head+'<p class="text-sm text-slate-400">Cargando hojas de parada…</p>';return}
   const v=hpF.v;
   el.innerHTML=bar+head+(v==='mi'?hpMiView():v==='bandeja'&&sup?hpBandejaView():v==='relevos'?hpRelevosView():v==='cfg'&&jefe?hpCfgView():hpPanelView());
@@ -57,6 +59,7 @@ function hpRenderRes(){const r=$('hp-res');if(r)r.innerHTML=hpResHtml()}
 
 /* ======================== Panel: indicadores, filtros y tabla ======================== */
 function hpPanelView(){
+  if(hpRole()==='tecnico')return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><input class="inp" placeholder="Buscar por equipo (código, marca o modelo)" value="${esc(hpF.eq)}" oninput="hpSet('eq',this.value,1)" aria-label="Buscar por equipo"></div><p class="text-xs text-slate-400 mt-2">Hojas de parada realizadas (finalizadas y cerradas). Tus hojas en curso están en «Mi bandeja».</p><div id="hp-res" class="mt-2">${hpResHtml()}</div>`;
   const all=hojas.filter(hpCanSee),c=k=>all.filter(h=>h.status===k).length,o=(v,t,cu)=>`<option value="${esc(v)}" ${cu===v?'selected':''}>${esc(t)}</option>`;
   const k=(l,v,c,ic,st)=>kpi(l,v,hpF.st===st?'Filtro activo':'Ver',c,ic,`hpSet('st','${st}')`);
   const sups=techList().filter(u=>u.role==='supervisor'||u.role==='admin'),tecs=techList().filter(u=>u.role!=='admin');
@@ -101,7 +104,7 @@ function hpResHtml(){
       <p class="text-xs text-slate-400 mt-1">Sup.: ${esc(h.supName||'—')} · Téc.: ${esc(hpTecs(h)||'—')}</p><div class="cact flex gap-1 justify-end mt-3 flex-wrap">${hpActsRow(h)}</div></div>`}).join('')}</div>`;
   return `<p class="text-xs text-slate-400 mb-2">${l.length} hoja(s)</p>`+tbl+cards+more;
 }
-function hpExportCsv(){
+function hpExportCsv(){if(hpRole()==='tecnico')return note('La exportación está disponible solo para supervisor, jefe o planner.');
   const rows=[['Código','Fecha parada','Hora','Equipo','Flota','Proveedor','Responsable','Turno','Motivo','Prioridad','Área','Descripción','Supervisor','Técnicos','Fecha programada','Estado','Actividades','Ejecutadas','Fotos','Relevos','Fecha cierre']];
   hpFiltered().forEach(h=>{const a=hpActs(h);rows.push([h.num,h.fecha,h.hora,h.equipoCod,h.flota,h.proveedor,h.resp,hpTurnoL(h),HP_MOT_L(h.motivo)+(h.motOtro?' - '+h.motOtro:''),h.prioridad,h.area,h.descripcion,h.supName,hpTecs(h),h.fechaProg,HP_ST[h.status].l,a.length,a.filter(x=>x.estado==='EJECUTADA').length,'',hpRels(h).length,(h.cierre||{}).fecha||''])});
   fileOut(new Blob([toCsv(rows)],{type:'text/csv;charset=utf-8'}),'hojas_de_parada_'+today()+'.csv','📊 Archivo listo (abre con Excel)');
