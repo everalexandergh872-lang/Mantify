@@ -5,7 +5,18 @@
    Se carga ANTES de app.js: aquí solo hay declaraciones.
    ===================================================================== */
 let hpF={v:'panel',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''},hpDetId=null,hpTab='res',hpLim=40,hpEv=null,hpBusy=false;
-const hpTabs=[['res','📋 Resumen'],['prog','🗓️ Programación'],['eje','🛠️ Ejecución'],['rel','🔄 Relevos'],['cie','✅ Cierre y PDF'],['his','🕘 Historial']];
+const hpTabs=[['res','📋 Resumen'],['prog','🗓️ Asignación'],['eje','🛠️ Ejecución'],['rel','🔄 Relevos'],['cie','✅ Cierre y PDF'],['his','🕘 Historial']];
+// Apartados según la etapa de la hoja y el perfil: cada quien ve solo lo que le sirve (los demás datos siguen en el Resumen)
+function hpTabsFor(h){
+  const run=['EN_EJECUCION','EN_RELEVO','PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status);
+  return hpTabs.filter(([k])=>k==='res'||k==='prog'||k==='cie'
+    ||(k==='eje'&&run)
+    ||(k==='rel'&&(hpRels(h).length>0||(hpSupAct(h)&&['EN_EJECUCION','EN_RELEVO'].includes(h.status))))
+    ||(k==='his'&&hpRole()!=='tecnico'));
+}
+// apartado donde esta persona tiene algo pendiente en esta hoja (se marca con un punto)
+const HP_TODO_TAB={prog:'prog',ini_sup:'prog',ejec:'eje',relevo:'rel',verif:'cie',cierra:'cie'};
+const hpPendTab=h=>{const t=hpTodo().find(x=>x.h.id===h.id&&HP_TODO_TAB[x.k]);return t?HP_TODO_TAB[t.k]:''};
 const hpI=(l,x)=>`<div><p class="ilab">${l}</p><p>${x===''||x==null?'—':x}</p></div>`;
 const hpBt=(t,fn,c,x)=>`<button type="button" onclick="${fn}" class="btn ${c||'bg-slate-700'} !py-1" ${x||''}>${t}</button>`;
 const hpPrB=k=>k?`<span class="bdg" style="color:#fff;background:${HP_PR_C[k]||'#64748b'};border-color:${HP_PR_C[k]||'#64748b'}">${esc(k)}</span>`:'';
@@ -301,7 +312,7 @@ async function hpFormSave(ev,id,special){
 function hpOpen(id,tabk){
   const h=hpById(id);if(!h)return note('No se encontró la hoja de parada.');
   if(!hpCanSee(h))return note('No tienes acceso a esta hoja de parada.');
-  if(hpDetId!==id||tabk)hpTab=tabk||hpTab;if(hpDetId!==id&&!tabk)hpTab='res';
+  if(hpDetId!==id||tabk)hpTab=tabk||hpTab;if(hpDetId!==id&&!tabk)hpTab=hpPendTab(h)||'res';
   hpDetId=id;hpEv=null;hpWatch(id);hpDetail();
 }
 const HP_STEPS=['Apertura','Asignación y programación','Ejecución','Verificación y cierre'];
@@ -331,11 +342,12 @@ function hpNext(h){ // qué sigue y quién lo hace
 function hpDetail(keep){
   const h=hpById(hpDetId);if(!h){hide();return}
   const m=$('modal'),sc=keep&&m.firstElementChild?m.firstElementChild.scrollTop:0,e=hpEq(h);
+  const tabsV=hpTabsFor(h);if(!tabsV.some(t=>t[0]===hpTab))hpTab='res';const pend=hpPendTab(h);
   const body=hpTab==='prog'?hpTabProg(h):hpTab==='eje'?hpTabEje(h):hpTab==='rel'?hpTabRel(h):hpTab==='cie'?hpTabCie(h):hpTab==='his'?hpTabHis(h):hpTabRes(h);
   show(`<div id="hpd"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="ilab">Hoja de parada · ${HP.cod}</p><p class="text-xl font-bold mono">${esc(h.num)} ${hpStBadge(h.status)}</p><p class="text-sm"><b class="text-amber-400">${esc(h.equipoCod||e.code)}</b> <span class="text-slate-400">${esc(h.flota||e.category||'')} ${esc(e.brand||'')} ${esc(e.model||'')}</span> ${hpPrB(h.prioridad)}</p></div>
    <div class="flex gap-1">${hpBt('📄 PDF',`hpMakePdf('${h.id}')`)}${hpBt('✕','hide()','','aria-label="Cerrar"')}</div></div>
    ${hpStepper(h)}${hpNext(h)}
-   <div class="subbar mt-3">${hpTabs.map(([k,l])=>`<button type="button" onclick="hpTab='${k}';hpDetail()" class="btn ${hpTab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>
+   <div class="subbar mt-3">${tabsV.map(([k,l])=>`<button type="button" onclick="hpTab='${k}';hpDetail()" class="btn ${hpTab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}${pend===k&&hpTab!==k?' <span style="color:#f59e0b" title="Tienes algo pendiente aquí">●</span>':''}</button>`).join('')}</div>
    <div class="mt-3">${body}</div></div>`,'60rem');
   if(sc&&m.firstElementChild)m.firstElementChild.scrollTop=sc;
 }

@@ -94,6 +94,14 @@ async def main():
     chk('hoja cerrada no admite cambios',(await ev(f"hpById('{hid}').acts.a1.desc"))=='Drenar aceite')
     nf=await ev("hpLsGet('hp_firmas').length"); chk('firmas guardadas (3 inicio/cierre + 2 relevo)=5',nf==5,nf)
     na=await ev("hpLsGet('hp_audit').length"); chk('auditoría registrada',na>=14,na)
+    # apartados del detalle según perfil
+    await as_('t2'); await ev(f"hpOpen('{hid}')")
+    tt=await ev("[...document.querySelectorAll('#hpd .subbar button')].map(b=>b.textContent.trim())")
+    chk('técnico no ve Historial y sí Ejecución/Relevos(hay relevo)',not any('Historial' in x for x in tt) and any('Ejecución' in x for x in tt) and any('Relevos' in x for x in tt),tt)
+    await as_('s2'); await ev(f"hpOpen('{hid}')")
+    ts=await ev("[...document.querySelectorAll('#hpd .subbar button')].map(b=>b.textContent.trim())")
+    chk('supervisor ve Historial',any('Historial' in x for x in ts),ts)
+    await ev("hide()")
     # anulación: solo jefe
     await as_('s1'); await ev(f"hpAnular('{r2}','x')"); chk('supervisor común no anula',(await ev(f"hpById('{r2}').status"))=='PENDIENTE_ASIGNACION')
     await as_('j1'); await ev(f"hpAnular('{r2}','Duplicada')"); chk('jefe anula',(await ev(f"hpById('{r2}').status"))=='ANULADA')
