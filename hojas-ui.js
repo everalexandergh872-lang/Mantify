@@ -4,7 +4,7 @@
    Destinatarios · Formulario de apertura · Detalle por etapas · Firmas · Actividades · Evidencias · Relevo.
    Se carga ANTES de app.js: aquí solo hay declaraciones.
    ===================================================================== */
-let hpF={v:'panel',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''},hpDetId=null,hpTab='res',hpLim=40,hpEv=null,hpBusy=false;
+let hpF={v:'panel',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''},hpDetId=null,hpTab='res',hpLim=40,hpEv=null,hpBusy=false,hpPend={};
 const hpTabs=[['res','📋 Resumen'],['prog','🗓️ Asignación'],['eje','🛠️ Ejecución'],['rel','🔄 Relevos'],['cie','✅ Cierre y PDF'],['his','🕘 Historial']];
 // Apartados según la etapa de la hoja y el perfil: cada quien ve solo lo que le sirve (los demás datos siguen en el Resumen)
 function hpTabsFor(h){
@@ -313,13 +313,19 @@ function hpOpen(id,tabk){
   const h=hpById(id);if(!h)return note('No se encontró la hoja de parada.');
   if(!hpCanSee(h))return note('No tienes acceso a esta hoja de parada.');
   if(hpDetId!==id||tabk)hpTab=tabk||hpTab;if(hpDetId!==id&&!tabk)hpTab=hpPendTab(h)||'res';
+  if(hpDetId!==id)hpPend={};
   hpDetId=id;hpEv=null;hpWatch(id);hpDetail();
 }
 const HP_STEPS=['Apertura','Asignación y programación','Ejecución','Verificación y cierre'];
 const HP_STEP_AT={BORRADOR:0,PENDIENTE_ASIGNACION:1,PENDIENTE_PROGRAMACION:1,ASIGNADA:2,PENDIENTE_INICIO:2,EN_EJECUCION:2,EN_RELEVO:2,PENDIENTE_VERIFICACION:3,FINALIZADA:3,CERRADA:4,ANULADA:-1};
-function hpStepper(h){
-  const at=HP_STEP_AT[h.status];if(at<0)return `<p class="text-sm text-slate-400 mt-2">🚫 Hoja anulada${h.anulacion?': '+esc(h.anulacion.motivo):''}</p>`;
-  return `<div class="hp-step mt-2">${HP_STEPS.map((s,i)=>`<div class="hp-s ${i<at?'done':i===at?'cur':''}">${i<at?'✔ ':''}${s}</div>`).join('')}</div>`;
+// La barra de pasos también es la navegación: cada paso abre su apartado y dice quién actúa en él
+const HP_STEP_TAB=['res','prog','eje','cie'],HP_STEP_WHO=['','Supervisor','Técnico','Supervisor y jefe'];
+const hpTabBtn=(k,l,pend)=>`<button type="button" onclick="hpTab='${k}';hpDetail()" class="btn ${hpTab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}${pend===k&&hpTab!==k?' <span style="color:#f59e0b" title="Tienes algo pendiente aquí">●</span>':''}</button>`;
+function hpStepper(h,tabsV,pend){
+  const at=HP_STEP_AT[h.status],tv=tabsV||hpTabsFor(h);
+  if(at<0)return `<p class="text-sm text-slate-400 mt-2">🚫 Hoja anulada${h.anulacion?': '+esc(h.anulacion.motivo):''}</p><div class="subbar mt-2">${tv.map(([k,l])=>hpTabBtn(k,l,pend)).join('')}</div>`;
+  return `<div class="hp-step mt-2">${HP_STEPS.map((s,i)=>{const k=HP_STEP_TAB[i],ok=tv.some(t=>t[0]===k);
+    return `<div class="hp-s ${i<at?'done':i===at?'cur':''}${hpTab===k?' sel':''}" ${ok?`role="button" tabindex="0" onclick="hpTab='${k}';hpDetail()" onkeydown="if(event.key==='Enter')this.click()"`:''}>${i<at?'✔ ':''}${s}${pend===k&&hpTab!==k?' <span style="color:#f59e0b" title="Tienes algo pendiente aquí">●</span>':''}${HP_STEP_WHO[i]?`<small>${HP_STEP_WHO[i]}</small>`:''}</div>`}).join('')}</div>`;
 }
 function hpNext(h){ // qué sigue y quién lo hace
   const f=h.firmas||{},id=h.id,B=(t,fn,c)=>hpBt(t,fn,c||'bg-amber-500 text-slate-950'),L=[];
@@ -331,7 +337,7 @@ function hpNext(h){ // qué sigue y quién lo hace
     case 'ASIGNADA':case 'PENDIENTE_INICIO':{
       const errs=hpStartErrors(h),has=!!f.ini_sup;
       L.push([errs.length?esc(errs[0]):has?'Autorizada por el supervisor: ya puede iniciarse la ejecución.':'Falta la firma de autorización del supervisor para iniciar.',(!errs.length&&has&&(hpSupAct(h)||hpIsTec(h))?B('▶ Iniciar ejecución',`hpIniciarGo('${id}')`):'')+(!errs.length&&!has&&hpSupAct(h)?B('✍️ Firmar autorización (supervisor)',`hpSignDlg('${id}','ini_sup')`):'')]);break}
-    case 'EN_EJECUCION':L.push([`En ejecución · turno ${esc(h.turno||'')} · técnico(s): ${esc(hpTecs(h))}.`,(hpCanWork(h)?B('🛠️ Registrar actividades',`hpTab='eje';hpDetail()`):'')+(hpSupAct(h)?B('🔄 Generar relevo',`hpRelevoDlg('${id}')`,'bg-slate-700'):'')+(hpIsTec(h)?B('🏁 Culminar trabajos',`hpSignDlg('${id}','fin_tec')`,'bg-emerald-500 text-slate-950'):'')]);break;
+    case 'EN_EJECUCION':break; // sin recuadro: el apartado Ejecución muestra el avance y la firma; el relevo está en «Relevos»
     case 'EN_RELEVO':{const r=hpRels(h).find(x=>x.estado==='PENDIENTE');L.push([`Relevo N° ${r?r.n:''} entregado por <b>${esc(r?r.supSal.name:'')}</b>: falta que el supervisor entrante lo reciba.`,r&&isSup()&&r.supSal.uid!==me.uid?B('✍️ Recibir relevo',`hpRecvDlg('${id}')`):'']);break}
     case 'PENDIENTE_VERIFICACION':L.push(['El técnico culminó los trabajos. El supervisor verifica actividades y evidencias; con su firma la hoja queda cerrada.',hpSupAct(h)?B('🔍 Verificar y cerrar',`hpSignDlg('${id}','fin_sup')`)+B('↩️ Devolver a ejecución',`hpReturnDlg('${id}')`,'bg-slate-700'):'']);break;
     case 'FINALIZADA':L.push(['Hoja verificada y firmada. Falta cerrarla.',hpSupAct(h)?B('✅ Cerrar hoja',`hpCerrarAsk('${id}')`,'bg-emerald-500 text-slate-950'):'']);break;
@@ -346,8 +352,7 @@ function hpDetail(keep){
   const body=hpTab==='prog'?hpTabProg(h):hpTab==='eje'?hpTabEje(h):hpTab==='rel'?hpTabRel(h):hpTab==='cie'?hpTabCie(h):hpTab==='his'?hpTabHis(h):hpTabRes(h);
   show(`<div id="hpd"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="ilab">Hoja de parada · ${HP.cod}</p><p class="text-xl font-bold mono">${esc(h.num)} ${hpStBadge(h.status)}</p><p class="text-sm"><b class="text-amber-400">${esc(h.equipoCod||e.code)}</b> <span class="text-slate-400">${esc(h.flota||e.category||'')} ${esc(e.brand||'')} ${esc(e.model||'')}</span> ${hpPrB(h.prioridad)}</p></div>
    <div class="flex gap-1">${hpCanPdf(h)?hpBt('📄 PDF',`hpMakePdf('${h.id}')`):''}${hpBt('✕','hide()','','aria-label="Cerrar"')}</div></div>
-   ${hpStepper(h)}${hpNext(h)}
-   <div class="subbar mt-3">${tabsV.map(([k,l])=>`<button type="button" onclick="hpTab='${k}';hpDetail()" class="btn ${hpTab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}${pend===k&&hpTab!==k?' <span style="color:#f59e0b" title="Tienes algo pendiente aquí">●</span>':''}</button>`).join('')}</div>
+   ${hpStepper(h,tabsV,pend)}${h.status==='ANULADA'?'':`<div class="flex gap-1 flex-wrap mt-2 hp-tabs2">${tabsV.filter(([k])=>k==='rel'||k==='his').map(([k,l])=>hpTabBtn(k,l,pend)).join('')}</div>`}${hpNext(h)}
    <div class="mt-3">${body}</div></div>`,'60rem');
   if(sc&&m.firstElementChild)m.firstElementChild.scrollTop=sc;
 }
@@ -380,21 +385,34 @@ function hpTabProg(h){
    ${hpPre(h)&&h.status!=='BORRADOR'&&hpStartErrors(h).length?`<p class="text-xs text-amber-400 mt-2">Para poder firmar: ${hpStartErrors(h).map(esc).join(' ')}</p>`:''}</div>`}`;
 }
 function hpPhotosOf(a,t){return hpD.id===hpDetId?hpD.fotos.filter(f=>f.actId===a.id&&f.tipo===t):[]}
+// Estado de cada actividad en tres opciones; los demás estados (en proceso, reprogramada) siguen disponibles en «Editar»
+const HP_AE_K={EJECUTADA:'ok',PARCIAL:'pa',NO_EJECUTADA:'no'},HP_AE_MOT=['Falta repuesto','Falta herramienta','Sin tiempo','Otro'];
 function hpTabEje(h){
   const acts=hpActs(h),run=['EN_EJECUCION','EN_RELEVO','PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status),can=hpCanWork(h)&&hpOpenSt(h)&&['EN_EJECUCION','PENDIENTE_VERIFICACION'].includes(h.status);
-  const tot=acts.length,ok=acts.filter(a=>a.estado==='EJECUTADA').length;
-  const card=(a,i)=>{const an=hpPhotosOf(a,'ANTES'),mine=a.resp&&a.resp.uid===(me||{}).uid;
+  const tot=acts.length,ok=acts.filter(a=>a.estado==='EJECUTADA').length,pct=tot?Math.round(ok*100/tot):0;
+  const card=(a,i)=>{const an=hpPhotosOf(a,'ANTES'),mine=a.resp&&a.resp.uid===(me||{}).uid,real=HP_AE_K[a.estado]||'',sel=hpPend[a.id]||real;
+    const B=(k,l,c)=>`<button type="button" class="btn ${c} !py-1" style="${sel===k?'box-shadow:0 0 0 2px currentColor;font-weight:700':'opacity:.65'}" ${can?`onclick="hpActSet('${h.id}','${a.id}','${k}')"`:'disabled'}>${l}</button>`;
+    const mot=can&&(sel==='pa'||sel==='no')?`<div class="flex gap-1 flex-wrap mt-2">${HP_AE_MOT.map(m=>`<button type="button" class="btn !py-1 ${real===sel&&String(a.just||'').indexOf(m)===0?'bg-sky-500/30 text-sky-300':'bg-slate-700'}" style="border-radius:999px;font-size:12px" onclick="hpActMot('${h.id}','${a.id}','${m}')">${m}</button>`).join('')}</div>
+      <input id="hpmd-${a.id}" class="inp mt-2" maxlength="300" placeholder="${sel==='pa'?'Qué quedó pendiente (opcional)':'Detalle (opcional)'}">${real===sel&&a.just?'':'<p class="text-xs mt-1" style="color:#fbbf24">Elige un motivo para guardar.</p>'}`:'';
     return `<div class="hp-act" style="${mine?'border-color:#f59e0b88':''}"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">ACTIVIDAD ${hpNn(i+1)}${a.extra?' · <span style="color:#fbbf24">AÑADIDA DURANTE LA EJECUCIÓN por '+esc(a.addedBy||'')+'</span>':''}</span><p class="font-semibold">${esc(a.desc)}</p></div>${hpAeB(a.estado||'PENDIENTE')}</div>
-     <div class="igrid mt-2">${hpI('Responsable',esc((a.resp||{}).name||''))}${hpI('Inicio',hpDT(a.ini))}${hpI('Término',hpDT(a.fin))}${hpI('Fotos del antes',String(an.length))}</div>
      ${a.obsPrev?`<p class="text-xs mt-2"><b class="text-amber-400">Indicado al registrar:</b> ${esc(a.obsPrev)}</p>`:''}
+     <div class="flex gap-1 flex-wrap mt-3">${B('ok','✔ Realizada','bg-emerald-500/20 text-emerald-400')}${B('pa','◐ Parcial','bg-amber-500/20 text-amber-400')}${B('no','✖ No realizada','bg-red-500/20 text-red-400')}</div>${mot}
      ${a.obs?`<p class="text-xs mt-2"><b class="text-slate-400">Observaciones:</b> ${esc(a.obs)}</p>`:''}${a.just?`<p class="text-xs mt-1" style="color:#fca5a5"><b>Justificación:</b> ${esc(a.just)}</p>`:''}
      ${an.length?`<div class="hp-ph mt-2">${an.slice(0,6).map(f=>`<img src="${esc(f.data)}" alt="${f.tipo}" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:''}
-     <div class="flex gap-1 flex-wrap mt-2">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`)+(!a.ini&&a.estado!=='EJECUTADA'?hpBt('▶ Iniciar',`hpActQuick('${h.id}','${a.id}','ini')`,'bg-blue-500/20 text-blue-400'):'')+(a.estado!=='EJECUTADA'?hpBt('✔ Terminar',`hpActQuick('${h.id}','${a.id}','fin')`,'bg-emerald-500/20 text-emerald-400'):''):''}${hpBt('📷 Fotos del antes ('+an.length+')',`hpEvDlg('${h.id}','${a.id}')`,an.length?'bg-slate-700':'bg-amber-500 text-slate-950')}</div></div>`};
-  return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="font-semibold">🛠️ Registro de ejecución</p><p class="text-xs text-slate-400">${ok} de ${tot} actividades ejecutadas · cada actividad tiene su propio registro y fotos del antes ilimitadas.</p></div>
-    <div class="flex gap-1 flex-wrap">${can?hpBt('＋ Actividad adicional',`hpActDlg('${h.id}','')`,'bg-amber-500 text-slate-950'):''}${hpIsTec(h)&&h.status==='EN_EJECUCION'?hpBt('🏁 Culminar trabajos y firmar',`hpSignDlg('${h.id}','fin_tec')`,'bg-emerald-500 text-slate-950'):''}${can?hpBt('✏️ Observaciones generales',`hpObsDlg('${h.id}')`):''}</div></div>
+     <div class="flex justify-between items-center gap-2 flex-wrap mt-3"><span class="text-xs text-slate-400">${esc((a.resp||{}).name||'Sin responsable')}${a.ini?' · '+hpDT(a.ini):''}${a.fin?' → '+hpDT(a.fin).slice(-5):''}</span>
+      <span class="flex gap-1">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`):''}${hpBt(an.length?'📷 Fotos ('+an.length+')':'📷 Foto (opcional)',`hpEvDlg('${h.id}','${a.id}')`)}</span></div></div>`};
+  // la firma va al final: el técnico responde primero cada actividad
+  const sinResp=acts.filter(a=>!['EJECUTADA','PARCIAL','NO_EJECUTADA','REPROGRAMADA'].includes(a.estado||'PENDIENTE'));
+  const falta=sinResp.length?sinResp.map(a=>'Responde la actividad '+hpNn(hpActIdx(h,a))+' (realizada, parcial o no realizada).'):hpActErrors(h);
+  const firma=h.status!=='EN_EJECUCION'?'':hpIsTec(h)?`<div class="dcard" style="border-color:#10b98188"><p class="font-semibold">✍️ Firmar y culminar</p>${falta.length?`<p class="text-xs mt-1 text-slate-400">Para firmar te falta:</p><ul class="text-xs mt-1" style="list-style:disc;padding-left:1.2rem;color:#fbbf24">${falta.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="text-xs mt-1" style="color:#4ade80">Todas las actividades están respondidas. Ya puedes firmar.</p>'}<div class="mt-3">${hpBt('🏁 Culminar trabajos y firmar',`hpSignDlg('${h.id}','fin_tec')`,'bg-emerald-500 text-slate-950')}</div></div>`:`<div class="dcard"><p class="text-sm text-slate-400">Esperando que el técnico firme su trabajo.</p></div>`;
+  return `<div class="dcard"><div class="flex justify-between items-baseline gap-2"><p class="font-semibold">Avance de actividades</p><span class="text-2xl font-bold" style="color:#34d399">${pct} %</span></div>
+    <div style="height:8px;border-radius:4px;background:rgba(148,163,184,.25);margin-top:.4rem"><div style="height:8px;border-radius:4px;width:${pct}%;background:#10b981"></div></div>
+    <p class="text-xs text-slate-400 mt-1">${ok} de ${tot} actividades ejecutadas</p>
     ${!run?'<p class="text-xs text-amber-400 mt-2">La ejecución se habilita cuando el supervisor y el técnico firman el inicio.</p>':''}
     ${h.devuelta&&h.status==='EN_EJECUCION'?`<p class="text-xs mt-2" style="color:#fca5a5">↩️ Devuelta por ${esc(h.devuelta.by)}: ${esc(h.devuelta.motivo)}</p>`:''}</div>
-   <div class="space-y-2 mt-2">${acts.length?acts.map(card).join(''):'<p class="text-sm text-slate-500">Sin actividades registradas.</p>'}</div>`;
+   <div class="space-y-2 mt-2">${acts.length?acts.map(card).join(''):'<p class="text-sm text-slate-500">Sin actividades registradas.</p>'}</div>
+   ${can?`<div class="dcard mt-2"><div class="flex gap-1 flex-wrap">${hpBt('＋ Actividad adicional',`hpActDlg('${h.id}','')`,'bg-amber-500 text-slate-950')}</div></div>`:''}
+   ${firma}`;
 }
 function hpTabRel(h){
   const R=hpRels(h),open=R.find(r=>r.estado==='PENDIENTE');
@@ -574,6 +592,17 @@ async function hpActGo(ev,id,aid){
 async function hpActQuick(id,aid,k){
   const h=hpById(id),a=(h.acts||{})[aid];if(!a)return;const n=hpNow();const r=await hpSaveAct(id,k==='ini'?{...a,ini:a.ini||n.dt,estado:a.estado==='PENDIENTE'?'EN_PROCESO':a.estado,resp:a.resp||(h.tecs||[]).find(t=>t.uid===me.uid)||null}:{...a,ini:a.ini||n.dt,fin:n.dt,estado:'EJECUTADA',just:a.just||'',resp:a.resp||(h.tecs||[]).find(t=>t.uid===me.uid)||null});
   if(r===false)hpActDlg(id,aid);
+}
+async function hpActSet(id,aid,k){ // Realizada se guarda al instante; Parcial / No realizada piden un motivo
+  const h=hpById(id),a=h&&(h.acts||{})[aid];if(!a)return;
+  if(k==='ok'){delete hpPend[aid];return hpActQuick(id,aid,'fin')}
+  hpPend[aid]=k;hpDetail(true);
+}
+async function hpActMot(id,aid,m){
+  const h=hpById(id),a=h&&(h.acts||{})[aid];if(!a)return;
+  const k=hpPend[aid]||(a.estado==='PARCIAL'?'pa':'no'),n=hpNow(),el=$('hpmd-'+aid),det=el?el.value.trim():'';
+  const r=await hpSaveAct(id,{...a,estado:k==='pa'?'PARCIAL':'NO_EJECUTADA',ini:k==='pa'?(a.ini||n.dt):a.ini||'',fin:'',just:m+(det?' · '+det:''),obs:k==='pa'?(det||a.obs||m):a.obs||'',resp:a.resp||(h.tecs||[]).find(t=>t.uid===me.uid)||null});
+  if(r!==false)delete hpPend[aid];
 }
 function hpActDelAsk(id,aid){const a=(hpById(id).acts||{})[aid];ask('¿Quitar la actividad "'+String(a.desc).slice(0,60)+'"?',()=>hpDelAct(id,aid).then(()=>hpOpen(id,'prog')),'Quitar')}
 function hpObsDlg(id){const h=hpById(id);show(`<h3 class="font-bold text-lg">✏️ Observaciones generales</h3><p class="text-xs text-slate-400">${esc(h.num)}</p><form onsubmit="hpObsGo(event,'${id}')" class="space-y-3 mt-3"><textarea class="inp" name="o" rows="6" maxlength="2000">${esc(h.obs||'')}</textarea>${btns(`hpOpen('${id}','eje')`,'Guardar')}</form>`)}
