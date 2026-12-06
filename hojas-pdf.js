@@ -4,7 +4,7 @@
      motivo, síntoma, sistema, tareas adicionales (estado), recomendaciones, observaciones y control de
      inicio y cierre con firmas y V°B°.
    - Después: datos complementarios de la gestión, registro de ejecución por actividad, historial de relevos y
-     ANEXO FOTOGRÁFICO – EVIDENCIAS DE EJECUCIÓN (por actividad, ANTES / DESPUÉS, sin límite de fotos).
+     ANEXO FOTOGRÁFICO – EVIDENCIAS (por actividad, fotos del ANTES, sin límite de fotos).
    Se carga ANTES de app.js: aquí solo hay declaraciones.
    ===================================================================== */
 const hpMailMode=()=>(window.HP_MAIL&&window.HP_MAIL.mode)||'mailto';
@@ -39,21 +39,13 @@ function hpPhotoGrid(K,list,ctr,defDesc){
     K.gap(ih+ch);
   }
 }
-// ANTES (izquierda) y DESPUÉS (derecha) de una actividad en la MISMA fila: la foto N de ANTES con la foto N de DESPUÉS
-function hpPhotoPairs(K,an,de,ctr,n){
-  const {doc,t,CW,M}=K,w=CW/2,ih=62,ch=11.5,SUBF=[235,240,247];
-  K.need(5.2+ih+ch+1.5);
-  K.row([{v:'EVIDENCIAS ANTES ('+an.length+')',w:.5,fill:SUBF,b:true,al:'left',sz:7},{v:'EVIDENCIAS DESPUÉS ('+de.length+')',w:.5,fill:SUBF,b:true,al:'left',sz:7}],5.2);
-  const rows=Math.max(an.length,de.length,1);
-  for(let i=0;i<rows;i++){
-    K.need(ih+ch+1.5);const y=K.y();
-    [[an[i],'ANTES',0],[de[i],'DESPUÉS',1]].forEach(([p,lb,j])=>{
-      const x=M+j*w;
-      if(p)hpPhotoCell(K,p,x,y,w,ih,ch,ctr,'Evidencia '+lb+' - actividad '+hpNn(n));
-      else if(i===0){doc.setDrawColor(110,120,135);doc.setLineWidth(.2);doc.rect(x,y,w,ih+ch);doc.setFont('helvetica','normal');doc.setFontSize(6.6);doc.setTextColor(130,135,145);doc.text(t('Sin fotografías '+lb),x+w/2,y+(ih+ch)/2,{align:'center'});doc.setTextColor(...PDFC.tx)}
-    });
-    K.gap(ih+ch);
-  }
+// Fotos del ANTES de una actividad (2 por fila), con su encabezado y cantidad
+function hpPhotosAntes(K,an,ctr,n){
+  const {doc,t,CW,M}=K,SUBF=[235,240,247];
+  K.need(5.2+(an.length?73.5:12));
+  K.row([{v:'FOTOS DEL ANTES ('+an.length+')',w:1,fill:SUBF,b:true,al:'left',sz:7}],5.2);
+  if(!an.length){K.row([{v:'Sin fotografías del antes',w:1,al:'center',sz:6.6}],6);return}
+  hpPhotoGrid(K,an,ctr,'Evidencia ANTES - actividad '+hpNn(n));
 }
 
 function hpPdfBody(K,h,D,logo){
@@ -141,15 +133,15 @@ function hpPdfBody(K,h,D,logo){
       {h:'FIRMA SUPERVISOR ENTRANTE',sig:hpSigImg(D.firmas,r.firmaEnt),name:r.firmaEnt&&r.firmaEnt.name,pos:r.firmaEnt&&r.firmaEnt.pos,dt:r.firmaEnt?hpTs(r.firmaEnt.at):'',pend:'PENDIENTE DE RECEPCIÓN'}]);
   });
 
-  /* ---- ANEXO FOTOGRÁFICO: por actividad, ANTES y DESPUÉS ---- */
-  K.newPage();bar('ANEXO FOTOGRÁFICO – EVIDENCIAS DE EJECUCIÓN');K.gap(1.5);
+  /* ---- ANEXO FOTOGRÁFICO: por actividad, fotos del ANTES ---- */
+  K.newPage();bar('ANEXO FOTOGRÁFICO – EVIDENCIAS (FOTOS DEL ANTES)');K.gap(1.5);
   const ctr={n:0},F=D.fotos,SUB=(s,fill)=>K.row([{v:s,w:1,fill:fill||[235,240,247],b:true,al:'left',sz:7}],5.2);
   if(!acts.length&&!F.length)K.row([{v:'Sin evidencias fotográficas registradas',w:1,al:'center',sz:7}],6);
   acts.forEach((a,i)=>{
-    const an=F.filter(x=>x.actId===a.id&&x.tipo==='ANTES'),de=F.filter(x=>x.actId===a.id&&x.tipo==='DESPUES');
+    const an=F.filter(x=>x.actId===a.id&&x.tipo==='ANTES');
     K.need(26);K.row([{v:'ACTIVIDAD '+hpNn(i+1)+': '+a.desc+(a.extra?'  (añadida durante la ejecución)':''),w:1,fill:PDFC.lab,b:true,al:'left',sz:7.2}],6);
     if(a.obsPrev)K.row([{v:'Observación: '+a.obsPrev,w:1,al:'left',sz:7}],5.2);
-    hpPhotoPairs(K,an,de,ctr,i+1);
+    hpPhotosAntes(K,an,ctr,i+1);
     K.gap(2);
   });
   R.forEach(r=>{const ph=F.filter(x=>x.relId===r.id);if(!ph.length)return;K.need(26);K.row([{v:'RELEVO N° '+r.n+': ESTADO ACTUAL DEL EQUIPO ('+ph.length+')',w:1,fill:PDFC.lab,b:true,al:'left',sz:7.2}],6);hpPhotoGrid(K,ph,ctr,'Estado del equipo al relevo N° '+r.n);K.gap(2)});

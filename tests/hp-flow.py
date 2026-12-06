@@ -106,6 +106,8 @@ async def main():
     ts=await ev("[...document.querySelectorAll('#hpd .subbar button')].map(b=>b.textContent.trim())")
     chk('supervisor ve Historial',any('Historial' in x for x in ts),ts)
     await ev("hide()")
+    await as_('s2'); await ev(f"hpTab='eje';hpOpen('{hid}','eje')");te=await ev("document.querySelector('#hpd').innerText")
+    chk('ejecución sin fotos del después','DESPUÉS' not in te.upper() and 'Fotos del antes' in te,te[:200])
     # anulación: solo jefe
     await as_('s1'); await ev(f"hpAnular('{r2}','x')"); chk('supervisor común no anula',(await ev(f"hpById('{r2}').status"))=='PENDIENTE_ASIGNACION')
     await as_('j1'); await ev(f"hpAnular('{r2}','Duplicada')"); chk('jefe anula',(await ev(f"hpById('{r2}').status"))=='ANULADA')

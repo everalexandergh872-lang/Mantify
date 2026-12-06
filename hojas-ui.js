@@ -383,14 +383,14 @@ function hpPhotosOf(a,t){return hpD.id===hpDetId?hpD.fotos.filter(f=>f.actId===a
 function hpTabEje(h){
   const acts=hpActs(h),run=['EN_EJECUCION','EN_RELEVO','PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status),can=hpCanWork(h)&&hpOpenSt(h)&&['EN_EJECUCION','PENDIENTE_VERIFICACION'].includes(h.status);
   const tot=acts.length,ok=acts.filter(a=>a.estado==='EJECUTADA').length;
-  const card=(a,i)=>{const an=hpPhotosOf(a,'ANTES'),de=hpPhotosOf(a,'DESPUES'),mine=a.resp&&a.resp.uid===(me||{}).uid;
+  const card=(a,i)=>{const an=hpPhotosOf(a,'ANTES'),mine=a.resp&&a.resp.uid===(me||{}).uid;
     return `<div class="hp-act" style="${mine?'border-color:#f59e0b88':''}"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">ACTIVIDAD ${hpNn(i+1)}${a.extra?' · <span style="color:#fbbf24">AÑADIDA DURANTE LA EJECUCIÓN por '+esc(a.addedBy||'')+'</span>':''}</span><p class="font-semibold">${esc(a.desc)}</p></div>${hpAeB(a.estado||'PENDIENTE')}</div>
-     <div class="igrid mt-2">${hpI('Responsable',esc((a.resp||{}).name||''))}${hpI('Inicio',hpDT(a.ini))}${hpI('Término',hpDT(a.fin))}${hpI('Fotos del antes',String(an.length)+(de.length?' · '+de.length+' después (anterior)':''))}</div>
+     <div class="igrid mt-2">${hpI('Responsable',esc((a.resp||{}).name||''))}${hpI('Inicio',hpDT(a.ini))}${hpI('Término',hpDT(a.fin))}${hpI('Fotos del antes',String(an.length))}</div>
      ${a.obsPrev?`<p class="text-xs mt-2"><b class="text-amber-400">Indicado al registrar:</b> ${esc(a.obsPrev)}</p>`:''}
      ${a.obs?`<p class="text-xs mt-2"><b class="text-slate-400">Observaciones:</b> ${esc(a.obs)}</p>`:''}${a.just?`<p class="text-xs mt-1" style="color:#fca5a5"><b>Justificación:</b> ${esc(a.just)}</p>`:''}
-     ${an.length+de.length?`<div class="hp-ph mt-2">${[...an,...de].slice(0,6).map(f=>`<img src="${esc(f.data)}" alt="${f.tipo}" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:''}
-     <div class="flex gap-1 flex-wrap mt-2">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`)+(!a.ini&&a.estado!=='EJECUTADA'?hpBt('▶ Iniciar',`hpActQuick('${h.id}','${a.id}','ini')`,'bg-blue-500/20 text-blue-400'):'')+(a.estado!=='EJECUTADA'?hpBt('✔ Terminar',`hpActQuick('${h.id}','${a.id}','fin')`,'bg-emerald-500/20 text-emerald-400'):''):''}${hpBt('📷 Evidencias ('+(an.length+de.length)+')',`hpEvDlg('${h.id}','${a.id}')`,an.length+de.length?'bg-slate-700':'bg-amber-500 text-slate-950')}</div></div>`};
-  return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="font-semibold">🛠️ Registro de ejecución</p><p class="text-xs text-slate-400">${ok} de ${tot} actividades ejecutadas · cada actividad tiene su propio registro y evidencias ANTES / DESPUÉS ilimitadas.</p></div>
+     ${an.length?`<div class="hp-ph mt-2">${an.slice(0,6).map(f=>`<img src="${esc(f.data)}" alt="${f.tipo}" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:''}
+     <div class="flex gap-1 flex-wrap mt-2">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`)+(!a.ini&&a.estado!=='EJECUTADA'?hpBt('▶ Iniciar',`hpActQuick('${h.id}','${a.id}','ini')`,'bg-blue-500/20 text-blue-400'):'')+(a.estado!=='EJECUTADA'?hpBt('✔ Terminar',`hpActQuick('${h.id}','${a.id}','fin')`,'bg-emerald-500/20 text-emerald-400'):''):''}${hpBt('📷 Fotos del antes ('+an.length+')',`hpEvDlg('${h.id}','${a.id}')`,an.length?'bg-slate-700':'bg-amber-500 text-slate-950')}</div></div>`};
+  return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="font-semibold">🛠️ Registro de ejecución</p><p class="text-xs text-slate-400">${ok} de ${tot} actividades ejecutadas · cada actividad tiene su propio registro y fotos del antes ilimitadas.</p></div>
     <div class="flex gap-1 flex-wrap">${can?hpBt('＋ Actividad adicional',`hpActDlg('${h.id}','')`,'bg-amber-500 text-slate-950'):''}${hpIsTec(h)&&h.status==='EN_EJECUCION'?hpBt('🏁 Culminar trabajos y firmar',`hpSignDlg('${h.id}','fin_tec')`,'bg-emerald-500 text-slate-950'):''}${can?hpBt('✏️ Observaciones generales',`hpObsDlg('${h.id}')`):''}</div></div>
     ${!run?'<p class="text-xs text-amber-400 mt-2">La ejecución se habilita cuando el supervisor y el técnico firman el inicio.</p>':''}
     ${h.devuelta&&h.status==='EN_EJECUCION'?`<p class="text-xs mt-2" style="color:#fca5a5">↩️ Devuelta por ${esc(h.devuelta.by)}: ${esc(h.devuelta.motivo)}</p>`:''}</div>
@@ -502,8 +502,8 @@ function hpSignDlg(id,key){
   let extra='';
   if(key==='fin_tec'){const errs=hpActErrors(h);if(errs.length)return note(errs[0]+(errs.length>1?' (y '+(errs.length-1)+' más)':''));
     extra=`<div class="fsec"><p class="text-xs text-slate-400 font-semibold mb-2">Datos de cierre (CIERRE DE LA ACTIVIDAD)</p><div class="g3"><label class="block text-xs text-slate-400 font-semibold">Fecha de cierre *<input class="inp mt-1 font-normal" type="date" name="cf" value="${esc(c.fecha||n.fecha)}" required></label><label class="block text-xs text-slate-400 font-semibold">Hora de cierre *<input class="inp mt-1 font-normal" type="time" name="ch" value="${esc(c.hora||n.hora)}" required></label><label class="block text-xs text-slate-400 font-semibold">Horómetro final<input class="inp mt-1 font-normal" type="number" step="any" min="0" name="cm" value="${esc(c.horom??'')}" placeholder="${h.horom!==''&&h.horom!=null?'≥ '+h.horom:''}"></label></div><label class="block text-xs text-slate-400 font-semibold mt-2">Observaciones del técnico<textarea class="inp mt-1 font-normal" name="co" rows="2" maxlength="800">${esc(c.tecObs||'')}</textarea></label></div>`;}
-  if(key==='fin_sup'){const miss=hpActs(h).filter(a=>a.estado==='EJECUTADA'&&!hpD.fotos.some(f=>f.actId===a.id&&f.tipo==='DESPUES')).length;
-    extra=`<div class="fsec"><p class="text-xs text-slate-400">Actividades: ${hpActs(h).filter(a=>a.estado==='EJECUTADA').length} ejecutadas de ${hpActs(h).length} · fotos: ${hpD.fotos.length}${miss?` · <span class="text-amber-400">${miss} ejecutada(s) sin foto DESPUÉS</span>`:''}</p><label class="hp-rd mt-2"><input type="checkbox" name="vok" required><span>Verifiqué las actividades realizadas y revisé las evidencias fotográficas</span></label><label class="block text-xs text-slate-400 font-semibold mt-2">Observaciones finales<textarea class="inp mt-1 font-normal" name="vo" rows="2" maxlength="800"></textarea></label></div>`;}
+  if(key==='fin_sup'){
+    extra=`<div class="fsec"><p class="text-xs text-slate-400">Actividades: ${hpActs(h).filter(a=>a.estado==='EJECUTADA').length} ejecutadas de ${hpActs(h).length} · fotos: ${hpD.fotos.length}</p><label class="hp-rd mt-2"><input type="checkbox" name="vok" required><span>Verifiqué las actividades realizadas y revisé las fotos del antes y las observaciones</span></label><label class="block text-xs text-slate-400 font-semibold mt-2">Observaciones finales<textarea class="inp mt-1 font-normal" name="vo" rows="2" maxlength="800"></textarea></label></div>`;}
   show(`<h3 class="font-bold text-lg">✍️ ${esc(HP_FIRMAS[key])}</h3><p class="text-xs text-slate-400">${esc(h.num)} · firma <b>${esc(me.name)}</b>. Quedan registrados tu usuario, la fecha y la hora.</p>
   <form onsubmit="hpSignGo(event,'${id}','${key}')" class="space-y-3 mt-3">${extra}${sigBox('Tu firma')}${hpErrBox('hp-serr')}${btns(`hpOpen('${id}')`,key==='fin_sup'?'Firmar y cerrar la hoja':'Firmar y confirmar','bg-emerald-500')}</form>`);
   sigInit(mySig());
@@ -518,8 +518,8 @@ async function hpSignGo(ev,id,key){
 function hpReturnDlg(id){show(`<h3 class="font-bold text-lg">↩️ Devolver a ejecución</h3><p class="text-xs text-slate-400">El técnico deberá corregir y volver a culminar.</p><form onsubmit="hpReturnGo(event,'${id}')" class="space-y-3 mt-3"><label class="block text-xs text-slate-400 font-semibold">Motivo *<textarea class="inp mt-1 font-normal" name="m" rows="3" maxlength="500" required></textarea></label>${btns(`hpOpen('${id}','cie')`,'Devolver')}</form>`)}
 async function hpReturnGo(ev,id){ev.preventDefault();const r=await hpReturn(id,new FormData(ev.target).get('m'));if(r)toast('↩️ Devuelta a ejecución');hpOpen(id,'eje')}
 function hpCerrarAsk(id){
-  const h=hpById(id);if(!h)return;const A=hpActs(h),F=hpD.id===id?hpD.fotos:null,miss=F?A.filter(a=>a.estado==='EJECUTADA'&&!F.some(f=>f.actId===a.id&&f.tipo==='DESPUES')).length:0;
-  ask('¿Cerrar la hoja '+h.num+'? Después ya no se podrán registrar cambios.'+(miss?' Ojo: '+miss+' actividad(es) ejecutada(s) no tienen foto DESPUÉS.':''),async()=>{const r=await hpCerrar(id);if(r)toast('✅ Hoja cerrada');hpOpen(id,'cie')},'Cerrar hoja','bg-emerald-500 text-slate-950');
+  const h=hpById(id);if(!h)return;
+  ask('¿Cerrar la hoja '+h.num+'? Después ya no se podrán registrar cambios.',async()=>{const r=await hpCerrar(id);if(r)toast('✅ Hoja cerrada');hpOpen(id,'cie')},'Cerrar hoja','bg-emerald-500 text-slate-950');
 }
 function hpDeleteAsk(id){const h=hpById(id);if(!h||!hpCanDelete(h))return;
   ask('¿Eliminar definitivamente la hoja '+h.num+' ('+(h.equipoCod||'')+')? Se borran también sus fotos, firmas y auditoría. Esta acción no se puede deshacer.',async()=>{
@@ -559,7 +559,7 @@ function hpActDelAsk(id,aid){const a=(hpById(id).acts||{})[aid];ask('¿Quitar la
 function hpObsDlg(id){const h=hpById(id);show(`<h3 class="font-bold text-lg">✏️ Observaciones generales</h3><p class="text-xs text-slate-400">${esc(h.num)}</p><form onsubmit="hpObsGo(event,'${id}')" class="space-y-3 mt-3"><textarea class="inp" name="o" rows="6" maxlength="2000">${esc(h.obs||'')}</textarea>${btns(`hpOpen('${id}','eje')`,'Guardar')}</form>`)}
 async function hpObsGo(ev,id){ev.preventDefault();const o=String(new FormData(ev.target).get('o')||'').trim();await hpRun(hpSave(id,{obs:o},'OBS','Actualizó las observaciones generales'));hpOpen(id,'eje')}
 
-/* ---- Evidencias fotográficas por actividad (ANTES / DESPUÉS, sin límite) ---- */
+/* ---- Evidencias fotográficas por actividad (solo fotos del ANTES, sin límite) ---- */
 function hpEvDlg(id,aid,keep){
   const h=hpById(id),a=h&&(h.acts||{})[aid];if(!a)return;hpEv={id,aid};hpDetId=id;hpWatch(id);
   const can=hpCanEvid(h),ph=t=>hpD.fotos.filter(f=>f.actId===aid&&f.tipo===t);
@@ -568,7 +568,7 @@ function hpEvDlg(id,aid,keep){
   const m=$('modal'),sc=keep&&m.firstElementChild?m.firstElementChild.scrollTop:0;
   show(`<div id="hpev"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><h3 class="font-bold text-lg">📷 Evidencias · actividad ${hpNn(hpActIdx(h,a))}</h3><p class="text-xs text-slate-400">${esc(h.num)} · ${esc(a.desc)}</p></div>${hpBt('✕ Volver',`hpOpen('${id}','${hpPre(h)?'prog':'eje'}')`)}</div>
    <p class="text-[11px] text-slate-400 mt-2">Fotos del ANTES: muestran lo observado antes de intervenir. Las puede cargar quien registra la hoja, el supervisor o el técnico, sin esperar aceptación. Cada foto guarda fecha, hora y quien la cargó.</p>
-   <div id="hp-up" class="text-xs text-amber-400 mt-1"></div><div class="space-y-2 mt-2">${a.obsPrev?`<div class="fsec"><p class="ilab">Observación</p><p class="text-sm whitespace-pre-wrap">${esc(a.obsPrev)}</p></div>`:''}${sec('ANTES','FOTOS DEL ANTES')}${ph('DESPUES').length?sec('DESPUES','DESPUÉS (registro anterior)'):''}</div></div>`,'52rem');
+   <div id="hp-up" class="text-xs text-amber-400 mt-1"></div><div class="space-y-2 mt-2">${a.obsPrev?`<div class="fsec"><p class="ilab">Observación</p><p class="text-sm whitespace-pre-wrap">${esc(a.obsPrev)}</p></div>`:''}${sec('ANTES','FOTOS DEL ANTES')}</div></div>`,'52rem');
   if(sc&&m.firstElementChild)m.firstElementChild.scrollTop=sc;
 }
 async function hpPick(inp,id,aid,tipo){
@@ -578,7 +578,7 @@ async function hpPick(inp,id,aid,tipo){
 function hpPhotoDelAsk(fid){ask('¿Quitar esta fotografía?',()=>hpPhotoDel(fid).then(()=>{if(hpEv)hpEvDlg(hpEv.id,hpEv.aid,true)}),'Quitar')}
 function hpPhotoView(fid){
   const f=hpD.fotos.find(x=>x.id===fid);if(!f)return;const d=document.createElement('div');d.id='hp-pv';d.style.cssText='position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1rem';
-  d.innerHTML=`<img src="${esc(f.data)}" alt="Evidencia" style="max-width:100%;max-height:78vh;object-fit:contain;border-radius:.5rem"><p style="color:#e2e8f0;font-size:13px;margin-top:.6rem;text-align:center"><b>${esc(f.tipo==='RELEVO'?'RELEVO':'ACTIVIDAD '+hpNn(f.actN)+' · '+(f.tipo==='DESPUES'?'DESPUÉS':'ANTES'))}</b> · ${hpTs(f.ts)} · ${esc(f.by)}${f.desc?'<br>'+esc(f.desc):''}</p><button type="button" class="btn bg-slate-700 mt-3" id="hp-pvx">Cerrar</button>`;
+  d.innerHTML=`<img src="${esc(f.data)}" alt="Evidencia" style="max-width:100%;max-height:78vh;object-fit:contain;border-radius:.5rem"><p style="color:#e2e8f0;font-size:13px;margin-top:.6rem;text-align:center"><b>${esc(f.tipo==='RELEVO'?'RELEVO':'ACTIVIDAD '+hpNn(f.actN)+' · ANTES')}</b> · ${hpTs(f.ts)} · ${esc(f.by)}${f.desc?'<br>'+esc(f.desc):''}</p><button type="button" class="btn bg-slate-700 mt-3" id="hp-pvx">Cerrar</button>`;
   d.onclick=e=>{if(e.target===d||e.target.id==='hp-pvx')d.remove()};document.body.appendChild(d);
 }
 
