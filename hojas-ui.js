@@ -29,9 +29,8 @@ function hpGo(v){hpF.v=v;hpLim=40;if(cur!=='hp')tab('hp');else renderHp()}
 
 function hpFiltered(){
   const q=nk(hpF.q),eq=nk(hpF.eq),cod=nk(hpF.cod);
-  const soloTec=hpRole()==='tecnico'; // el técnico solo consulta las hojas realizadas (finalizadas o cerradas)
   return hojas.filter(hpCanSee).filter(h=>{const e=hpEq(h);
-    if(soloTec&&!['FINALIZADA','CERRADA'].includes(h.status))return false;
+    if(h.status==='BORRADOR'&&!hpMine(h))return false; // el borrador de otra persona aún no es una hoja
     if(hpF.st&&h.status!==hpF.st)return false;if(hpF.pr&&h.prioridad!==hpF.pr)return false;if(hpF.turno&&hpTurnoL(h)!==hpF.turno)return false;
     if(hpF.sup&&h.supUid!==hpF.sup)return false;if(hpF.tec&&(h.tecs||[]).every(t=>t.uid!==hpF.tec))return false;
     if(hpF.d1&&(h.fecha||'')<hpF.d1)return false;if(hpF.d2&&(h.fecha||'')>hpF.d2)return false;
@@ -46,7 +45,7 @@ function hpClear(){hpF={...hpF,q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr
 function renderHp(){
   const el=$('v-hp');if(!el||!me)return;
   const todo=hpTodo().filter(x=>!['ejec','borrador'].includes(x.k)).length,sup=isSup(),jefe=hpJefe();
-  const subs=[['panel',hpRole()==='tecnico'?'📄 Hojas realizadas':'📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
+  const subs=[['panel',hpRole()==='tecnico'?'📄 Todas las hojas':'📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
   const bar=`<div class="subbar">${subs.map(([k,l])=>`<button type="button" onclick="hpGo('${k}')" class="btn ${hpF.v===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   const warn=hpRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore de las hojas de parada.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden ver ni crear hojas.</p></div>`:'';
   const head=warn+`<div class="pghead"><div class="flex items-center gap-3 min-w-0"><span class="pgic">🛑</span><div class="min-w-0"><h2 class="text-xl font-bold">Hojas de parada</h2><p class="text-xs text-slate-400">${HP.cod} · Versión ${HP.ver} · vigente desde ${HP.vig}</p></div></div>
@@ -59,7 +58,7 @@ function hpRenderRes(){const r=$('hp-res');if(r)r.innerHTML=hpResHtml()}
 
 /* ======================== Panel: indicadores, filtros y tabla ======================== */
 function hpPanelView(){
-  if(hpRole()==='tecnico')return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><input class="inp" placeholder="Buscar por equipo (código, marca o modelo)" value="${esc(hpF.eq)}" oninput="hpSet('eq',this.value,1)" aria-label="Buscar por equipo"></div><p class="text-xs text-slate-400 mt-2">Hojas de parada realizadas (finalizadas y cerradas). Tus hojas en curso están en «Mi bandeja».</p><div id="hp-res" class="mt-2">${hpResHtml()}</div>`;
+  if(hpRole()==='tecnico')return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><input class="inp" placeholder="Buscar por equipo (código, marca o modelo)" value="${esc(hpF.eq)}" oninput="hpSet('eq',this.value,1)" aria-label="Buscar por equipo"></div><p class="text-xs text-slate-400 mt-2">Todas las hojas de parada, en cualquier estado: puedes verlas y descargar el PDF. Solo se modifican mientras no estén asignadas.</p><div id="hp-res" class="mt-2">${hpResHtml()}</div>`;
   const all=hojas.filter(hpCanSee),c=k=>all.filter(h=>h.status===k).length,o=(v,t,cu)=>`<option value="${esc(v)}" ${cu===v?'selected':''}>${esc(t)}</option>`;
   const k=(l,v,c,ic,st)=>kpi(l,v,hpF.st===st?'Filtro activo':'Ver',c,ic,`hpSet('st','${st}')`);
   const sups=techList().filter(u=>u.role==='supervisor'||u.role==='admin'),tecs=techList().filter(u=>u.role!=='admin');
@@ -192,7 +191,7 @@ function hpAperSel(uid){
 }
 function hpForm(id,opt){
   opt=opt||{};const h=id?hpById(id):null;if(id&&!h)return;
-  if(h&&!(hpCanEdit(h)||(opt.special&&hpJefe())))return note('No tienes permiso para editar esta hoja en su estado actual.');
+  if(h&&!hpCanEdit(h))return note('Esta hoja ya está asignada: solo se puede ver, no modificar.');
   const pre=!h||hpPre(h),sup=isSup(),n=hpNow(),v=h||{fecha:n.fecha,hora:n.hora,resp:'EMPRESA',turnoAp:new Date().getHours()>=7&&new Date().getHours()<19?'DIA':'NOCHE',prioridad:'MEDIA',modo:sup?'AUTO':'BANDEJA'};
   const progs=h?hpActs(h):[],curEq=fleet.find(e=>e.id===v.fleetId)||{},eqs=[...fleet].sort((a,b)=>String(a.code).localeCompare(String(b.code),'es',{numeric:true}));
   const ro=(x)=>!pre&&!opt.special?'disabled':'';
@@ -236,6 +235,7 @@ function hpForm(id,opt){
 async function hpFormSave(ev,id,special){
   ev.preventDefault();if(hpBusy)return;const form=ev.target,f=new FormData(form),draft=!!form._d,g=k=>String(f.get(k)??'').trim(),old=id?hpById(id):null;
   const err=m=>hpShowErr('hp-ferr',m);
+  if(old&&!hpCanEdit(old))return err('Esta hoja ya está asignada: solo se puede ver, no modificar.');
   const fid=g('fleetId')||(old?old.fleetId:'');if(!fid)return err('Selecciona el equipo.');
   const mot=g('mot'),sis=f.getAll('sis'),acts=[...form.querySelectorAll('#hp-fa .hp-r')].map(r=>({id:r.dataset.id||'',d:r.querySelector('input').value.trim(),o:((r.querySelector('[name=actObs]')||{}).value||'').trim(),ph:r._ph||[]})).filter(x=>x.d),recs=f.getAll('rec').map(x=>String(x).trim()).filter(Boolean);
   const modo=(!old||old.status==='BORRADOR')?'BANDEJA':(old?old.modo:'BANDEJA'); // la apertura siempre deja la hoja libre (sin supervisor asignado)

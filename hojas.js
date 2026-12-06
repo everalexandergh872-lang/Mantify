@@ -83,7 +83,10 @@ const hpSupAct=h=>!!h&&isSup()&&(hpJefe()||hpIsSup(h)); // actúa como superviso
 const hpCanSee=h=>!!h&&!!me;
 const hpCanWork=h=>!!h&&(hpIsTec(h)||hpSupAct(h)); // registra actividades y fotos
 const hpCanEvid=h=>!!h&&hpOpenSt(h)&&(hpCanWork(h)||(hpMine(h)&&hpPre(h))); // fotos ANTES: también quien registra la hoja, sin esperar al técnico
-const hpCanEdit=h=>!!h&&hpOpenSt(h)&&(hpJefe()||hpIsSup(h)||(hpMine(h)&&['BORRADOR','PENDIENTE_ASIGNACION'].includes(h.status)&&!h.supAcepto));
+// Hoja asignada = ya tiene supervisor o técnicos, o avanzó más allá de la apertura. El borrador nunca cuenta como asignado.
+const hpAsignada=h=>!!h&&h.status!=='BORRADOR'&&(!!h.supUid||(h.tecs||[]).length>0||h.status!=='PENDIENTE_ASIGNACION');
+// Se modifica solo mientras NO esté asignada (quien la abrió o el jefe/planner); asignada = solo lectura para todos
+const hpCanEdit=h=>!!h&&hpOpenSt(h)&&!hpAsignada(h)&&(hpJefe()||hpMine(h));
 // Quién abrió y quién cerró la hoja (siempre visible en lista, detalle y PDF)
 const hpOpenBy=h=>{const a=(h.firmas||{}).apertura||h.apertura||{};return a.name?a.name+(a.role?' ('+hpRoleL(a.role)+')':''):''};
 const hpCloseParts=h=>{if(!h||!['PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status))return [];const f=h.firmas||{},L=[];
