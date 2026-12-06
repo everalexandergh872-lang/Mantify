@@ -1051,7 +1051,7 @@ function dashQuick(){
   const big=(ic,l,f,c,bg)=>`<button onclick="${f}" style="display:flex;align-items:center;gap:.6rem;text-align:left;background:${bg};border:1px solid ${c}66;border-radius:.9rem;padding:.8rem .9rem;color:#f8fafc;min-height:56px"><span style="font-size:24px">${ic}</span><span style="font-size:14px;font-weight:700;line-height:1.2">${l}</span></button>`;
   const sm=(ic,l,f)=>`<button onclick="${f}" style="background:#1e293b;border:1px solid #334155;border-radius:.8rem;padding:.55rem .2rem;text-align:center;color:#e2e8f0;min-height:62px"><span style="display:block;font-size:20px;line-height:1.3">${ic}</span><span style="display:block;font-size:11px;line-height:1.2">${l}</span></button>`;
   return `<div class="space-y-2"><div style="display:grid;gap:.5rem;grid-template-columns:1fr">${big('📝','Registrar intervención',"openStop('','full')",'#2dd4bf','rgba(45,212,191,.12)')}</div>
-  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${permVe('gr')?4:2},1fr)">${sm('🔧','Backlog',"qaBack()")}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')")+sm('📏','Neumáticos',"qaPick('tr')"):''}${sm('⏱️','Horómetro',"qaPick('hrs')")}</div></div>`}
+  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${permVe('gr')?3:1},1fr)">${sm('🔧','Backlog',"qaBack()")}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')")+sm('📏','Neumáticos',"qaPick('tr')"):''}</div></div>`}
 function dashValidar(){
   if(!isSup())return '';
   const l=[...backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').map(b=>({t:'Backlog '+bkNo(b),e:eqOf(b.fleetId),x:b.component,f:`openValidate('${b.id}')`})),...pms.filter(p=>p.status==='PENDIENTE_VALIDACION').map(p=>({t:'Preventivo',e:eqOf(p.fleetId),x:p.plan,f:`openValidatePm('${p.id}')`}))];
