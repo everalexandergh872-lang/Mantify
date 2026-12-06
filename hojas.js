@@ -32,6 +32,8 @@ const HP_ST={
 };
 const HP_ST_K=Object.keys(HP_ST);
 const hpOpenSt=h=>!!h&&!['CERRADA','ANULADA'].includes(h.status);
+// Cuando el técnico envía a validación, las actividades y sus fotos quedan bloqueadas; solo se editan si el supervisor devuelve la hoja a ejecución
+const hpActLocked=h=>!!h&&['PENDIENTE_VERIFICACION','FINALIZADA'].includes(h.status);
 const hpPre=h=>!!h&&['BORRADOR','PENDIENTE_ASIGNACION','PENDIENTE_PROGRAMACION','ASIGNADA','PENDIENTE_INICIO'].includes(h.status);
 const hpStBadge=k=>{const s=HP_ST[k]||{l:k,c:'#94a3b8'};return `<span class="bdg" style="color:${s.c};background:${s.c}1f;border-color:${s.c}66">${esc(s.l)}</span>`};
 
@@ -82,7 +84,7 @@ const hpSupAct=h=>!!h&&isSup()&&(hpJefe()||hpIsSup(h)); // actúa como superviso
 // Todo el personal con sesión puede ver cada hoja para descargar el PDF y enviarlo (las acciones de edición siguen restringidas por perfil)
 const hpCanSee=h=>!!h&&!!me;
 const hpCanWork=h=>!!h&&(hpIsTec(h)||hpSupAct(h)); // registra actividades y fotos
-const hpCanEvid=h=>!!h&&hpOpenSt(h)&&(hpCanWork(h)||(hpMine(h)&&hpPre(h))); // fotos ANTES: también quien registra la hoja, sin esperar al técnico
+const hpCanEvid=h=>!!h&&hpOpenSt(h)&&!hpActLocked(h)&&(hpCanWork(h)||(hpMine(h)&&hpPre(h))); // fotos ANTES: también quien registra la hoja, sin esperar al técnico
 // Hoja asignada = ya tiene supervisor o técnicos, o avanzó más allá de la apertura. El borrador nunca cuenta como asignado.
 const hpAsignada=h=>!!h&&h.status!=='BORRADOR'&&(!!h.supUid||(h.tecs||[]).length>0||h.status!=='PENDIENTE_ASIGNACION');
 // Se modifica solo mientras NO esté asignada (quien la abrió o el jefe/planner); asignada = solo lectura para todos
@@ -453,6 +455,7 @@ async function hpSaveAct(id,a){
   const h=hpById(id);if(!h)return;
   if(!(hpCanWork(h)||(hpMine(h)&&hpPre(h))))return note('No tienes permiso para registrar actividades en esta hoja.');
   if(!hpOpenSt(h))return note('La hoja está '+HP_ST[h.status].l.toLowerCase()+' y ya no admite cambios.');
+  if(hpActLocked(h))return note('La hoja ya fue enviada a validación: las actividades no se pueden modificar. Si hay que corregir algo, el supervisor la devuelve a ejecución.');
   const old=(h.acts||{})[a.id],isNew=!old,e=hpActNorm(h,a);if(e.length){note(e[0]);return false}
   const n=a.n||(Math.max(0,...hpActs(h).map(x=>x.n||0))+1);
   const extra=!!a.extra||(isNew&&!hpPre(h)); // añadida durante la ejecución

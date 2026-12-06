@@ -388,7 +388,7 @@ function hpPhotosOf(a,t){return hpD.id===hpDetId?hpD.fotos.filter(f=>f.actId===a
 // Estado de cada actividad en tres opciones; los demás estados (en proceso, reprogramada) siguen disponibles en «Editar»
 const HP_AE_K={EJECUTADA:'ok',PARCIAL:'pa',NO_EJECUTADA:'no'},HP_AE_MOT=['Falta repuesto','Falta herramienta','Sin tiempo','Otro'];
 function hpTabEje(h){
-  const acts=hpActs(h),run=['EN_EJECUCION','EN_RELEVO','PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status),can=hpCanWork(h)&&hpOpenSt(h)&&['EN_EJECUCION','PENDIENTE_VERIFICACION'].includes(h.status);
+  const acts=hpActs(h),run=['EN_EJECUCION','EN_RELEVO','PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status),can=hpCanWork(h)&&hpOpenSt(h)&&h.status==='EN_EJECUCION',lock=['PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status);
   const tot=acts.length,ok=acts.filter(a=>a.estado==='EJECUTADA').length,pct=tot?Math.round(ok*100/tot):0;
   const card=(a,i)=>{const an=hpPhotosOf(a,'ANTES'),mine=a.resp&&a.resp.uid===(me||{}).uid,real=HP_AE_K[a.estado]||'',sel=hpPend[a.id]||real;
     const B=(k,l,c)=>`<button type="button" class="btn ${c} !py-1" style="${sel===k?'box-shadow:0 0 0 2px currentColor;font-weight:700':'opacity:.65'}" ${can?`onclick="hpActSet('${h.id}','${a.id}','${k}')"`:'disabled'}>${l}</button>`;
@@ -396,11 +396,11 @@ function hpTabEje(h){
       <input id="hpmd-${a.id}" class="inp mt-2" maxlength="300" placeholder="${sel==='pa'?'Qué quedó pendiente (opcional)':'Detalle (opcional)'}">${real===sel&&a.just?'':'<p class="text-xs mt-1" style="color:#fbbf24">Elige un motivo para guardar.</p>'}`:'';
     return `<div class="hp-act" style="${mine?'border-color:#f59e0b88':''}"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">ACTIVIDAD ${hpNn(i+1)}${a.extra?' · <span style="color:#fbbf24">AÑADIDA DURANTE LA EJECUCIÓN por '+esc(a.addedBy||'')+'</span>':''}</span><p class="font-semibold">${esc(a.desc)}</p></div>${hpAeB(a.estado||'PENDIENTE')}</div>
      ${a.obsPrev?`<p class="text-xs mt-2"><b class="text-amber-400">Indicado al registrar:</b> ${esc(a.obsPrev)}</p>`:''}
-     <div class="flex gap-1 flex-wrap mt-3">${B('ok','✔ Realizada','bg-emerald-500/20 text-emerald-400')}${B('pa','◐ Parcial','bg-amber-500/20 text-amber-400')}${B('no','✖ No realizada','bg-red-500/20 text-red-400')}</div>${mot}
+     ${can?`<div class="flex gap-1 flex-wrap mt-3">${B('ok','✔ Realizada','bg-emerald-500/20 text-emerald-400')}${B('pa','◐ Parcial','bg-amber-500/20 text-amber-400')}${B('no','✖ No realizada','bg-red-500/20 text-red-400')}</div>${mot}`:''}
      ${a.obs?`<p class="text-xs mt-2"><b class="text-slate-400">Observaciones:</b> ${esc(a.obs)}</p>`:''}${a.just?`<p class="text-xs mt-1" style="color:#fca5a5"><b>Justificación:</b> ${esc(a.just)}</p>`:''}
      ${an.length?`<div class="hp-ph mt-2">${an.slice(0,6).map(f=>`<img src="${esc(f.data)}" alt="${f.tipo}" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:''}
      <div class="flex justify-between items-center gap-2 flex-wrap mt-3"><span class="text-xs text-slate-400">${esc((a.resp||{}).name||'Sin responsable')}${a.ini?' · '+hpDT(a.ini):''}${a.fin?' → '+hpDT(a.fin).slice(-5):''}</span>
-      <span class="flex gap-1">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`):''}${hpBt(an.length?'📷 Fotos ('+an.length+')':'📷 Foto (opcional)',`hpEvDlg('${h.id}','${a.id}')`)}</span></div></div>`};
+      <span class="flex gap-1">${can?hpBt('✏️ Editar',`hpActDlg('${h.id}','${a.id}')`):''}${an.length||hpCanEvid(h)?hpBt(an.length?'📷 Fotos ('+an.length+')':'📷 Foto (opcional)',`hpEvDlg('${h.id}','${a.id}')`):''}</span></div></div>`};
   // la firma va al final: el técnico responde primero cada actividad
   const sinResp=acts.filter(a=>!['EJECUTADA','PARCIAL','NO_EJECUTADA','REPROGRAMADA'].includes(a.estado||'PENDIENTE'));
   const falta=sinResp.length?sinResp.map(a=>'Responde la actividad '+hpNn(hpActIdx(h,a))+' (realizada, parcial o no realizada).'):hpActErrors(h);
@@ -408,6 +408,7 @@ function hpTabEje(h){
   return `<div class="dcard"><div class="flex justify-between items-baseline gap-2"><p class="font-semibold">Avance de actividades</p><span class="text-2xl font-bold" style="color:#34d399">${pct} %</span></div>
     <div style="height:8px;border-radius:4px;background:rgba(148,163,184,.25);margin-top:.4rem"><div style="height:8px;border-radius:4px;width:${pct}%;background:#10b981"></div></div>
     <p class="text-xs text-slate-400 mt-1">${ok} de ${tot} actividades ejecutadas</p>
+    ${lock?'<p class="text-xs mt-2" style="color:#fbbf24">🔒 Enviada a validación: las actividades ya no se pueden modificar.</p>':''}
     ${!run?'<p class="text-xs text-amber-400 mt-2">La ejecución se habilita cuando el supervisor y el técnico firman el inicio.</p>':''}
     ${h.devuelta&&h.status==='EN_EJECUCION'?`<p class="text-xs mt-2" style="color:#fca5a5">↩️ Devuelta por ${esc(h.devuelta.by)}: ${esc(h.devuelta.motivo)}</p>`:''}</div>
    <div class="space-y-2 mt-2">${acts.length?acts.map(card).join(''):'<p class="text-sm text-slate-500">Sin actividades registradas.</p>'}</div>
