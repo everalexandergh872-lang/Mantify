@@ -15,7 +15,7 @@ function hpTabsFor(h){
     ||(k==='his'&&hpRole()!=='tecnico'));
 }
 // apartado donde esta persona tiene algo pendiente en esta hoja (se marca con un punto)
-const HP_TODO_TAB={prog:'prog',ini_sup:'prog',ejec:'eje',relevo:'rel',verif:'cie',cierra:'cie'};
+const HP_TODO_TAB={incomp:'cie',prog:'prog',ini_sup:'prog',ejec:'eje',relevo:'rel',verif:'cie',cierra:'cie'};
 const hpPendTab=h=>{const t=hpTodo().find(x=>x.h.id===h.id&&HP_TODO_TAB[x.k]);return t?HP_TODO_TAB[t.k]:''};
 const hpI=(l,x)=>`<div><p class="ilab">${l}</p><p>${x===''||x==null?'—':x}</p></div>`;
 const hpBt=(t,fn,c,x)=>`<button type="button" onclick="${fn}" class="btn ${c||'bg-slate-700'} !py-1" ${x||''}>${t}</button>`;
@@ -128,7 +128,7 @@ function hpCard(h,extra){
 }
 function hpMiView(){
   const T=hpTodo(),act=T.filter(x=>!['ejec','borrador','bandeja'].includes(x.k)),eje=T.filter(x=>x.k==='ejec'),bor=T.filter(x=>x.k==='borrador');
-  const row=x=>hpCard(x.h,`<p class="text-sm mt-2"><b>${esc(x.t)}</b></p><div class="cact flex gap-1 justify-end mt-2">${hpBt(x.cta,x.k==='acepta'?`hpClaimGo('${x.h.id}')`:x.k==='prog'?`hpProgDlg('${x.h.id}')`:x.k==='ini_sup'?(((x.h.firmas||{}).ini_sup)?`hpIniciarGo('${x.h.id}')`:`hpSignDlg('${x.h.id}','ini_sup')`):x.k==='relevo'?`hpRecvDlg('${x.h.id}')`:x.k==='verif'?`hpOpen('${x.h.id}','cie')`:x.k==='cierra'?`hpCerrarAsk('${x.h.id}')`:x.k==='borrador'?`hpForm('${x.h.id}')`:`hpOpen('${x.h.id}','${x.k==='ejec'?'eje':'res'}')`,'bg-amber-500 text-slate-950')}</div>`);
+  const row=x=>hpCard(x.h,`<p class="text-sm mt-2"><b>${esc(x.t)}</b></p><div class="cact flex gap-1 justify-end mt-2">${hpBt(x.cta,x.k==='acepta'?`hpClaimGo('${x.h.id}')`:x.k==='prog'?`hpProgDlg('${x.h.id}')`:x.k==='ini_sup'?(((x.h.firmas||{}).ini_sup)?`hpIniciarGo('${x.h.id}')`:`hpSignDlg('${x.h.id}','ini_sup')`):x.k==='relevo'?`hpRecvDlg('${x.h.id}')`:x.k==='verif'||x.k==='incomp'?`hpOpen('${x.h.id}','cie')`:x.k==='cierra'?`hpCerrarAsk('${x.h.id}')`:x.k==='borrador'?`hpForm('${x.h.id}')`:`hpOpen('${x.h.id}','${x.k==='ejec'?'eje':'res'}')`,'bg-amber-500 text-slate-950')}</div>`);
   const sec=(t,l)=>l.length?`<p class="font-semibold mt-4 mb-2">${t} (${l.length})</p><div class="grid gap-3 md:grid-cols-2">${l.map(row).join('')}</div>`:'';
   const mine=hojas.filter(h=>hpOpenSt(h)&&(hpIsSup(h)||hpIsTec(h)||hpMine(h))&&!T.some(x=>x.h.id===h.id));
   return `<p class="text-xs text-slate-400 mt-3">Lo que requiere tu acción como ${hpRoleL(hpRole()).toLowerCase()}. Los avisos nuevos también aparecen como mensaje al abrir la aplicación.</p>${sec('⚡ Requieren tu acción',act)}${sec('🛠️ En ejecución',eje)}${sec('📝 Borradores',bor)}${mine.length?`<p class="font-semibold mt-4 mb-2">Mis otras hojas abiertas (${mine.length})</p><div class="grid gap-3 md:grid-cols-2">${mine.map(h=>hpCard(h)).join('')}</div>`:''}
@@ -427,8 +427,13 @@ function hpTabCieTec(h){
 }
 function hpTabCie(h){
   if(hpRole()==='tecnico')return hpTabCieTec(h);
+  const inc=hpIncomp(h),an=hpAnalisis(h),run=['PENDIENTE_VERIFICACION','FINALIZADA','CERRADA'].includes(h.status);
+  const cardAn=run&&an.estFin?`<div class="dcard"><p class="font-semibold">🔬 Análisis de falla y estado final</p><div class="igrid mt-2">${hpI('Causa raíz',esc([...(an.causas||[]),an.causaOtro].filter(Boolean).join(', ')||'—'))}${hpI('Estado final del equipo',esc(an.estFin))}${hpI('Pruebas',esc((an.pruebas||[]).join(' · ')||'—'))}</div>${an.accion?`<p class="ilab mt-2">Acción realizada</p><p class="text-sm whitespace-pre-wrap">${esc(an.accion)}</p>`:''}</div>`:'';
+  const cardInc=run&&inc.length?`<div class="dcard" style="border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.06)"><p class="font-semibold" style="color:#fbbf24">⚠ Actividades sin completar (${inc.length})</p><p class="text-xs text-slate-400">${h.bkId?'El backlog sigue abierto con lo pendiente. ':''}Motivos registrados por el técnico:</p>
+   ${inc.map(a=>`<div class="text-sm py-1 border-b border-slate-700"><b class="mono">${hpNn(hpActIdx(h,a))}</b> ${esc(a.desc)}<br><span class="text-xs text-slate-400">${esc((HP_AE[a.estado||'PENDIENTE']||{l:''}).l)}${a.just?' · Motivo: '+esc(a.just):''}</span></div>`).join('')}
+   ${h.jefeRev?`<p class="text-xs mt-2" style="color:#4ade80">✔ Revisado por ${esc(h.jefeRev.by)} · ${hpTs(h.jefeRev.at)}${h.jefeRev.obs?' · '+esc(h.jefeRev.obs):''}</p>`:hpJefe()&&h.status==='CERRADA'?`<form onsubmit="hpJefeRevGo(event,'${h.id}')" class="mt-2 space-y-2"><input class="inp" name="o" maxlength="500" placeholder="Comentario del jefe (opcional)">${hpBt('✔ Marcar como revisado',`this.form.requestSubmit()`,'bg-emerald-500 text-slate-950')}</form>`:''}</div>`:'';
   const c=h.cierre||{},v=h.verif||{},errs=hpActErrors(h),f=h.firmas||{};
-  return `<div class="dcard"><p class="font-semibold">🏁 Culminación (técnico)</p>
+  return cardInc+cardAn+`<div class="dcard"><p class="font-semibold">🏁 Culminación (técnico)</p>
    ${c.fecha?`<div class="igrid mt-2">${hpI('Fecha de cierre',fmtD(c.fecha))}${hpI('Hora de cierre',esc(c.hora))}${hpI('Horómetro final',c.horom!==''&&c.horom!=null?fmtH(c.horom):'')}${hpI('Registrado por',esc(c.name))}</div>${c.tecObs?`<p class="ilab mt-2">Observaciones del técnico</p><p class="text-sm whitespace-pre-wrap">${esc(c.tecObs)}</p>`:''}`:'<p class="text-sm text-slate-400 mt-1">Aún no se registra la culminación.</p>'}
    ${h.status==='EN_EJECUCION'?(errs.length?`<div class="mt-2 text-xs" style="color:#fbbf24"><p class="font-semibold">Antes de culminar:</p>${errs.slice(0,8).map(e=>`<p>• ${esc(e)}</p>`).join('')}</div>`:'<p class="text-xs text-emerald-400 mt-2">✔ Todas las actividades están resueltas.</p>'):''}
    ${hpIsTec(h)&&h.status==='EN_EJECUCION'?`<div class="mt-3">${hpBt('🏁 Culminar trabajos y firmar',`hpSignDlg('${h.id}','fin_tec')`,'bg-emerald-500 text-slate-950')}</div>`:''}</div>
@@ -497,6 +502,18 @@ async function hpProgGo(ev,id){
 }
 
 /* ---- Firmas (dedo / mouse; firma del perfil precargada y bloqueada, se puede borrar y firmar de nuevo) ---- */
+// Análisis de falla y estado final del equipo (técnico al culminar; el supervisor lo revisa y puede corregir)
+function hpAnBlock(h,an,tit){
+  an=an||{};const cor=hpEsCorrectivo(h),inc=hpIncomp(h);
+  return `<div class="fsec"><p class="text-xs text-slate-400 font-semibold mb-2">${tit}</p>
+   ${inc.length?`<p class="text-xs mb-2" style="color:#fbbf24">⚠ ${inc.length} actividad(es) sin completar: el backlog seguirá abierto con lo pendiente y se avisará al jefe de mantenimiento.</p>`:''}
+   <p class="text-xs text-slate-400 font-semibold">Causa raíz${cor?' *':''}</p>${fxOpts('causa',RP_CAUSA,an.causas||[],'checkbox')}
+   <label class="block text-xs text-slate-400 font-semibold mt-2">Otra causa<input class="inp mt-1 font-normal" name="causaOtro" maxlength="200" value="${esc(an.causaOtro||'')}"></label>
+   <label class="block text-xs text-slate-400 font-semibold mt-2">Acción realizada / para evitar que se repita${cor?' *':''}<textarea class="inp mt-1 font-normal" name="accion" rows="2" maxlength="1500">${esc(an.accion||'')}</textarea></label>
+   <p class="text-xs text-slate-400 font-semibold mt-2">Pruebas y verificación</p>${fxOpts('pru',RP_PRU,an.pruebas||[],'checkbox')}
+   <p class="text-xs text-slate-400 font-semibold mt-2">Estado final del equipo *</p>${fxOpts('estFin',FX_EQST,an.estFin||'','radio')}</div>`;
+}
+const hpAnRead=(form,f)=>({causas:fxVals(form,'causa'),causaOtro:f.get('causaOtro'),accion:f.get('accion'),pruebas:fxVals(form,'pru'),estFin:f.get('estFin')});
 function hpSignDlg(id,key){
   const h=hpById(id);if(!h)return;const n=hpNow(),c=h.cierre||{};
   let extra='';
@@ -504,6 +521,8 @@ function hpSignDlg(id,key){
     extra=`<div class="fsec"><p class="text-xs text-slate-400 font-semibold mb-2">Datos de cierre (CIERRE DE LA ACTIVIDAD)</p><div class="g3"><label class="block text-xs text-slate-400 font-semibold">Fecha de cierre *<input class="inp mt-1 font-normal" type="date" name="cf" value="${esc(c.fecha||n.fecha)}" required></label><label class="block text-xs text-slate-400 font-semibold">Hora de cierre *<input class="inp mt-1 font-normal" type="time" name="ch" value="${esc(c.hora||n.hora)}" required></label><label class="block text-xs text-slate-400 font-semibold">Horómetro final<input class="inp mt-1 font-normal" type="number" step="any" min="0" name="cm" value="${esc(c.horom??'')}" placeholder="${h.horom!==''&&h.horom!=null?'≥ '+h.horom:''}"></label></div><label class="block text-xs text-slate-400 font-semibold mt-2">Observaciones del técnico<textarea class="inp mt-1 font-normal" name="co" rows="2" maxlength="800">${esc(c.tecObs||'')}</textarea></label></div>`;}
   if(key==='fin_sup'){
     extra=`<div class="fsec"><p class="text-xs text-slate-400">Actividades: ${hpActs(h).filter(a=>a.estado==='EJECUTADA').length} ejecutadas de ${hpActs(h).length} · fotos: ${hpD.fotos.length}</p><label class="hp-rd mt-2"><input type="checkbox" name="vok" required><span>Verifiqué las actividades realizadas y revisé las fotos del antes y las observaciones</span></label><label class="block text-xs text-slate-400 font-semibold mt-2">Observaciones finales<textarea class="inp mt-1 font-normal" name="vo" rows="2" maxlength="800"></textarea></label></div>`;}
+  if(key==='fin_tec')extra+=hpAnBlock(h,(h.cierre||{}).an,'Análisis de falla y estado final del equipo (para el reporte de intervención)');
+  if(key==='fin_sup')extra=hpAnBlock(h,hpAnalisis(h),'Análisis de falla y estado final · llenado por el técnico: revísalo y corrígelo si hace falta')+extra;
   show(`<h3 class="font-bold text-lg">✍️ ${esc(HP_FIRMAS[key])}</h3><p class="text-xs text-slate-400">${esc(h.num)} · firma <b>${esc(me.name)}</b>. Quedan registrados tu usuario, la fecha y la hora.</p>
   <form onsubmit="hpSignGo(event,'${id}','${key}')" class="space-y-3 mt-3">${extra}${sigBox('Tu firma')}${hpErrBox('hp-serr')}${btns(`hpOpen('${id}')`,key==='fin_sup'?'Firmar y cerrar la hoja':'Firmar y confirmar','bg-emerald-500')}</form>`);
   sigInit(mySig());
@@ -511,11 +530,12 @@ function hpSignDlg(id,key){
 async function hpSignGo(ev,id,key){
   ev.preventDefault();if(hpBusy)return;if(!sig.drawn)return hpShowErr('hp-serr','Falta tu firma: dibújala con el dedo o el mouse en el recuadro blanco.');
   const f=new FormData(ev.target),x={};
-  if(key==='fin_tec')x.cierre={fecha:f.get('cf'),hora:f.get('ch'),horom:String(f.get('cm')??'').trim(),obs:f.get('co')};
-  if(key==='fin_sup'){x.verifOk=!!f.get('vok');x.obs=f.get('vo')}
+  if(key==='fin_tec')x.cierre={fecha:f.get('cf'),hora:f.get('ch'),horom:String(f.get('cm')??'').trim(),obs:f.get('co'),an:hpAnRead(ev.target,f)};
+  if(key==='fin_sup'){x.verifOk=!!f.get('vok');x.obs=f.get('vo');x.an=hpAnRead(ev.target,f)}
   hpBusy=true;try{const r=await hpSign(id,key,sigData(),x);if(r){toast(key==='fin_sup'?'✅ Hoja verificada y cerrada':'✍️ Firma registrada');hpOpen(id,key==='fin_tec'||key==='fin_sup'?'cie':key==='ini_sup'?'eje':'prog')}}finally{hpBusy=false}
 }
 function hpReturnDlg(id){show(`<h3 class="font-bold text-lg">↩️ Devolver a ejecución</h3><p class="text-xs text-slate-400">El técnico deberá corregir y volver a culminar.</p><form onsubmit="hpReturnGo(event,'${id}')" class="space-y-3 mt-3"><label class="block text-xs text-slate-400 font-semibold">Motivo *<textarea class="inp mt-1 font-normal" name="m" rows="3" maxlength="500" required></textarea></label>${btns(`hpOpen('${id}','cie')`,'Devolver')}</form>`)}
+async function hpJefeRevGo(ev,id){ev.preventDefault();const r=await hpJefeRev(id,new FormData(ev.target).get('o'));if(r)toast('✔ Aviso revisado');hpDetail(true)}
 async function hpReturnGo(ev,id){ev.preventDefault();const r=await hpReturn(id,new FormData(ev.target).get('m'));if(r)toast('↩️ Devuelta a ejecución');hpOpen(id,'eje')}
 function hpCerrarAsk(id){
   const h=hpById(id);if(!h)return;

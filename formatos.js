@@ -185,25 +185,44 @@ const HP2RP_MOT={MP1:'PM1',MP2:'PM2',MP3:'PM3',MP4:'PM4',MCI:'MCI',MCP:'MCP',ENG
 async function bkOnHojaCerrada(id){
   const h=hpById(id);if(!h||!h.bkId)return;
   const b=backlogs.find(x=>x.id===h.bkId);if(!b||!bkOpen(b))return;
-  const e=fleet.find(x=>x.id===h.fleetId)||eqOf(b.fleetId)||{},c=h.cierre||{},v=h.verif||{};
+  const e=fleet.find(x=>x.id===h.fleetId)||eqOf(b.fleetId)||{},c=h.cierre||{},v=h.verif||{},an=hpAnalisis(h);
   const fp=(h.inicioReal?h.inicioReal.fecha+'T'+h.inicioReal.hora:(h.fecha+'T'+(h.hora||'00:00'))),fs=c.fecha?c.fecha+'T'+(c.hora||'00:00'):fp;
   const hp0=h.horom===''||h.horom==null?(e.hours||0):Number(h.horom),hs0=c.horom===''||c.horom==null?hp0:Number(c.horom),t=Math.max(0,stHrs(fp,fs)||0);
-  const acts=hpActs(h),tareas=acts.map(a=>({d:a.desc+(a.estado!=='EJECUTADA'&&a.just?' ('+(HP_AE[a.estado]||{l:a.estado}).l+': '+a.just+')':''),tec:(a.resp&&a.resp.name)||((h.tecs||[])[0]||{}).name||'',hh:''}));
+  const acts=hpActs(h),inc=hpIncomp(h);
+  const tEf=Math.round(acts.filter(a=>a.ini&&a.fin).reduce((s,a)=>s+Math.max(0,stHrs(a.ini,a.fin)||0),0)*100)/100;
+  const tareas=acts.map(a=>({d:a.desc+(a.estado!=='EJECUTADA'&&a.just?' ('+(HP_AE[a.estado]||{l:a.estado}).l+': '+a.just+')':''),tec:(a.resp&&a.resp.name)||((h.tecs||[])[0]||{}).name||'',hh:''}));
+  const pend=inc.map(a=>({d:a.desc,r:(HP_AE[a.estado||'PENDIENTE']||{l:''}).l+(a.just?': '+a.just:'')}));
   const resp=((h.tecs||[])[0]||{}).name||c.name||h.supName||'';
   const tsig=await hpFirmaImg(h,'fin_tec'),ssig=await hpFirmaImg(h,'fin_sup');
   const mot=HP2RP_MOT[h.motivo]||'BACKLOG',rec={id:'ST-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),ts:Date.now(),fleetId:h.fleetId,flota:stFleetTxt(e),cod:e.code||h.equipoCod,
     tipo:/^(MCI)$/.test(h.motivo)?'NO PLANIFICADA':'PLANIFICADA',motivo:mot,motOtro:h.motOtro||'',turno:h.turno==='NOCHE'?'NOCHE':'DÍA',frente:String(b.proyecto||'').toUpperCase(),lugar:String(h.area||b.ubic||'').toUpperCase(),resp,respUid:((h.tecs||[])[0]||{}).uid||me.uid,
     hp:hp0,hs:hs0,fp,fs,t,status:'CERRADA',src:'hoja',sint:h.sintoma||b.sintoma||b.description||'',sistemas:(h.sistemas||[]).map(x=>x==='OTRO'?'OTROS':x),sisOtro:h.sisOtro||'',sistema:((h.sistemas||[])[0])||'OTROS',comp:h.componente||b.component||'',
-    modo:'',causas:[],causaOtro:b.causa||'',accion:'',tEf:'',tDem:'',proxMp:'',proxTipo:'',rpar:h.resp==='PROVEEDOR'?'PROVEEDOR':'MANTENIMIENTO',rdem:'MANTENIMIENTO',motDem:'',
-    tareas,desc:tareas.map(x=>x.d).join('\n'),pruebas:[],estFin:'OPERATIVO',pend:[],obs:c.tecObs||'',ejec:{name:resp,date:(c.fecha||fs.slice(0,10)),sig:tsig},conFotos:false,fotos:[],photos:[],hpId:h.id,hpNum:h.num,bkRef:b.id,
+    modo:'',causas:an.causas||[],causaOtro:an.causaOtro||b.causa||'',accion:an.accion||'',tEf:tEf||'',tDem:tEf?Math.max(0,Math.round((t-tEf)*100)/100):'',proxMp:'',proxTipo:'',rpar:h.resp==='PROVEEDOR'?'PROVEEDOR':'MANTENIMIENTO',rdem:'MANTENIMIENTO',motDem:'',
+    tareas,desc:tareas.map(x=>x.d).join('\n'),pruebas:an.pruebas||[],estFin:an.estFin||'OPERATIVO',pend,obs:[c.tecObs,v.obs].filter(Boolean).join(' · ')||pend.map(x=>'- '+x.d).join('\n'),ejec:{name:resp,date:(c.fecha||fs.slice(0,10)),sig:tsig},conFotos:false,fotos:[],photos:[],hpId:h.id,hpNum:h.num,bkRef:b.id,parcial:!!inc.length,
     rev:{name:v.name||h.cerradaPor||'',pos:(h.supPos||''),date:(v.at?new Date(v.at).toISOString().slice(0,10):fs.slice(0,10)),sig:ssig}};
   rec.num=(await takeNums('rp'))[0];
   put('stops',rec);
   if(hs0>(Number(e.hours)||0)&&e.id)put('fleet',{...e,hours:hs0});
-  put('backlogs',{...b,repId:rec.id,repNum:rec.num,closeDate:fs.slice(0,10),closeTech:resp,closePos:'',closeHours:hs0,downtimeH:t,closeNotes:rec.desc,closeSignature:tsig,photosAfter:[],
+  const hist=[...(b.repHist||[]),{id:rec.id,num:rec.num,hp:h.num,parcial:!!inc.length}];
+  if(inc.length){
+    // quedan actividades sin completar: el backlog NO se cierra; vuelve a Planificado con lo pendiente listo para una nueva hoja
+    put('backlogs',{...b,status:'PLANIFICADO',hpId:'',hpNum:'',hpPrev:[...(b.hpPrev||[]),{id:h.id,num:h.num}],repId:rec.id,repNum:rec.num,repHist:hist,
+      actividadOrig:b.actividadOrig||b.actividad||'',actividad:inc.map(a=>a.desc).join('\n'),
+      pendActs:inc.map(a=>({desc:a.desc,estado:a.estado||'PENDIENTE',motivo:a.just||'',hoja:h.num,fecha:fs.slice(0,10)})),closeHours:hs0,
+      log:bkLog(b,'Hoja de parada '+h.num+' cerrada con '+inc.length+' actividad(es) sin completar · reporte '+rec.num+' · el backlog sigue abierto (Planificado) con lo pendiente')});
+    toast('⚠ '+bkNo(b)+' sigue abierto: '+inc.length+' actividad(es) sin completar. Reporte '+rec.num+' generado desde la hoja '+h.num);
+    return;
+  }
+  put('backlogs',{...b,repId:rec.id,repNum:rec.num,repHist:hist,pendActs:[],closeDate:fs.slice(0,10),closeTech:resp,closePos:'',closeHours:hs0,downtimeH:t,closeNotes:rec.desc,closeSignature:tsig,photosAfter:[],
     status:'COMPLETADO',supName:rec.rev.name,supPos:rec.rev.pos,supDate:rec.rev.date,supNotes:v.obs||'',supSignature:ssig,rejectNote:'',rejectBy:'',rejectDate:'',
     log:bkLog(b,'Hoja de parada '+h.num+' cerrada · backlog cerrado con el reporte '+rec.num)});
   toast('✔ '+bkNo(b)+' cerrado y reporte '+rec.num+' generado desde la hoja '+h.num);
+}
+// Trabajo pendiente que dejó una hoja cerrada incompleta (el backlog sigue abierto)
+function bkPendCard(b){
+  const L=b.pendActs||[];if(!L.length||!bkOpen(b))return '';
+  return `<div class="dcard" style="border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.06)"><p class="font-semibold" style="color:#fbbf24">⚠ Trabajo pendiente (${L.length})</p><p class="text-xs text-slate-400">Quedó sin completar en la hoja ${esc(L[0].hoja||'')}. Genera una nueva hoja de parada para terminarlo: ya viene precargado.</p>
+   ${L.map(a=>`<div class="text-sm py-1 border-b border-slate-700"><b>${esc(a.desc)}</b><br><span class="text-xs text-slate-400">${esc((HP_AE[a.estado]||{l:a.estado}).l)}${a.motivo?' · Motivo: '+esc(a.motivo):''}</span></div>`).join('')}</div>`;
 }
 
 /* ---------- Reporte de mantenimiento (F-MT-25) ---------- */

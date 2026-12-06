@@ -175,6 +175,19 @@ function hpStartErrors(h){
   if(!hpActs(h).length)e.push('Falta al menos una actividad programada.');
   return e;
 }
+// Análisis de falla y estado final del equipo: lo llena el técnico al culminar y el supervisor lo revisa (queda el del supervisor)
+const hpEsCorrectivo=h=>!!h&&['MCI','MCP'].includes(h.motivo);
+const hpAnalisis=h=>((h&&h.verif&&h.verif.an)||(h&&h.cierre&&h.cierre.an)||{});
+const hpIncomp=h=>hpActs(h).filter(a=>(a.estado||'PENDIENTE')!=='EJECUTADA');
+function hpAnClean(h,a){
+  a=a||{};const c=(a.causas||[]).filter(x=>RP_CAUSA.includes(x)),o={causas:c,causaOtro:String(a.causaOtro||'').trim().slice(0,200),accion:String(a.accion||'').trim().slice(0,1500),pruebas:(a.pruebas||[]).filter(x=>RP_PRU.includes(x)),estFin:a.estFin};
+  if(!FX_EQST.includes(o.estFin))throw hpErr('Indica el estado final del equipo.');
+  if(hpEsCorrectivo(h)){
+    if(!o.causas.length&&!o.causaOtro)throw hpErr('En un correctivo (MCI / MCP) indica la causa raíz.');
+    if(!o.accion)throw hpErr('En un correctivo (MCI / MCP) escribe la acción realizada o para evitar que se repita.');
+  }
+  return o;
+}
 // requisitos para culminar (técnico) o cerrar: ninguna actividad incompleta sin justificación
 function hpActErrors(h){
   const e=[];
@@ -313,12 +326,12 @@ async function hpSignTx(id,key,sigData,x){
       const ini=String(h.fecha||'')+'T'+String(h.hora||'00:00'),fin=c.fecha+'T'+c.hora;
       need(!h.fecha||fin>=ini,'La fecha y hora de cierre no pueden ser anteriores a las de la parada ('+hpDT(ini)+').');
       if(c.horom!==''&&c.horom!=null&&h.horom!==''&&h.horom!=null)need(Number(c.horom)>=Number(h.horom),'El horómetro final debe ser mayor o igual al inicial ('+h.horom+').');
-      patch.cierre={fecha:c.fecha,hora:c.hora,horom:c.horom===''?'':Number(c.horom),tecObs:String(c.obs||'').trim(),uid:me.uid,name:me.name,at:now};
+      patch.cierre={fecha:c.fecha,hora:c.hora,horom:c.horom===''?'':Number(c.horom),tecObs:String(c.obs||'').trim(),an:hpAnClean(h,c.an),uid:me.uid,name:me.name,at:now};
       st='PENDIENTE_VERIFICACION';det='Registró la culminación de los trabajos y firmó el cierre';
     }else if(key==='fin_sup'){
       need(hpSupAct(h),'Solo el supervisor responsable (o el jefe) puede firmar la verificación.');need(h.status==='PENDIENTE_VERIFICACION','La hoja no está pendiente de verificación.');
       need(x.verifOk,'Confirma que verificaste las actividades y revisaste las evidencias fotográficas.');need(!f.fin_sup,'La firma de verificación ya fue registrada.');
-      patch.verif={obs:String(x.obs||'').trim(),uid:me.uid,name:me.name,at:now};patch.cerradaAt=now;patch.cerradaPor=me.name;st='CERRADA';det='Verificó las actividades y evidencias, firmó y cerró la hoja';
+      patch.verif={obs:String(x.obs||'').trim(),an:hpAnClean(h,x.an||hpAnalisis(h)),uid:me.uid,name:me.name,at:now};patch.cerradaAt=now;patch.cerradaPor=me.name;st='CERRADA';det='Verificó las actividades y evidencias, firmó y cerró la hoja';
     }else throw hpErr('Firma no válida.');
     const fid=id+'__'+key+'__'+now;
     patch['firmas.'+key]={...me_,fid};
@@ -332,6 +345,13 @@ async function hpSignTx(id,key,sigData,x){
   }));
 }
 // El supervisor devuelve la hoja a ejecución si falta algo en la verificación
+// El jefe marca como revisado el aviso de actividades sin completar (queda su comentario)
+async function hpJefeRev(id,obs){
+  return hpRun(hpTx(id,h=>{
+    if(!hpJefe())throw hpErr('Solo el jefe de mantenimiento o el planner revisan este aviso.');
+    return{patch:{jefeRev:{by:me.name,uid:me.uid,at:Date.now(),obs:String(obs||'').trim().slice(0,500)}},audit:hpAu('REVISA_INCOMP','Revisó las actividades sin completar'+(obs?' · '+String(obs).trim().slice(0,200):'')+' · '+me.name)};
+  }));
+}
 async function hpReturn(id,motivo){
   return hpRun(hpTx(id,h=>{
     if(!hpSupAct(h)||h.status!=='PENDIENTE_VERIFICACION')throw hpErr('Solo el supervisor responsable puede devolver una hoja pendiente de verificación.');
@@ -509,6 +529,8 @@ const hpSigImg=(firmas,meta)=>{const f=meta&&firmas.find(x=>x.id===meta.fid);ret
 function hpTodo(){
   if(!me||!loadedCols.has('hp_hojas'))return[];const L=[],add=(h,k,t,cta)=>L.push({h,k,t,cta,key:h.id+'|'+k});
   hojas.forEach(h=>{
+    // alerta al jefe de mantenimiento: hoja cerrada con actividades sin completar (ver los motivos)
+    if(hpJefe()&&h.status==='CERRADA'&&!h.jefeRev&&hpIncomp(h).length)add(h,'incomp',hpIncomp(h).length+' actividad(es) sin completar en '+(h.equipoCod||'')+': revisa por qué no se cumplieron','Ver motivos');
     if(!hpOpenSt(h))return;const f=h.firmas||{};
     if(isSup()){
       if(h.status==='PENDIENTE_ASIGNACION'&&h.supUid===me.uid)add(h,'acepta','Te asignaron esta hoja: acéptala y prográmala (técnico, fecha y turno)','Aceptar y programar');
