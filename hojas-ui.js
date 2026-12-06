@@ -35,7 +35,7 @@ function hpRefreshOpen(){
   if($('hpev')&&hpEv){const a=document.activeElement;if(a&&a.closest&&a.closest('#hpev')&&a.tagName==='INPUT'&&a.type==='text')return;hpEvDlg(hpEv.id,hpEv.aid,true)}
   else if($('hpd')&&hpDetId)hpDetail(true);
 }
-function hpOnHide(){hpDetId=null;hpEv=null;hpUnwatch()} // hide() de app.js lo llama al cerrar el modal
+function hpOnHide(){window.bkBackId=null;hpDetId=null;hpEv=null;hpUnwatch()} // hide() de app.js lo llama al cerrar el modal
 function hpGo(v){hpF.v=v;hpLim=40;if(cur!=='hp')tab('hp');else renderHp()}
 
 function hpFiltered(){
@@ -350,7 +350,7 @@ function hpDetail(keep){
   const m=$('modal'),sc=keep&&m.firstElementChild?m.firstElementChild.scrollTop:0,e=hpEq(h);
   const tabsV=hpTabsFor(h);if(!tabsV.some(t=>t[0]===hpTab))hpTab='res';const pend=hpPendTab(h);
   const body=hpTab==='prog'?hpTabProg(h):hpTab==='eje'?hpTabEje(h):hpTab==='rel'?hpTabRel(h):hpTab==='cie'?hpTabCie(h):hpTab==='his'?hpTabHis(h):hpTabRes(h);
-  show(`<div id="hpd"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="ilab">Hoja de parada · ${HP.cod}</p><p class="text-xl font-bold mono">${esc(h.num)} ${hpStBadge(h.status)}</p><p class="text-sm"><b class="text-amber-400">${esc(h.equipoCod||e.code)}</b> <span class="text-slate-400">${esc(h.flota||e.category||'')} ${esc(e.brand||'')} ${esc(e.model||'')}</span> ${hpPrB(h.prioridad)}</p></div>
+  show(`<div id="hpd">${window.bkBackId?'<button type="button" onclick="bkBackGo()" class="text-sm text-slate-400 mb-2">← Volver al backlog</button>':''}<div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="ilab">Hoja de parada · ${HP.cod}</p><p class="text-xl font-bold mono">${esc(h.num)} ${hpStBadge(h.status)}</p><p class="text-sm"><b class="text-amber-400">${esc(h.equipoCod||e.code)}</b> <span class="text-slate-400">${esc(h.flota||e.category||'')} ${esc(e.brand||'')} ${esc(e.model||'')}</span> ${hpPrB(h.prioridad)}</p></div>
    <div class="flex gap-1">${hpCanPdf(h)?hpBt('📄 PDF',`hpMakePdf('${h.id}')`):''}${hpBt('✕','hide()','','aria-label="Cerrar"')}</div></div>
    ${hpStepper(h,tabsV,pend)}${h.status==='ANULADA'?'':`<div class="flex gap-1 flex-wrap mt-2 hp-tabs2">${tabsV.filter(([k])=>k==='rel'||k==='his').map(([k,l])=>hpTabBtn(k,l,pend)).join('')}</div>`}${hpNext(h)}
    <div class="mt-3">${body}</div></div>`,'60rem');
