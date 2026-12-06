@@ -507,7 +507,7 @@ html.light .eqa:hover{background:#f1f5f9}
  /* barra inferior: sin desplazamiento lateral, 5 botones iguales */
  #nav{display:flex;overflow-x:visible;padding-left:.35rem;padding-right:.35rem}
  #nav::after{display:none}
- #t-plan,#t-rep,#t-fleet,#t-sup,#t-adm,#t-tr{display:none!important}
+ #t-plan,#t-rep,#t-fleet,#t-sup,#t-adm,#t-tr,#t-est,#t-gr{display:none!important}
  #t-more{display:flex}
  #nav .navb{flex:1 1 0;min-width:0;min-height:54px;padding:.35rem 0}
  #nav .navb .lbl{font-size:10.5px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
@@ -692,4 +692,13 @@ html.light .es-group,html.light .es-card{background:#fff;border-color:#d5dce6}ht
  html.light #nav .navb,html.light #nav .navb:hover{color:#64748b!important}
  html.light #nav .navb.bg-amber-500,html.light #t-more.more-on{color:#b45309!important}
  html.light #nav .navb.bg-amber-500 .ic,html.light #t-more.more-on .ic{background:rgba(245,158,11,.18);box-shadow:inset 0 0 0 1px rgba(245,158,11,.4)}
+}
+
+/* Barra móvil ordenada: máx. 5 accesos iguales (Inicio, Backlogs, Paradas, Preventivos, Más); el resto vive en "Más" */
+@media(max-width:639px){
+ #nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);justify-items:stretch;padding-left:.5rem;padding-right:.5rem}
+ #nav .navb{min-width:0;width:100%;padding:.3rem 0;min-height:58px}
+ #nav .navb .ic{width:52px;height:30px;border-radius:15px;font-size:19px}
+ #nav .navb .lbl{display:block;max-width:100%;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:10.5px;line-height:1.2}
+ #nav .navb[hidden]{display:none!important}
 }
