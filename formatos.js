@@ -38,11 +38,12 @@ let RW={};
 function rwInit(key,arr,cols,min){RW[key]={a:(arr||[]).map(x=>({...x})),cols,min:min||1};while(RW[key].a.length<RW[key].min)RW[key].a.push({});rwRender(key)}
 function rwRender(key){
   const R=RW[key],el=$('rw-'+key);if(!R||!el)return;
-  el.innerHTML=`<div class="rwh"><span class="rwn">#</span>${R.cols.map(c=>`<span style="flex:${c.f||1}">${esc(c.ph)}</span>`).join('')}<span style="width:44px"></span></div>`+R.a.map((r,i)=>`<div class="rwr"><span class="rwn">${i+1}</span>${R.cols.map(c=>c.opts
+  el.innerHTML=`<div class="rwh"><span class="rwn">#</span>${R.cols.map(c=>`<span style="flex:${c.f||1}">${esc(c.ph)}</span>`).join('')}<span style="width:44px"></span></div>`+R.a.map((r,i)=>`<div class="rwr${R.card?' rwm':''}"><span class="rwn">${i+1}</span>${R.cols.map(c=>c.opts
     ?`<select class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" onchange="RW['${key}'].a[${i}]['${c.k}']=this.value"><option value="">${esc(c.ph)}</option>${c.opts.map(o=>`<option ${o===r[c.k]?'selected':''}>${esc(o)}</option>`).join('')}</select>`
-    :`<input class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" value="${esc(r[c.k]??'')}" maxlength="${c.t?20:1000}" ${c.t?'type="number" step="any" min="0" inputmode="decimal"':''} ${c.list?'list="'+c.list+'"':''} oninput="RW['${key}'].a[${i}]['${c.k}']=this.value">`).join('')}<button type="button" class="btn bg-red-500/20 !py-1" title="Quitar fila" onclick="RW['${key}'].a.splice(${i},1);rwRender('${key}')">✕</button></div>`).join('')
+    :`<input class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" value="${esc(r[c.k]??'')}" maxlength="${c.t?20:1000}" ${c.t?'type="number" step="any" min="0" inputmode="decimal"':''} ${c.list?'list="'+c.list+'"':''} oninput="RW['${key}'].a[${i}]['${c.k}']=this.value" ${c.fill?`onchange="rwFill('${key}',${i})"`:''}>`).join('')}<button type="button" class="btn bg-red-500/20 !py-1" title="Quitar fila" onclick="RW['${key}'].a.splice(${i},1);rwRender('${key}')">✕</button></div>`).join('')
     +`<button type="button" class="btn bg-slate-700 !py-1 mt-1" onclick="RW['${key}'].a.push({});rwRender('${key}')">＋ Agregar fila</button>`;
 }
+function rwFill(key,i){const R=RW[key];if(!R||!R.fill)return;const r=R.a[i],h=pedCat().get(nk(r.m));if(!h)return;let ch=false;['np','mc','u'].forEach(k=>{if(!r[k]&&h[k]){r[k]=h[k];ch=true}});if(ch)rwRender(key)}
 const rwGet=key=>!RW[key]?[]:RW[key].a.map(r=>{const o={};RW[key].cols.forEach(c=>o[c.k]=String(r[c.k]??'').trim());return o}).filter(o=>Object.values(o).some(Boolean));
 // Fotos con la condición "¿adjuntar fotos?" y, si aplica, etapa (ANTES / DURANTE / DESPUÉS) y descripción
 let PHX={};
@@ -559,7 +560,7 @@ function bkFromPend(s,e,p,id){
   const d=p.d,day=s.fs.slice(0,10),comp=d.split(/[.\n;]/)[0].trim(),sy=FX_SIS2BK[(s.sistemas||[])[0]]||'Estructura / Chasis / Bastidor';
   return{id,fleetId:e.id,system:sy,component:comp.length>70?comp.slice(0,67)+'…':(comp||'Pendiente del reporte '+s.num),criticality:PR_K.includes(p.p)?p.p:'P2',
     description:d+'\n\n(Origen: reporte de mantenimiento '+s.num+(s.hpNum?' · '+s.hpNum:'')+' del '+fmtD(day)+' · '+s.resp+')',sintoma:'',causa:'',actividad:'',obsRec:'',
-    parts:p.r?[{np:'',d:p.r,cant:'',med:''}]:[],observationDate:day,scheduledDate:'',cost:0,status:'REGISTRADO',detectedBy:s.resp,source:'Reporte de mantenimiento '+s.num,
+    parts:[],ped:{area:'MANTENIMIENTO',prio:0,items:p.r?[{m:p.r,np:'',mc:'',u:'',c:'',o:''}]:[]},observationDate:day,scheduledDate:'',cost:0,status:'REGISTRADO',detectedBy:s.resp,source:'Reporte de mantenimiento '+s.num,
     workType:p.r?BK_TYPE[3]:BK_TYPE[0],hoursAt:s.hs,ubic:'',proyecto:s.frente||'',lugarInsp:s.lugar||'',respons:'EMPRESA',rrhh:{},eqSop:[],conFotos:false,
     elab:{name:s.resp,date:day,sig:(s.ejec||{}).sig||''},apr:'SUPERVISOR',vbAsig:(s.vb&&s.vb.name)?{uid:s.vb.uid||'',name:s.vb.name,pos:s.vb.pos||''}:null,log:[{t:'Backlog creado desde el reporte '+s.num+' · enviado al V°B° del supervisor',ts:Date.now(),by:me?me.name:''}],photosBefore:[],photosAfter:[],closeDate:'',closeTech:'',closeNotes:'',origin:'reporte',stopId:s.id};
 }
@@ -682,9 +683,9 @@ function pdfBkBody(K,b,logo){
   for(let i=0;i<6;i++){const c=[...(left[i]||[{v:'',w:.34,nb:true}])];
     c.push(lab(i<5?BK_HR[i]:'Total personal',.23),val(i<5?(rh[BK_HR[i]]||''):(tot||''),.1,'center'));
     c.push(...(i<5?[chk(es.includes(BK_EQS[i]),.04),val(BK_EQS[i],.29)]:[lab('Otros',.08),val(b.eqOtros||'',.25)]));K.row(c)}
-  K.gap();K.sec('SOLICITUD DE PARTES');
-  K.row([lab('ÍTEM',.07,'center'),lab('N° PARTE',.2,'center'),lab('DESCRIPCIÓN',.53,'center'),lab('CANT.',.1,'center'),lab('MEDIDA',.1,'center')]);
-  K.pad(b.parts||[],6).forEach((p,i)=>K.row([val(i+1,.07,'center'),val(p?p.np:'',.2,'center'),val(p?p.d:'',.53),val(p?p.cant:'',.1,'center'),val(p?p.med:'',.1,'center')]));
+  K.gap();K.sec('PEDIDO DE MATERIALES / REPUESTOS (SGIF-FOR-MTTO-03)'+(b.ped&&b.ped.num?' · '+b.ped.num:''));
+  K.row([lab('ÍTEM',.07,'center'),lab('N° PARTE',.17,'center'),lab('DESCRIPCIÓN',.4,'center'),lab('MARCA',.14,'center'),lab('CANT.',.11,'center'),lab('U/M',.11,'center')]);
+  K.pad(pedItemsOf(b),6).forEach((p,i)=>K.row([val(i+1,.07,'center'),val(p?p.np:'',.17,'center'),val(p?p.m:'',.4),val(p?p.mc:'',.14,'center'),val(p?p.c:'',.11,'center'),val(p?p.u:'',.11,'center')]));
   K.gap();K.sec('APROBACIONES',48);
   const el=b.elab||{name:b.detectedBy,date:b.observationDate},vs=b.vbSup||{};
   K.sigs([{h:'Elaborado por',name:el.name,date:el.date,sig:el.sig},{h:'V°B° Supervisor / Jefe de Área',name:vs.name,date:vs.date,sig:vs.sig}]);

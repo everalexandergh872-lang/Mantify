@@ -89,12 +89,12 @@ function putMany(col,list){
   const a=getStore(col);list.forEach(o=>{const i=a.findIndex(x=>x.id===o.id);i>=0?a[i]=o:a.push(o)});lsSet(col,a);render();return Promise.resolve();
 }
 /* ---------- Numeración correlativa automática (BL- backlogs · HP- hojas de parada · RP- reporte de paradas; OT- y PA- son contadores antiguos que ya no se usan) ---------- */
-const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-'} /* ot y pa: contadores antiguos, ya no se usan */,loadedCols=new Set();
+const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-',pd:'PD-'} /* ot y pa: contadores antiguos, ya no se usan */,loadedCols=new Set();
 const numOf=(k,s)=>{const m=new RegExp('^'+NUM[k]+'(\\d+)$').exec(String(s||''));return m?+m[1]:0};
 const fmtNum=(k,n)=>NUM[k]+String(n).padStart(4,'0');
 const bkNo=b=>b?(b.num||b.id):'',pmNo=p=>p?(p.hpNum||'PM-'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
 function numMax(k){let n=0;const f=v=>{n=Math.max(n,numOf(k,v))};
-  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
+  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else if(k==='pd')backlogs.forEach(b=>f(b.ped&&b.ped.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
   return n}
 // Reserva `cant` números seguidos. Un contador en Firestore (counters/{tipo}) evita que dos equipos tomen el mismo número;
 // sin conexión o sin la regla publicada, continúa desde el mayor número ya registrado.
@@ -1022,6 +1022,9 @@ function pendItems(){
     backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).forEach(b=>{const e=eqOf(b.fleetId);L.push(pRow('val',1,`${pTag('val')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">Backlog ${esc(bkNo(b))} esperando validación</p>`,`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`))});
     pms.filter(p=>p.status==='PENDIENTE_VALIDACION').forEach(p=>{const e=eqOf(p.fleetId);L.push(pRow('val',1,`${pTag('val')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs text-slate-400">Preventivo esperando validación</p>`,`<button onclick="openValidatePm('${p.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`))});
   }
+  // pedido atendido: avisar al solicitante (y a los supervisores) para que programe la actividad
+  backlogs.filter(b=>b.ped&&b.ped.st==='ATENDIDO'&&bkOpen(b)&&['REGISTRADO','PLANIFICADO','ESPERA_REPUESTOS'].includes(b.status)&&(isSup()||nk(((b.elab||{}).name)||b.detectedBy)===nk(me.name))).forEach(b=>{const e=eqOf(b.fleetId);
+    L.push(pRow('bk',0,`${pTag('bk')}<b class="text-emerald-400">📦 Repuestos recibidos</b> · <b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">Pedido ${esc(b.ped.num||'')} atendido: programa la actividad (${esc(bkNo(b))})</p>`,`<button onclick="bkDetail('${b.id}')" class="btn bg-cyan-500/20 text-cyan-300 !py-1">📅 Programar</button>`))});
   bkOpenSorted().forEach(b=>{const e=eqOf(b.fleetId),d=delay(b),ret=b.rejectNote&&b.status==='EN_EJECUCION',sev=ret?0:b.criticality==='P1'?1:d?2:3;
     L.push(pRow('bk',sev,`${pTag('bk')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs ${ret||d?'text-red-400':'text-slate-400'}">${ret?'⚠️ Devuelto: '+esc(b.rejectNote):(d?'+'+d+' d de atraso · ':'')+esc(PR_L[b.criticality]||b.criticality)+' · '+(STL[b.status]||b.status)}</p>`,(!bkHoja(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar</button>`:`<button onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)))});
   pms.filter(p=>p.status==='PROGRAMADO'&&p.scheduledDate&&(pmOver(p)||daysTo(p.scheduledDate)<=7)).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate)).forEach(p=>{const e=eqOf(p.fleetId),o=pmOver(p);
