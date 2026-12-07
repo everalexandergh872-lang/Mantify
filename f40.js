@@ -69,7 +69,7 @@ function f40Body(K,s,logo){
   bar(['MATERIALES Y/O REPUESTOS EMPLEADOS EN LA INTERVENCIÓN',1]);
   const hd=(v,w)=>({v,w,fill:N,fc:W,b:true,al:'center'});
   K.row([hd('ITEM',.08),hd('MATERIALES',.46),hd('CANTIDAD',.12),hd('UND',.1),hd('OBSERVACIONES',.24)]);
-  K.pad(s.mats||[],10).forEach((m,i)=>K.row([val(i+1,.08,'center'),val(m?m.m:'',.46),val(m?m.c:'',.12,'center'),val(m?m.u:'',.1,'center'),val(m?m.o:'',.24)],4.4));
+  K.pad(s.mats||[],10).forEach((m,i)=>K.row([val(i+1,.08,'center'),val(m?m.m+(m.np?' ['+m.np+']':'')+(m.mc?' · '+m.mc:''):'',.46),val(m?m.c:'',.12,'center'),val(m?m.u:'',.1,'center'),val(m?m.o:'',.24)],4.4));
   K.gap(3);
   // Firmas (antes de las evidencias fotográficas, como en el formato)
   const ej=s.ejec||{name:s.resp,date:(s.fs||'').slice(0,10)},vb=s.vb||{},rv=s.rev&&s.rev.name?s.rev:{},ok=vb.st==='APROBADO'||(!s.vb&&rv.name&&s.src!=='hoja');
@@ -115,6 +115,7 @@ async function f40Open(idOrRec,msg){
   ${stc?`<p class="text-xs mt-2" style="color:${stc.c}">${stc.l}${v.name?' · '+esc(v.name):''}${v.st==='OBSERVADO'&&v.note?' · '+esc(v.note):''}</p>`:''}
   <div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:text})}</div>
   <div class="grid gap-2 mt-2">
+   ${(s.mats||[]).some(x=>x.m)?`<button type="button" onclick="pedOpen('${s.id}')" class="btn bg-slate-700">📦 Pedido de materiales (MTTO-03)</button>`:''}
    ${f40CanVal(s)?`<button type="button" onclick="f40Val('${s.id}')" class="btn bg-violet-500/20 text-violet-300">🛡️ Dar V°B° ahora</button>`:''}
    <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`,'30rem');
 }

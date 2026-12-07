@@ -38,11 +38,14 @@ let RW={};
 function rwInit(key,arr,cols,min){RW[key]={a:(arr||[]).map(x=>({...x})),cols,min:min||1};while(RW[key].a.length<RW[key].min)RW[key].a.push({});rwRender(key)}
 function rwRender(key){
   const R=RW[key],el=$('rw-'+key);if(!R||!el)return;
-  el.innerHTML=`<div class="rwh"><span class="rwn">#</span>${R.cols.map(c=>`<span style="flex:${c.f||1}">${esc(c.ph)}</span>`).join('')}<span style="width:44px"></span></div>`+R.a.map((r,i)=>`<div class="rwr"><span class="rwn">${i+1}</span>${R.cols.map(c=>c.opts
+  el.innerHTML=`<div class="rwh"><span class="rwn">#</span>${R.cols.map(c=>`<span style="flex:${c.f||1}">${esc(c.ph)}</span>`).join('')}<span style="width:44px"></span></div>`+R.a.map((r,i)=>`<div class="rwr${R.card?' rwm':''}"><span class="rwn">${i+1}</span>${R.cols.map(c=>c.opts
     ?`<select class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" onchange="RW['${key}'].a[${i}]['${c.k}']=this.value"><option value="">${esc(c.ph)}</option>${c.opts.map(o=>`<option ${o===r[c.k]?'selected':''}>${esc(o)}</option>`).join('')}</select>`
-    :`<input class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" value="${esc(r[c.k]??'')}" maxlength="${c.t?20:1000}" ${c.t?'type="number" step="any" min="0" inputmode="decimal"':''} ${c.list?'list="'+c.list+'"':''} oninput="RW['${key}'].a[${i}]['${c.k}']=this.value">`).join('')}<button type="button" class="btn bg-red-500/20 !py-1" title="Quitar fila" onclick="RW['${key}'].a.splice(${i},1);rwRender('${key}')">✕</button></div>`).join('')
+    :`<input class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" value="${esc(r[c.k]??'')}" maxlength="${c.t?20:1000}" ${c.t?'type="number" step="any" min="0" inputmode="decimal"':''} ${c.list?'list="'+c.list+'"':''} oninput="RW['${key}'].a[${i}]['${c.k}']=this.value" ${c.fill?`onchange="rwFill('${key}',${i})"`:''}>`).join('')}<button type="button" class="btn bg-red-500/20 !py-1" title="Quitar fila" onclick="RW['${key}'].a.splice(${i},1);rwRender('${key}')">✕</button></div>`).join('')
     +`<button type="button" class="btn bg-slate-700 !py-1 mt-1" onclick="RW['${key}'].a.push({});rwRender('${key}')">＋ Agregar fila</button>`;
 }
+// Catálogo: lo ya usado en reportes anteriores (descripción → N° de parte, marca y U/M) para autocompletar
+function pedCat(){const m=new Map();sps.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(s=>(s.mats||[]).forEach(x=>{const k=nk(x.m);if(k)m.set(k,{m:x.m,np:x.np||'',mc:x.mc||'',u:x.u||''})}));return m}
+function rwFill(key,i){const R=RW[key];if(!R||!R.fill)return;const r=R.a[i],h=pedCat().get(nk(r.m));if(!h)return;let ch=false;['np','mc','u'].forEach(k=>{if(!r[k]&&h[k]){r[k]=h[k];ch=true}});if(ch)rwRender(key)}
 const rwGet=key=>!RW[key]?[]:RW[key].a.map(r=>{const o={};RW[key].cols.forEach(c=>o[c.k]=String(r[c.k]??'').trim());return o}).filter(o=>Object.values(o).some(Boolean));
 // Fotos con la condición "¿adjuntar fotos?" y, si aplica, etapa (ANTES / DURANTE / DESPUÉS) y descripción
 let PHX={};
@@ -311,6 +314,8 @@ const F40_DEM=['CAMABAJA','LOGÍSTICA','MANTENIMIENTO','OTRO'];
 // supervisores / jefes que pueden dar el V°B° del reporte
 const f40Sups=()=>pickList().filter(u=>u.role==='supervisor');
 const f40Pos=name=>{const k=nk(name);if(!k)return '';const u=techList().find(x=>nk(x.name)===k)||(isAdmin()?usersList.find(x=>nk(x.name)===k):null);return (u&&u.position)||(me&&nk(me.name)===k?me.position||'':'')};
+const PED_PRIO=[['1 día',[226,75,74]],['De 2 a 5 días',[239,159,39]],['De 5 a 10 días',[242,217,78]],['De 10 a 20 días',[99,153,34]]];
+const PED_PRIO_DEF=s=>{const b=backlogs.find(x=>x.id===(s.bkRef||rdBk));return b&&b.criticality==='P1'?0:1};
 let rdBk='';
 function openRegDia(id,mode,fid,old,e0,lastS){
   const now=stNow(),ro=(me&&me.role==='tecnico')?' readonly':'',s={tipo:'NO PLANIFICADA',motivo:'MCI',rdem:'MANTENIMIENTO',rpar:'MANTENIMIENTO',...old};
@@ -344,7 +349,12 @@ function openRegDia(id,mode,fid,old,e0,lastS){
    ${q(14,'PROYECTO / FRENTE DE TRABAJO *',`<input class="inp font-normal" name="frente" list="dl-fre" required maxlength="80" autocomplete="off" placeholder="Elige o escribe el proyecto" value="${esc(s.frente||(lastS&&lastS.frente)||'')}">${stList('dl-fre',[...ST_FRE,...sps.map(x=>x.frente),...fleet.map(x=>x.project)].map(x=>String(x||'').trim().toUpperCase()))}`)}
    ${q(15,'DETALLES DE TRABAJOS REALIZADOS DURANTE LA INTERVENCIÓN MECÁNICA *',`<div id="rw-rdtar"></div><p class="text-[11px] text-slate-400">Una tarea por fila (hasta 12, como en el formato).</p>`)}
    ${q(16,'OBSERVACIONES GENERALES',`<textarea maxlength="3000" name="obs" rows="3" class="inp font-normal">${esc(s.obs||'')}</textarea>`)}
-   ${q(17,'MATERIALES Y/O REPUESTOS EMPLEADOS EN LA INTERVENCIÓN',`<div id="rw-rdmat"></div>`)}
+   ${q(17,'MATERIALES Y/O REPUESTOS EMPLEADOS EN LA INTERVENCIÓN · PEDIDO SGIF-FOR-MTTO-03',`<div id="rw-rdmat"></div>
+     <datalist id="dl-mat">${[...pedCat().values()].map(x=>`<option value="${esc(x.m)}">`).join('')}</datalist><datalist id="dl-um">${['PZA','UND','GLN','LT','KG','M','JGO','CJA','PAR','SERV'].map(x=>`<option value="${x}">`).join('')}</datalist>
+     <div class="g3" style="margin-top:.6rem"><label class="block text-xs text-slate-400 font-semibold">Área solicitante<select class="inp mt-1 font-normal" name="pedArea">${['','MANTENIMIENTO','OPERACIONES','LOGÍSTICA','SEGURIDAD'].map(o=>`<option ${o===((s.ped||{}).area||'MANTENIMIENTO')?'selected':''}>${o}</option>`).join('')}</select></label>
+      <label class="block text-xs text-slate-400 font-semibold">Centro de costos<input class="inp mt-1 font-normal" name="pedCC" maxlength="40" value="${esc((s.ped||{}).cc||'')}" placeholder="Ej. 1204-MTTO"></label>
+      <label class="block text-xs text-slate-400 font-semibold">Prioridad del pedido<select class="inp mt-1 font-normal" name="pedPrio">${PED_PRIO.map((o,i)=>`<option value="${i}" ${String(i)===String((s.ped||{}).prio??PED_PRIO_DEF(s))?'selected':''}>${o[0]}</option>`).join('')}</select></label></div>
+     <p class="text-xs text-slate-400">Con estos datos se genera el pedido de materiales / repuestos (MTTO-03) desde el reporte guardado.</p>`)}
    ${q(18,'FIRMAS · ELABORADO POR Y V°B°',`<div class="g2"><div class="space-y-2"><p class="text-xs font-bold text-slate-300">ELABORADO POR: RESPONSABLE DE LA INTERVENCIÓN</p>
        <label class="block text-xs text-slate-400 font-semibold">Nombre *<input class="inp mt-1 font-normal" name="resp" list="dl-res" required value="${esc(resp0)}"${ro} oninput="clearTimeout(window._rds);window._rds=setTimeout(()=>rdRespSig(this),350)"></label>
        <label class="block text-xs text-slate-400 font-semibold">Cargo<input class="inp mt-1 font-normal" name="respPos" maxlength="80" oninput="this.dataset.man=1" value="${esc((s.ejec&&s.ejec.pos)||f40Pos(resp0))}"></label></div>
@@ -357,7 +367,7 @@ function openRegDia(id,mode,fid,old,e0,lastS){
    ${stList('dl-res',pickNames())}
    <p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()','Guardar y generar PDF','bg-emerald-500')}</form>`,'46rem');
   rwInit('rdtar',tar.map(x=>({d:x.d})),[{k:'d',ph:'Descripción de la tarea',f:1}],Math.min(3,Math.max(1,tar.length)));
-  rwInit('rdmat',s.mats||[],[{k:'m',ph:'Material / repuesto',f:2.4},{k:'c',ph:'Cant.',f:.7,t:1},{k:'u',ph:'Und',f:.7},{k:'o',ph:'Observaciones',f:1.6}],1);
+  rwInit('rdmat',s.mats||[],[{k:'m',ph:'Descripción',f:2.4,list:'dl-mat',fill:1},{k:'np',ph:'N° de parte',f:1.1},{k:'mc',ph:'Marca',f:1},{k:'u',ph:'U/M',f:.7,list:'dl-um'},{k:'c',ph:'Cant.',f:.7,t:1},{k:'o',ph:'Observaciones',f:1.5}],1);RW.rdmat.card=true;RW.rdmat.fill=true;
   phxRender('rpf');rdCalc();rdEngState=s.eng?{...s.eng}:null;rdEng();rdVbBox();
   const own=!s.resp||nk(s.resp)===nk(me.name)||nk(s.resp)===nk(stOfficial(me.name));
   sigInit((s.ejec&&s.ejec.sig)||(own?mySig():((sigOfName(s.resp)||{}).sig||'')));
@@ -456,6 +466,7 @@ async function saveRegDia(ev,id,mode){
   // cualquier cambio vuelve a pedir el V°B° (la firma del supervisor anterior ya no vale)
   const vb={st:'PENDIENTE',name:f.vbSup,uid:so.dataset.uid||'',pos:so.dataset.pos||f40Pos(f.vbSup),date:'',sig:'',note:'',sent:Date.now(),prev:ov.st==='OBSERVADO'?{note:ov.note||'',by:ov.name||'',date:ov.date||''}:(ov.prev||null)};
   const rec={...old,id:id||'ST-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),ts:old.ts||Date.now(),fleetId:e.id,flota:stFleetTxt(e),cod:e.code,
+    ped:{...(old.ped||{}),area:f.pedArea||'',cc:(f.pedCC||'').trim(),prio:Number(f.pedPrio)||0},
     tipo:f.tipo,motivo:f.motivo,motOtro:(f.motOtro||'').trim(),sistema,sistemas,sisOtro,desc,tareas:tareas0.map(x=>({d:x.d,tec:resp,hh:''})),mats,resp,respUid:old.respUid||me.uid,frente:up(f.frente),lugar:up(f.lugar),
     hp,hs,fp,fs,t,tEf,tDem:Math.max(0,Math.round((t-tEf)*100)/100),rdem:f.rdem,rpar:f.rpar,obs,pend:obs===(old.obs||'')?(old.pend||[]):[],
     status:'CERRADA',src:old.src||'app',fmt:'RD',f40:true,estFin:old.estFin||'OPERATIVO',ejec:{name:resp,pos:(f.respPos||'').trim(),date:fs.slice(0,10),sig:sigData()},vb,rev:null,conFotos:fotOn,fotos,photos:fotos.map(p=>p.src)};
@@ -573,7 +584,7 @@ function openStopView(id){
   ${(s.obs||(s.pend||[]).length)?`<h4 class="text-xs text-slate-400 uppercase mt-3 mb-1">Observaciones y pendientes</h4><p class="text-sm text-slate-200" style="white-space:pre-line">${esc(s.obs||s.pend.map(r=>r.d).filter(Boolean).join('\n'))}</p>`:''}
   ${(s.photos||[]).length?`<div class="flex flex-wrap gap-2 mt-3">${s.photos.map(p=>`<img src="${esc(p)}" alt="Foto" class="w-24 h-24 object-cover rounded border border-slate-600">`).join('')}</div>`:''}${s.foto?`<p class="text-xs mt-3"><a class="underline text-blue-400" href="${esc(s.foto)}" target="_blank" rel="noopener">📷 Ver evidencia (enlace original)</a></p>`:''}
   ${!open?f40AsigHtml(s,'sv'):''}
-  <div class="flex justify-end gap-2 mt-4 flex-wrap">${!open?`<button onclick="makePdfRpt('${s.id}')" class="btn bg-slate-700">📄 PDF</button>`:''}${!open?`<button onclick="f40Open('${s.id}')" class="btn text-white" style="background:#25D366">📲 WhatsApp</button>`:''}${f40CanVal(s)?`<button onclick="f40Val('${s.id}')" class="btn bg-amber-500 text-slate-950">🛡️ Dar V°B°</button>`:''}${!open&&isSup()&&!b&&!s.vb&&!(s.rev&&s.rev.name)?`<button onclick="rpRev('${s.id}')" class="btn bg-violet-500/20 text-violet-300">✍️ Firmar revisión</button>`:''}${!open&&stCan(s)?`<button onclick="openStop('${s.id}','edit')" class="btn bg-slate-700">✏️ Editar</button>`:''}${open&&stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500 text-slate-950">✅ Cerrar parada</button>`:''}<button onclick="hide()" class="btn bg-slate-700">Cerrar</button></div>`,'40rem');
+  <div class="flex justify-end gap-2 mt-4 flex-wrap">${!open?`<button onclick="makePdfRpt('${s.id}')" class="btn bg-slate-700">📄 PDF</button>`:''}${!open&&(s.mats||[]).some(x=>x.m)?`<button onclick="pedOpen('${s.id}')" class="btn bg-slate-700">📦 Pedido de materiales</button>`:''}${!open?`<button onclick="f40Open('${s.id}')" class="btn text-white" style="background:#25D366">📲 WhatsApp</button>`:''}${f40CanVal(s)?`<button onclick="f40Val('${s.id}')" class="btn bg-amber-500 text-slate-950">🛡️ Dar V°B°</button>`:''}${!open&&isSup()&&!b&&!s.vb&&!(s.rev&&s.rev.name)?`<button onclick="rpRev('${s.id}')" class="btn bg-violet-500/20 text-violet-300">✍️ Firmar revisión</button>`:''}${!open&&stCan(s)?`<button onclick="openStop('${s.id}','edit')" class="btn bg-slate-700">✏️ Editar</button>`:''}${open&&stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500 text-slate-950">✅ Cerrar parada</button>`:''}<button onclick="hide()" class="btn bg-slate-700">Cerrar</button></div>`,'40rem');
 }
 function rpRev(id){
   const s=sps.find(x=>x.id===id);if(!s||!isSup())return;
