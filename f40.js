@@ -148,12 +148,14 @@ function f40Asig(id,after){
 const esJefe=()=>!!me&&me.role==='supervisor'&&permGrupo()==='jefe';
 const f40Asignado=s=>!!me&&!!s&&!!s.vb&&(s.vb.uid?s.vb.uid===me.uid:nk(s.vb.name)===nk(me.name));
 function f40CanVal(s){
+  // sin supervisor asignado: solo el Jefe de Mantenimiento, el planner o el admin pueden dar el V°B°
+  if(me&&isSup()&&s&&!s.vb&&s.status!=='ABIERTA'&&!(s.rev&&s.rev.name))return isAdmin()||(esJefe()&&s.respUid!==me.uid);
   if(!me||!isSup()||!s||!s.vb||s.vb.st!=='PENDIENTE')return false;if(isAdmin())return true;
   if(s.respUid===me.uid)return false;
   return esJefe()||f40Asignado(s);
 }
 // "mis pendientes": los del Jefe asignados a otros van en su tarjeta aparte
-const f40Pend=()=>sps.filter(s=>f40CanVal(s)&&(!esJefe()||f40Asignado(s))).sort((a,b)=>(a.fs||'').localeCompare(b.fs||''));
+const f40Pend=()=>sps.filter(s=>!!s.vb&&f40CanVal(s)&&(!esJefe()||f40Asignado(s))).sort((a,b)=>(a.fs||'').localeCompare(b.fs||''));
 function f40SupCard(s){
   return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-4"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">${esc(s.num||'')} · ${esc(F40.cod)}</span><p class="font-bold"><span class="text-amber-400">${esc(s.cod)}</span> <span class="text-xs text-slate-400">${esc(s.flota||'')}</span></p></div>${stBadge(s.motivo)}</div>
   <p class="text-sm mt-2 text-slate-200" style="white-space:pre-line">${esc(String(s.desc||'').split('\n').slice(0,3).join('\n'))}</p>
@@ -190,7 +192,7 @@ function f40Val(id){
   ${(s.photos||[]).length?`<div class="flex flex-wrap gap-2 mt-3">${s.photos.map(p=>`<img src="${esc(p)}" alt="Evidencia" class="w-20 h-20 object-cover rounded border border-slate-600">`).join('')}</div>`:''}
   <div class="bg-slate-900/50 border border-slate-700 rounded-lg p-2 mt-3 text-xs"><b>Elaborado por:</b> ${esc(ej.name||s.resp)}${ej.pos?' · '+esc(ej.pos):''} · ${fmtD(ej.date)}${ej.sig?`<img src="${esc(ej.sig)}" alt="Firma del responsable" style="height:3rem;max-width:100%;object-fit:contain" class="bg-white rounded mt-1">`:'<p class="text-amber-400">Sin firma</p>'}</div>
   <button type="button" onclick="f40Open('${s.id}')" class="btn bg-slate-700 !py-1 mt-3">📄 Ver PDF del formato</button>
-  <form id="f40f" onsubmit="return false" class="space-y-3 mt-4 pt-3 border-t border-slate-700"><p class="text-sm text-amber-400 font-semibold">V°B° Jefe / Supervisor de mantenimiento</p>${esJefe()&&!f40Asignado(s)?`<p class="text-xs text-slate-300">Firmas como Jefe de Mantenimiento en lugar de <b>${esc((s.vb||{}).name||'-')}</b>.</p>`:''}
+  <form id="f40f" onsubmit="return false" class="space-y-3 mt-4 pt-3 border-t border-slate-700"><p class="text-sm text-amber-400 font-semibold">V°B° Jefe / Supervisor de mantenimiento</p>${s.vb&&esJefe()&&!f40Asignado(s)?`<p class="text-xs text-slate-300">Firmas como Jefe de Mantenimiento en lugar de <b>${esc((s.vb||{}).name||'-')}</b>.</p>`:''}
     <div class="g2">${field('vbName','Nombre',me.name,'readonly')}${field('vbPos','Cargo',me.position||(s.vb||{}).pos||'','readonly')}</div>
     <label class="block text-xs text-slate-400 font-semibold">Observaciones <span class="font-normal">(obligatorio si lo devuelves)</span><textarea maxlength="2000" name="note" rows="2" class="inp mt-1 font-normal"></textarea></label>
     ${sigBox('Firma del supervisor (V°B°)')}
@@ -206,12 +208,12 @@ function f40Decide(id,how){
   const note_=(F.note.value||'').trim(),d=today();
   if(how==='ok'){
     if(!sig.drawn){err('Falta tu firma para dar el V°B°. Regístrala en tu perfil para que se cargue sola.');return}
-    const sg=sigData(),vb={...s.vb,st:'APROBADO',name:me.name,uid:me.uid,pos:me.position||s.vb.pos||'',date:d,sig:sg,note:note_};
+    const sg=sigData(),vb={...s.vb,st:'APROBADO',name:me.name,uid:me.uid,pos:me.position||(s.vb||{}).pos||'',date:d,sig:sg,note:note_};
     const rec={...s,vb,rev:{name:me.name,pos:vb.pos,date:d,sig:sg}};put('stops',rec);hide();
     f40Open(rec,'✔ V°B° dado al reporte '+(s.num||'')+'. Envía el PDF aprobado por WhatsApp.');
   }else{
     if(!note_){err('Escribe en Observaciones qué debe corregir el responsable.');return}
-    const rec={...s,vb:{...s.vb,st:'OBSERVADO',name:me.name,uid:me.uid,pos:me.position||s.vb.pos||'',date:d,sig:'',note:note_},rev:null};put('stops',rec);hide();
+    const rec={...s,vb:{...s.vb,st:'OBSERVADO',name:me.name,uid:me.uid,pos:me.position||(s.vb||{}).pos||'',date:d,sig:'',note:note_},rev:null};put('stops',rec);hide();
     f40Open(rec,'↩️ Reporte '+(s.num||'')+' observado. Avísale a '+(s.resp||'el responsable')+' por WhatsApp para que lo corrija.');
   }
 }
