@@ -140,7 +140,7 @@ function f40Asig(id,after){
   put('stops',{...s,vb,rev:null});
   try{localStorage.setItem('f40Sup',el.value)}catch(_){}
   note('✔ Reporte '+(s.num||'')+' enviado a V°B° de '+el.value+'.');
-  if(after&&after.startsWith('bk:'))bkRep(after.slice(3));else f40Open(id)
+  if(after&&after.startsWith('bk:'))bkRep(after.slice(3));else if(after==='sv')openStopView(id);else f40Open(id)
 }
 
 /* ---------- V°B° del supervisor asignado ---------- */
