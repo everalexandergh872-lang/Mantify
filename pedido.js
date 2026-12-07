@@ -9,6 +9,8 @@ const P03={cod:'SGIF-FOR-MTTO-03',vig:'27/03/2025',ver:'0',tit:'SISTEMA DE GESTI
 const PED_PRIO=[['1 día',[226,75,74]],['De 2 a 5 días',[239,159,39]],['De 5 a 10 días',[242,217,78]],['De 10 a 20 días',[99,153,34]]];
 const PED_ST={BORRADOR:{l:'Borrador',c:'#94a3b8'},ENVIADO:{l:'Enviado a logística',c:'#f59e0b'},ATENDIDO:{l:'Atendido',c:'#10b981'}};
 const PED_PRIO_DEF=b=>Math.max(0,PR_K.indexOf(b&&b.criticality));
+// las reglas de la base no permiten modificar un backlog ya cerrado (COMPLETADO) ni anulado, salvo el planner
+const pedCanWrite=b=>isAdmin()||(b.status!=='COMPLETADO'&&b.status!=='ANULADO');
 const esLogistica=()=>!!me&&(isAdmin()||esJefe());
 // ítems del pedido (convierte la antigua «solicitud de partes» si hace falta)
 const pedItemsOf=b=>{const it=b&&b.ped&&Array.isArray(b.ped.items)?b.ped.items:(b&&b.parts||[]).map(x=>({m:x.d||'',np:x.np||'',mc:'',u:x.med||'',c:x.cant??'',o:''}));return it.filter(x=>x&&(x.m||x.np))};
@@ -55,9 +57,9 @@ function pedCard(b){
   const st=p.st&&PED_ST[p.st]?p.st:'BORRADOR',ord=['BORRADOR','ENVIADO','ATENDIDO'],cur=ord.indexOf(st),open=bkOpen(b);
   const step=(k,i)=>{const on=i===cur,done=i<cur,c=PED_ST[k].c;return `<div style="flex:1;min-width:7rem;padding:.4rem .5rem;border:1px solid ${done||on?c:'#334155'};background:${done||on?c+'22':'transparent'};color:${done||on?c:'#94a3b8'};font-size:12px;font-weight:${on?700:500}">${done?'✓ ':''}${PED_ST[k].l}</div>`};
   const eta=p.rcv&&p.rcv.eta?' · llegada estimada '+fmtD(p.rcv.eta):'';
-  let act=`<button type="button" onclick="pedOpen('${b.id}')" class="btn bg-slate-700 !py-1">📄 PDF / compartir</button>`;
-  if(st==='BORRADOR'&&L.length)act+=`<button type="button" onclick="pedSend('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1">📨 Enviar a logística</button>`;
-  if(st==='ENVIADO'&&esLogistica())act+=(p.rcv&&p.rcv.sig?`<button type="button" onclick="pedDone('${b.id}')" class="btn bg-emerald-500 text-slate-950 !py-1">✅ Marcar atendido (repuestos recibidos)</button>`:`<button type="button" onclick="pedSign('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">✍️ Firmar recepción (Logística)</button>`);
+  const wr=pedCanWrite(b);let act=`<button type="button" onclick="pedOpen('${b.id}')" class="btn bg-slate-700 !py-1">📄 PDF / compartir</button>`;
+  if(wr&&st==='BORRADOR'&&L.length)act+=`<button type="button" onclick="pedSend('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1">📨 Enviar a logística</button>`;
+  if(wr&&st==='ENVIADO'&&esLogistica())act+=(p.rcv&&p.rcv.sig?`<button type="button" onclick="pedDone('${b.id}')" class="btn bg-emerald-500 text-slate-950 !py-1">✅ Marcar atendido (repuestos recibidos)</button>`:`<button type="button" onclick="pedSign('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">✍️ Firmar recepción (Logística)</button>`);
   if(st==='ATENDIDO'&&open&&b.status!=='PROGRAMADO'&&b.status!=='EN_EJECUCION')act+=`<button type="button" onclick="bkMove('${b.id}','PROGRAMADO')" class="btn bg-cyan-500/20 text-cyan-300 !py-1">📅 Programar actividad</button>`;
   return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="font-semibold">📦 Pedido de materiales / repuestos <span class="mono text-xs text-slate-400">${esc(P03.cod)}</span></p><p class="text-xs text-slate-400">${p.num?'<b class="mono text-amber-400">'+esc(p.num)+'</b> · ':''}${esc(p.area||'')} · ${esc((PED_PRIO[Number(p.prio)||0]||PED_PRIO[0])[0])}${eta}</p></div></div>
   <div class="flex mt-2" style="gap:2px;flex-wrap:wrap">${ord.map(step).join('')}</div>
@@ -74,7 +76,7 @@ function pedReq(b,st,eta){ // el pedido figura en la lista de «Repuestos y serv
   const reqs=(b.reqs||[]).filter(x=>x.id!=='PED'&&x.num!==p.num);reqs.unshift({...((b.reqs||[]).find(x=>x.id==='PED')||{}),...r});return reqs;
 }
 async function pedSend(id){
-  let b=backlogs.find(x=>x.id===id);if(!b)return;if(!pedItemsOf(b).length){note('Agrega materiales o repuestos al pedido (editar backlog, sección 5).');return}
+  let b=backlogs.find(x=>x.id===id);if(!b)return;if(!pedCanWrite(b)){note('Este backlog ya está cerrado: no se puede enviar un pedido nuevo.');return}if(!pedItemsOf(b).length){note('Agrega materiales o repuestos al pedido (editar backlog, sección 5).');return}
   const p={...(b.ped||{}),items:pedItemsOf(b)};
   if(!numOf('pd',p.num))p.num=(await takeNums('pd'))[0];
   p.st='ENVIADO';p.sentAt=new Date().toISOString();p.sentBy=me?me.name:'';p.date=p.date||today();
@@ -86,7 +88,7 @@ async function pedSend(id){
 }
 async function pedOpen(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;if(!pedItemsOf(b).length){note('El pedido no tiene materiales.');return}
-  let bb=b;if(!numOf('pd',(b.ped||{}).num)){const n=(await takeNums('pd'))[0];bb={...b,ped:{...(b.ped||{}),items:pedItemsOf(b),num:n,date:(b.ped||{}).date||today()}};put('backlogs',bb)}
+  let bb=b;if(!numOf('pd',(b.ped||{}).num)&&pedCanWrite(b)){const n=(await takeNums('pd'))[0];bb={...b,ped:{...(b.ped||{}),items:pedItemsOf(b),num:n,date:(b.ped||{}).date||today()}};put('backlogs',bb)}
   const P=await pedPdf(bb);if(!P)return;
   const url=URL.createObjectURL(P.blob),p=bb.ped||{};let mail='';try{mail=localStorage.getItem('pedMail')||''}catch(_){}
   window._ped={id,blob:P.blob,name:P.name,url,text:pedMsg(bb),subj:P03.cod+' · '+(p.num||'')+' · '+(eqOf(bb.fleetId).code||'')};
@@ -107,7 +109,7 @@ function pedMail(){
 }
 // Logística (Jefe de Mantenimiento / planner) firma la recepción del pedido
 function pedSign(id){
-  const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica())return;
+  const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica()||!pedCanWrite(b))return;
   show(`<div class="flex justify-between items-start"><div><span class="text-xs font-bold text-amber-400">${esc((b.ped||{}).num||'')} · ${esc(P03.cod)}</span><h3 class="text-lg font-bold">Recepción del pedido · Logística</h3><p class="text-xs text-slate-400">${esc(bkNo(b))} · ${esc(eqOf(b.fleetId).code)} · ${pedItemsOf(b).length} ítem(s)</p></div><button type="button" onclick="bkDetail('${id}')" class="text-slate-400 text-xl">✕</button></div>
   <form id="pedf" onsubmit="return false" class="space-y-3 mt-3">
    <div class="g2">${field('pgName','Nombre',me.name,'readonly')}${field('pgPos','Cargo',me.position||'','readonly')}</div>
@@ -127,7 +129,7 @@ function pedSignOk(id){
 }
 // Repuestos recibidos: el pedido queda Atendido y se avisa al solicitante para programar la actividad
 function pedDone(id){
-  const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica())return;const p={...(b.ped||{}),st:'ATENDIDO',doneAt:new Date().toISOString(),doneBy:me.name};
+  const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica()||!pedCanWrite(b))return;const p={...(b.ped||{}),st:'ATENDIDO',doneAt:new Date().toISOString(),doneBy:me.name};
   const reqs=pedReq({...b,ped:p},'ATENDIDO',(p.rcv||{}).eta||'');
   const nb={...b,ped:p,reqs,status:b.status==='ESPERA_REPUESTOS'&&!reqs.some(rqPend)?'PLANIFICADO':b.status,log:bkLog(b,'Pedido '+(p.num||'')+' atendido (repuestos recibidos) · se avisa al solicitante para programar la actividad')};
   put('backlogs',nb);
