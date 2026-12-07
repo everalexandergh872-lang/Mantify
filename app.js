@@ -148,7 +148,7 @@ $('nav').addEventListener('scroll',navEdge,{passive:true});addEventListener('res
 function renderDash(){if(isAdmin())renderDashAdm();else if(isSup())renderDashSup();else renderDashTec()}
 function render(){ renderSide();hpRenderAll();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
   if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else renderFleet(); supBadge() }
-function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
+function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
   $('t-sup').innerHTML='<span class="ic">🛡️'+(n?`<span class="bdg" style="border-width:1px;background:#7e22ce;color:#fff;border-color:#7e22ce;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Supervisor</span>'}
 const eqOf=id=>fleet.find(f=>f.id===id)||{code:'N/A',brand:'Equipo',model:'eliminado',serialNumber:'N/A'};
 
@@ -476,7 +476,7 @@ let supOk=false;
 function renderSup(){
   const el=$('v-sup');
   if(!supOk){el.innerHTML='<p class="text-slate-500 text-sm">Esta sección es solo para supervisores.</p>';return}
-  const pend=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').sort((a,b)=>(a.closeDate||'').localeCompare(b.closeDate||''));
+  const pend=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).sort((a,b)=>(a.closeDate||'').localeCompare(b.closeDate||''));
   const pendPm=pms.filter(p=>p.status==='PENDIENTE_VALIDACION').sort((a,b)=>(a.execDate||'').localeCompare(b.execDate||''));
   const pendF=f40Pend(),done=backlogs.filter(b=>b.status==='COMPLETADO'&&b.supName).length+pms.filter(p=>p.status==='COMPLETADO'&&p.supName).length+sps.filter(s=>s.vb&&s.vb.st==='APROBADO').length;
   el.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center gap-2"><div><h3 class="font-bold">🛡️ Validación del supervisor</h3><p class="text-xs text-slate-400">${pend.length+pendPm.length+pendF.length} por validar · ${done} validados</p></div></div>
@@ -1019,7 +1019,7 @@ function pendItems(){
   (typeof hpTodo==='function'?hpTodo():[]).filter(x=>x.k!=='borrador').forEach(x=>L.push(pRow('hp',0,`${pTag('hp')}<b class="mono">${esc(x.h.num)}</b> · <b class="text-amber-400">${esc(x.h.equipoCod||hpEq(x.h).code)}</b><p class="text-xs text-slate-400">${esc(x.t)}</p>`,`<button onclick="hpOpen('${x.h.id}')" class="btn bg-amber-500 text-slate-950 !py-1">Abrir</button>`)));
   stOpen().forEach(s=>L.push(pRow('par',0,`${pTag('par')}<b class="text-amber-400">${esc(s.cod)}</b> <span class="text-slate-300">${esc(s.motivo||'')}</span><p class="text-xs text-slate-400">${esc(s.flota)} · desde ${fmtDT(s.fp)} · ${esc(s.resp)}</p>`,stCan(s)?`<button onclick="openStop('${s.id}','close')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar</button>`:`<button onclick="openStopView('${s.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)));
   if(isSup()){
-    backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').forEach(b=>{const e=eqOf(b.fleetId);L.push(pRow('val',1,`${pTag('val')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">Backlog ${esc(bkNo(b))} esperando validación</p>`,`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`))});
+    backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).forEach(b=>{const e=eqOf(b.fleetId);L.push(pRow('val',1,`${pTag('val')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs text-slate-400">Backlog ${esc(bkNo(b))} esperando validación</p>`,`<button onclick="openValidate('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`))});
     pms.filter(p=>p.status==='PENDIENTE_VALIDACION').forEach(p=>{const e=eqOf(p.fleetId);L.push(pRow('val',1,`${pTag('val')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs text-slate-400">Preventivo esperando validación</p>`,`<button onclick="openValidatePm('${p.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`))});
   }
   bkOpenSorted().forEach(b=>{const e=eqOf(b.fleetId),d=delay(b),ret=b.rejectNote&&b.status==='EN_EJECUCION',sev=ret?0:b.criticality==='P1'?1:d?2:3;
@@ -1041,7 +1041,7 @@ function dashPend(tt){
   ${L.length?L.slice(0,pendLim).map(x=>x.html).join('')+(L.length>pendLim?`<button onclick="pendMore()" class="btn bg-slate-700 w-full">Ver ${Math.min(10,L.length-pendLim)} más (${L.length-pendLim} restantes)</button>`:''):dEmpty('✅ Todo al día. No hay pendientes aquí.')}</div>`;
 }
 function dashKpis(){
-  const o=stOpen().length,alta=backlogs.filter(b=>bkOpen(b)&&b.criticality==='P1').length,venc=pms.filter(pmOver).length,pv=isSup()?backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length:0,gv=grCount('VENCIDO'),tc=trCount('CAMBIO');
+  const o=stOpen().length,alta=backlogs.filter(b=>bkOpen(b)&&b.criticality==='P1').length,venc=pms.filter(pmOver).length,pv=isSup()?backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length:0,gv=grCount('VENCIDO'),tc=trCount('CAMBIO');
   const k=(n,l,c,f)=>`<button onclick="${f}" style="text-align:left;background:#1e293b;border:1px solid ${n?c+'66':'#334155'};border-radius:.75rem;padding:.4rem .6rem;flex:0 0 auto;min-width:96px"><span style="display:block;font-size:20px;font-weight:800;line-height:1.1;color:${n?c:'#64748b'}">${n}</span><span style="display:block;font-size:11px;color:#94a3b8">${l}</span></button>`;
   return `<div class="kpis">${k(o,'Paradas abiertas','#f87171',"pendSet('par')")}${isSup()?k(pv,'Por validar','#c4b5fd',"pendSet('val')"):''}${k(alta,'Backlogs críticos','#f87171',"pendSet('bk')")}${permVe('pm')?k(venc,'Preventivos vencidos','#f87171',"pendSet('pm')"):''}${permVe('gr')?k(gv,'Engrase vencido','#fbbf24',"pendSet('gr')")+k(tc,'Neumát. a cambiar','#fb923c',"pendSet('tr')"):''}</div>`;
 }
@@ -1054,7 +1054,7 @@ function dashQuick(){
   <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${permVe('gr')?3:1},1fr)">${sm('🔧','Backlog',"qaBack()")}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')")+sm('📏','Neumáticos',"qaPick('tr')"):''}</div></div>`}
 function dashValidar(){
   if(!isSup())return '';
-  const l=[...backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').map(b=>({t:'Backlog '+bkNo(b),e:eqOf(b.fleetId),x:b.component,f:`openValidate('${b.id}')`})),...pms.filter(p=>p.status==='PENDIENTE_VALIDACION').map(p=>({t:'Preventivo',e:eqOf(p.fleetId),x:p.plan,f:`openValidatePm('${p.id}')`}))];
+  const l=[...backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).map(b=>({t:'Backlog '+bkNo(b),e:eqOf(b.fleetId),x:b.component,f:`openValidate('${b.id}')`})),...pms.filter(p=>p.status==='PENDIENTE_VALIDACION').map(p=>({t:'Preventivo',e:eqOf(p.fleetId),x:p.plan,f:`openValidatePm('${p.id}')`}))];
   return dCard('🛡️ Esperan tu validación ('+l.length+')',l.length?l.slice(0,8).map(o=>dRow(`<b class="text-amber-400">${esc(o.e.code)}</b> <span class="text-slate-300">${esc(o.x||'')}</span><p class="text-xs text-slate-400">${o.t}</p>`,`<button onclick="${o.f}" class="btn bg-violet-500/20 text-violet-300 !py-1">Revisar</button>`)).join('')+(l.length>8?`<button onclick="tab('sup')" class="btn bg-slate-700 !py-1">Ver todos</button>`:''):dEmpty('✅ Nada pendiente de validar.'))}
 const bkRow=b=>{const e=eqOf(b.fleetId),d=delay(b),ret=b.rejectNote&&b.status==='EN_EJECUCION';
   return dRow(`<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(b.component)}</span><p class="text-xs ${ret?'text-red-400':d?'text-red-400':'text-slate-400'}">${ret?'⚠️ Devuelto: '+esc(b.rejectNote):(d?'+'+d+' d de atraso · ':'')+esc(PR_L[b.criticality]||b.criticality)+' · '+(STL[b.status]||b.status)}</p>`,bkOpen(b)?`<button onclick="openClose('${b.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">✅ Cerrar</button>`:`<button onclick="openDetail('${b.id}')" class="btn bg-slate-700 !py-1">👁️</button>`)};
@@ -1550,7 +1550,7 @@ function applyRole(){
 }
 function startApp(){
   hideLogin();applyRole();if(me.uid!=='local')toast('👋 Bienvenido(a), '+String(me.name).split(' ')[0]);
-  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>backlogs=d.map(bkNorm));listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>sps=d);listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);
+  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>backlogs=d.map(bkNorm).map(bkGate));listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>{sps=d;backlogs=backlogs.map(bkGate)});listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);
   if(db)unsubs.push(db.collection('users').doc(me.uid).onSnapshot(d=>{if(!d.exists||d.data().active===false){nextLoginMsg='Tu acceso fue desactivado.';logout(true);return}
     const p=d.data();me.name=p.name||me.name;me.position=p.position||'';me.signature=p.signature||'';applyRole()},e=>console.error(e)));
   let lastPend=0;staffListen();permListen();

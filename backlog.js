@@ -13,13 +13,15 @@ const BK_ST={
   ESPERA_SERVICIO:{l:'Espera servicio',c:'#a855f7',d:'Requiere servicio de tercero'},
   PROGRAMADO:{l:'Programado',c:'#06b6d4',d:'Fecha asignada para ejecutar'},
   EN_EJECUCION:{l:'En ejecución',c:'#f59e0b',d:'Trabajo en curso en el equipo'},
-  PENDIENTE_VALIDACION:{l:'Por validar',c:'#c084fc',d:'Cerrado por el técnico, falta el supervisor'},
+  PENDIENTE_VALIDACION:{l:'Pendiente de validación',c:'#c084fc',d:'Cerrado por el técnico, falta el V°B° del supervisor / jefe'},
   COMPLETADO:{l:'Cerrado',c:'#10b981',d:'Validado por el supervisor'},
   ANULADO:{l:'Anulado',c:'#64748b',d:'Descartado'}};
 const BK_OPEN=['REGISTRADO','PLANIFICADO','ESPERA_REPUESTOS','ESPERA_SERVICIO','PROGRAMADO','EN_EJECUCION'];
 const BK_OLD={PENDIENTE:'REGISTRADO',EN_PROCESO:'EN_EJECUCION'}; // estados de la versión anterior
 const PR_OLD={ALTA:'P1',MEDIA:'P2',BAJA:'P3'}; // prioridades de la versión anterior
 const bkNorm=b=>{let o=BK_OLD[b.status]?{...b,status:BK_OLD[b.status]}:b;if(!PR_K.includes(o.criticality))o={...o,criticality:PR_OLD[o.criticality]||'P2'};const t=bkTypeOf(o.workType);if(t!==o.workType)o={...o,workType:t};return o};
+// Un backlog cerrado desde una hoja de parada solo queda "Cerrado" cuando el supervisor / jefe / planner firma (V°B°) el reporte; mientras tanto: pendiente de validación
+const bkGate=b=>{if(b.status==='COMPLETADO'&&b.repId&&typeof sps!=='undefined'){const r=sps.find(x=>x.id===b.repId);if(r&&r.src==='hoja'&&!(r.vb&&r.vb.st==='APROBADO'))return {...b,status:'PENDIENTE_VALIDACION',viaRep:true}}return b};
 const bkOpen=b=>BK_OPEN.includes(b.status);
 const bkClosed=b=>b.status==='COMPLETADO'||b.status==='PENDIENTE_VALIDACION';
 // Prioridad según el formato F-MT-21 (lead time)
@@ -59,7 +61,7 @@ const SIDE=[['General',[['dash','📊','Dashboard']]],
   ['Gestión',[['est','📋','Estatus de equipos'],['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;
-  const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
+  const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
   const vis=k=>{const [a,b]=k.split(':');if(a==='back'&&b&&!bkCan(b))return false;const t=$('t-'+a);return !t||t.style.display!=='none'};
   const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','req','fal'].includes(bkSub)))};
   const bd=k=>k==='back:list'&&venc?`<span class="sbdg">${venc}</span>`:k==='sup'&&val?`<span class="sbdg" style="background:#7e22ce">${val}</span>`:k==='hp'&&hpBadge()?`<span class="sbdg" style="background:#d97706">${hpBadge()}</span>`:'';
@@ -568,7 +570,7 @@ function dashEqn(){
 }
 function dashOther(){
   return `<h3 class="font-semibold text-slate-300" style="margin-top:.75rem">🧰 Otros controles</h3>
-  <div class="kgrid">${permVe('pm')?kpi('Preventivos vencidos',pms.filter(pmOver).length,pms.filter(p=>p.status==='PROGRAMADO'&&!pmOver(p)).length+' programados','#ef4444','🗓️',"tab('pm')"):''}${kpi('Por validar',backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION').length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length,'Backlogs y preventivos','#c084fc','🛡️',"tab('sup')")}</div>${dashRel()}${dashEqn()}
+  <div class="kgrid">${permVe('pm')?kpi('Preventivos vencidos',pms.filter(pmOver).length,pms.filter(p=>p.status==='PROGRAMADO'&&!pmOver(p)).length+' programados','#ef4444','🗓️',"tab('pm')"):''}${kpi('Por validar',backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length,'Backlogs y preventivos','#c084fc','🛡️',"tab('sup')")}</div>${dashRel()}${dashEqn()}
   <div class="dgrid3">${permVe('pm')?pmUpcomingHtml():''}${permVe('gr')?grDueHtml()+trDueHtml():''}</div><div class="dgrid2">${dashRep()}${dashValidar()}</div>`;
 }
 

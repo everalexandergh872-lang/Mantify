@@ -72,7 +72,7 @@ function f40Body(K,s,logo){
   K.pad(s.mats||[],10).forEach((m,i)=>K.row([val(i+1,.08,'center'),val(m?m.m:'',.46),val(m?m.c:'',.12,'center'),val(m?m.u:'',.1,'center'),val(m?m.o:'',.24)],4.4));
   K.gap(3);
   // Firmas (antes de las evidencias fotográficas, como en el formato)
-  const ej=s.ejec||{name:s.resp,date:(s.fs||'').slice(0,10)},vb=s.vb||{},rv=s.rev&&s.rev.name?s.rev:{},ok=vb.st==='APROBADO'||(!s.vb&&rv.name);
+  const ej=s.ejec||{name:s.resp,date:(s.fs||'').slice(0,10)},vb=s.vb||{},rv=s.rev&&s.rev.name?s.rev:{},ok=vb.st==='APROBADO'||(!s.vb&&rv.name&&s.src!=='hoja');
   const sv=ok?{name:vb.name||rv.name,pos:vb.pos||rv.pos||'',date:vb.date||rv.date,sig:vb.sig||rv.sig}:{name:vb.name||'',pos:vb.pos||'',date:'',sig:''};
   K.need(48*S);
   const gp={v:'',w:.04,nb:true};
@@ -148,7 +148,7 @@ const esJefe=()=>!!me&&me.role==='supervisor'&&permGrupo()==='jefe';
 const f40Asignado=s=>!!me&&!!s&&!!s.vb&&(s.vb.uid?s.vb.uid===me.uid:nk(s.vb.name)===nk(me.name));
 function f40CanVal(s){
   // sin supervisor asignado: solo el Jefe de Mantenimiento, el planner o el admin pueden dar el V°B°
-  if(me&&isSup()&&s&&!s.vb&&s.status!=='ABIERTA'&&!(s.rev&&s.rev.name))return isAdmin()||(esJefe()&&s.respUid!==me.uid);
+  if(me&&isSup()&&s&&!s.vb&&s.status!=='ABIERTA'&&!(s.rev&&s.rev.name&&s.src!=='hoja'))return isAdmin()||(esJefe()&&s.respUid!==me.uid);
   if(!me||!isSup()||!s||!s.vb||s.vb.st!=='PENDIENTE')return false;if(isAdmin())return true;
   if(s.respUid===me.uid)return false;
   return esJefe()||f40Asignado(s);
@@ -208,7 +208,11 @@ function f40Decide(id,how){
   if(how==='ok'){
     if(!sig.drawn){err('Falta tu firma para dar el V°B°. Regístrala en tu perfil para que se cargue sola.');return}
     const sg=sigData(),vb={...s.vb,st:'APROBADO',name:me.name,uid:me.uid,pos:me.position||(s.vb||{}).pos||'',date:d,sig:sg,note:note_};
-    const rec={...s,vb,rev:{name:me.name,pos:vb.pos,date:d,sig:sg}};put('stops',rec);hide();
+    const rec={...s,vb,rev:{name:me.name,pos:vb.pos,date:d,sig:sg}};put('stops',rec);
+    // el backlog de origen se cierra recién con esta firma
+    const bk=backlogs.find(x=>x.repId===s.id||x.id===s.bkRef);
+    if(bk&&(bk.status==='PENDIENTE_VALIDACION'||bk.status==='COMPLETADO')&&bk.repId===s.id)put('backlogs',{...bk,status:'COMPLETADO',viaRep:false,supName:me.name,supPos:me.position||'',supDate:d,supNotes:note_,supSignature:sg,log:bkLog(bk,'V°B° del reporte '+(s.num||'')+' por '+me.name+' · backlog cerrado')});
+    hide();
     f40Open(rec,'✔ V°B° dado al reporte '+(s.num||'')+'. Envía el PDF aprobado por WhatsApp.');
   }else{
     if(!note_){err('Escribe en Observaciones qué debe corregir el responsable.');return}
