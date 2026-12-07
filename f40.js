@@ -114,9 +114,33 @@ async function f40Open(idOrRec,msg){
   ${msg?`<p class="text-sm text-slate-200 mt-2">${esc(msg)}</p>`:''}
   ${stc?`<p class="text-xs mt-2" style="color:${stc.c}">${stc.l}${v.name?' · '+esc(v.name):''}${v.st==='OBSERVADO'&&v.note?' · '+esc(v.note):''}</p>`:''}
   <div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:text})}</div>
+  ${f40AsigHtml(s,'f40')}
   <div class="grid gap-2 mt-2">
    ${f40CanVal(s)?`<button type="button" onclick="f40Val('${s.id}')" class="btn bg-violet-500/20 text-violet-300">🛡️ Dar V°B° ahora</button>`:''}
    <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`,'30rem');
+}
+
+
+/* ---------- Asignar supervisor para el V°B° (reportes que aún no tienen supervisor asignado o fueron observados) ---------- */
+function f40AsigHtml(s,after){
+  const v=s.vb||{},stc=F40_ST[v.st],sups=f40Sups();
+  if(v.st==='APROBADO')return `<p class="text-xs mt-3" style="color:${stc.c}">${stc.l} · ${esc(v.name||'')}</p>`;
+  const sel=sups.some(u=>u.name===v.name)?v.name:'';
+  return `<div class="dcard mt-3" id="f40a"><p class="text-sm font-semibold text-amber-400">🛡️ V°B° del supervisor</p>
+  ${stc?`<p class="text-xs mt-1" style="color:${stc.c}">${stc.l}${v.name?' · '+esc(v.name):''}${v.st==='OBSERVADO'&&v.note?' · '+esc(v.note):''}</p>`:'<p class="text-xs text-slate-400 mt-1">Este reporte aún no está asignado a ningún supervisor.</p>'}
+  ${sups.length?`<label class="block text-xs text-slate-400 font-semibold mt-2">Supervisor que valida<select id="f40as" class="inp mt-1 font-normal"><option value="">— elegir supervisor —</option>${sups.map(u=>`<option value="${esc(u.name)}" data-uid="${esc(u.uid||'')}" data-pos="${esc(u.position||'')}" ${u.name===sel?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}</option>`).join('')}</select></label>
+  <p id="f40am" class="text-xs text-red-400 hidden mt-1"></p>
+  <button type="button" onclick="f40Asig('${s.id}','${after}')" class="btn bg-violet-500/20 text-violet-300 mt-2">${v.st==='PENDIENTE'?'🔁 Reasignar supervisor':'📨 Enviar a V°B° del supervisor'}</button>`:'<p class="text-xs text-slate-400 mt-2">No hay supervisores disponibles para asignar.</p>'}</div>`;
+}
+function f40Asig(id,after){
+  const s=sps.find(x=>x.id===id),el=$('f40as');if(!s||!el)return;
+  if(!el.value){const m=$('f40am');m.textContent='Elige al supervisor que validará el reporte.';m.classList.remove('hidden');return}
+  const o=el.selectedOptions[0],ov=s.vb||{};
+  const vb={st:'PENDIENTE',name:el.value,uid:o.dataset.uid||'',pos:o.dataset.pos||f40Pos(el.value),date:'',sig:'',note:'',sent:Date.now(),prev:ov.st==='OBSERVADO'?{note:ov.note||'',by:ov.name||'',date:ov.date||''}:(ov.prev||null)};
+  put('stops',{...s,vb,rev:null});
+  try{localStorage.setItem('f40Sup',el.value)}catch(_){}
+  note('✔ Reporte '+(s.num||'')+' enviado a V°B° de '+el.value+'.');
+  if(after&&after.startsWith('bk:'))bkRep(after.slice(3));else f40Open(id)
 }
 
 /* ---------- V°B° del supervisor asignado ---------- */
