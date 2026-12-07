@@ -89,12 +89,12 @@ function putMany(col,list){
   const a=getStore(col);list.forEach(o=>{const i=a.findIndex(x=>x.id===o.id);i>=0?a[i]=o:a.push(o)});lsSet(col,a);render();return Promise.resolve();
 }
 /* ---------- Numeración correlativa automática (BL- backlogs · HP- hojas de parada · RP- reporte de paradas; OT- y PA- son contadores antiguos que ya no se usan) ---------- */
-const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-',pd:'PD-'} /* ot y pa: contadores antiguos, ya no se usan */,loadedCols=new Set();
+const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-'} /* ot y pa: contadores antiguos, ya no se usan */,loadedCols=new Set();
 const numOf=(k,s)=>{const m=new RegExp('^'+NUM[k]+'(\\d+)$').exec(String(s||''));return m?+m[1]:0};
 const fmtNum=(k,n)=>NUM[k]+String(n).padStart(4,'0');
 const bkNo=b=>b?(b.num||b.id):'',pmNo=p=>p?(p.hpNum||'PM-'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
 function numMax(k){let n=0;const f=v=>{n=Math.max(n,numOf(k,v))};
-  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else if(k==='pd')sps.forEach(s=>f(s.ped&&s.ped.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
+  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
   return n}
 // Reserva `cant` números seguidos. Un contador en Firestore (counters/{tipo}) evita que dos equipos tomen el mismo número;
 // sin conexión o sin la regla publicada, continúa desde el mayor número ya registrado.
