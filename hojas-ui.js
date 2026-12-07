@@ -436,8 +436,8 @@ function hpRelevoCard(h,r){
    ${ph.length?`<p class="ilab mt-2">Fotografías del estado actual (${ph.length})</p><div class="hp-ph mt-1">${ph.map(f=>`<img src="${esc(f.data)}" alt="Relevo" onclick="hpPhotoView('${f.id}')" loading="lazy">`).join('')}</div>`:(r.nFotos?`<p class="text-xs text-slate-500 mt-2">${r.nFotos} foto(s) cargándose…</p>`:'')}
    <div class="g2 mt-3">${(()=>{const sg=(m,t)=>`<div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 hp-sig"><p class="text-[11px] text-slate-400 font-semibold">${t}</p>${m?`<img src="${esc(hpSigImg(hpD.firmas,m))}" alt="Firma" class="mt-1"><p class="text-xs mt-1"><b>${esc(m.name)}</b></p><p class="text-[11px] text-slate-400">${hpTs(m.at)}</p>`:'<p class="text-xs text-amber-400 mt-2">⏳ Pendiente</p>'}</div>`;return sg(r.firmaSal,'Supervisor saliente')+sg(r.firmaEnt,'Supervisor entrante')})()}</div></div>`;
 }
-// El técnico solo descarga/envía el PDF cuando la hoja ya fue validada (cerrada) por el supervisor
-const hpCanPdf=h=>!!h&&(hpRole()!=='tecnico'||h.status==='CERRADA');
+// Todos los perfiles descargan y comparten el PDF en cualquier estado de la hoja (el pie de página indica el estado)
+const hpCanPdf=h=>!!h;
 function hpTabCieTec(h){
   const st=h.status,sup=esc(h.supName||'el supervisor');let est;
   if(st==='CERRADA')est=`<p class="text-sm" style="color:#4ade80">✅ <b>Validada y cerrada</b> por ${esc(hpCloseBy(h)||h.cerradaPor||h.supName||'el supervisor')}${h.cerradaAt?' · '+hpTs(h.cerradaAt):''}.</p>`;
@@ -446,7 +446,7 @@ function hpTabCieTec(h){
   else est=`<p class="text-sm text-slate-400">Aún no se culminan los trabajos. Cuando los culmines (apartado Ejecución), la hoja quedará pendiente de validación por <b>${sup}</b>.</p>`;
   const devu=h.devuelta&&st==='EN_EJECUCION'?`<p class="text-xs mt-2" style="color:#fca5a5">↩️ Devuelta por ${esc(h.devuelta.by)}: ${esc(h.devuelta.motivo)}</p>`:'';
   return `<div class="dcard"><p class="font-semibold">🔍 Validación del cierre</p><div class="mt-2">${est}${devu}</div></div>
-  <div class="dcard"><p class="font-semibold">📄 Documento</p>${st==='CERRADA'?`<p class="text-xs text-slate-400">Hoja validada: puedes previsualizar el PDF, descargarlo o enviarlo por WhatsApp.</p><div class="flex gap-1 flex-wrap mt-3">${hpBt('📄 Previsualizar · Descargar · WhatsApp',`hpMakePdf('${h.id}')`,'bg-amber-500 text-slate-950')}</div>`:'<p class="text-xs text-slate-400 mt-1">El PDF estará disponible cuando el supervisor valide y cierre la hoja.</p>'}</div>`;
+  <div class="dcard"><p class="font-semibold">📄 Documento</p><p class="text-xs text-slate-400">Puedes previsualizar el PDF, descargarlo o enviarlo por WhatsApp.${st==='CERRADA'?'':' Saldrá con el estado actual de la hoja.'}</p><div class="flex gap-1 flex-wrap mt-3">${hpBt('📄 Previsualizar · Descargar · WhatsApp',`hpMakePdf('${h.id}')`,'bg-amber-500 text-slate-950')}</div></div>`;
 }
 function hpTabCie(h){
   if(hpRole()==='tecnico')return hpTabCieTec(h);
