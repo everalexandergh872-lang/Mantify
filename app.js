@@ -1550,7 +1550,7 @@ function applyRole(){
 }
 function startApp(){
   hideLogin();applyRole();if(me.uid!=='local')toast('👋 Bienvenido(a), '+String(me.name).split(' ')[0]);
-  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>backlogs=d.map(bkNorm).map(bkGate));listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>{sps=d;backlogs=backlogs.map(bkGate)});listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);
+  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>{bkRaw=d.map(bkNorm);backlogs=bkRaw.map(bkGate)});listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>{sps=d;backlogs=bkRaw.map(bkGate)});listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);
   if(db)unsubs.push(db.collection('users').doc(me.uid).onSnapshot(d=>{if(!d.exists||d.data().active===false){nextLoginMsg='Tu acceso fue desactivado.';logout(true);return}
     const p=d.data();me.name=p.name||me.name;me.position=p.position||'';me.signature=p.signature||'';applyRole()},e=>console.error(e)));
   let lastPend=0;staffListen();permListen();

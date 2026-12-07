@@ -20,6 +20,7 @@ const BK_OPEN=['REGISTRADO','PLANIFICADO','ESPERA_REPUESTOS','ESPERA_SERVICIO','
 const BK_OLD={PENDIENTE:'REGISTRADO',EN_PROCESO:'EN_EJECUCION'}; // estados de la versión anterior
 const PR_OLD={ALTA:'P1',MEDIA:'P2',BAJA:'P3'}; // prioridades de la versión anterior
 const bkNorm=b=>{let o=BK_OLD[b.status]?{...b,status:BK_OLD[b.status]}:b;if(!PR_K.includes(o.criticality))o={...o,criticality:PR_OLD[o.criticality]||'P2'};const t=bkTypeOf(o.workType);if(t!==o.workType)o={...o,workType:t};return o};
+var bkRaw=[]; // backlogs tal como están guardados (sin el filtro de V°B° del reporte)
 // Un backlog cerrado desde una hoja de parada solo queda "Cerrado" cuando el supervisor / jefe / planner firma (V°B°) el reporte; mientras tanto: pendiente de validación
 const bkGate=b=>{if(b.status==='COMPLETADO'&&b.repId&&typeof sps!=='undefined'){const r=sps.find(x=>x.id===b.repId);if(r&&r.src==='hoja'&&!(r.vb&&r.vb.st==='APROBADO'))return {...b,status:'PENDIENTE_VALIDACION',viaRep:true}}return b};
 const bkOpen=b=>BK_OPEN.includes(b.status);

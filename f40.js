@@ -214,7 +214,9 @@ function f40Decide(id,how){
     const rec={...s,vb,rev:{name:me.name,pos:vb.pos,date:d,sig:sg}};put('stops',rec);
     // el backlog de origen se cierra recién con esta firma
     const bk=backlogs.find(x=>x.repId===s.id||x.id===s.bkRef);
-    if(bk&&(bk.status==='PENDIENTE_VALIDACION'||bk.status==='COMPLETADO')&&bk.repId===s.id)put('backlogs',{...bk,status:'COMPLETADO',viaRep:false,supName:me.name,supPos:me.position||'',supDate:d,supNotes:note_,supSignature:sg,log:bkLog(bk,'V°B° del reporte '+(s.num||'')+' por '+me.name+' · backlog cerrado')});
+    const raw=bkRaw.find(x=>bk&&x.id===bk.id)||bk;
+    // si el backlog ya figura cerrado en la base (reportes antiguos) no se vuelve a escribir: solo cambia el estado del reporte
+    if(bk&&raw&&raw.status==='PENDIENTE_VALIDACION'&&bk.repId===s.id)put('backlogs',{...bk,status:'COMPLETADO',viaRep:false,supName:me.name,supPos:me.position||'',supDate:d,supNotes:note_,supSignature:sg,log:bkLog(bk,'V°B° del reporte '+(s.num||'')+' por '+me.name+' · backlog cerrado')});
     hide();
     f40Open(rec,'✔ V°B° dado al reporte '+(s.num||'')+'. Envía el PDF aprobado por WhatsApp.');
   }else{
