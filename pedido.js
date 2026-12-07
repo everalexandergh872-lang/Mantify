@@ -19,7 +19,7 @@ async function pedPdf(s){
   const fecha=fmtD((s.fs||s.fp||'').slice(0,10)||today());
   K.row([lab('Proyecto:',.14),val(s.frente||'',.36),lab('Fecha de requerimiento:',.2),val(fecha,.3)],6);
   K.row([lab('Requerido por:',.14),val(s.resp||'',.36),lab('Área solicitante:',.2),val(p.area||'',.3)],6);
-  K.row([lab('Uso específico:',.14),val((s.cod||e.code||'')+(s.flota?' / '+s.flota:''),.36),lab('Centro de costos:',.2),val(p.cc||'',.3)],6);
+  K.row([lab('Uso específico:',.14),val((s.cod||e.code||'')+(s.flota?' / '+s.flota:'')+((e.brand||e.model)?' · '+((e.brand||'')+' '+(e.model||'')).trim():''),.36),lab('Centro de costos:',.2),val(s.cod||e.code||p.cc||'',.3)],6);
   const cells=[lab('Prioridad:',.12)];
   PED_PRIO.forEach((o,i)=>{cells.push({v:o[0],w:.13,al:'center',sz:6.6},{v:i===pr?'X':'',w:.04,fill:o[1],b:true,al:'center',sz:8.5})});
   cells.push({v:'N° REQ.:',w:.1,lab:true,al:'center',fc:[200,0,0]},{v:p.num||'',w:.1,al:'center',b:true,fc:[200,0,0],sz:8.5});

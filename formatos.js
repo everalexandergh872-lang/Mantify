@@ -352,7 +352,7 @@ function openRegDia(id,mode,fid,old,e0,lastS){
    ${q(17,'MATERIALES Y/O REPUESTOS EMPLEADOS EN LA INTERVENCIÓN · PEDIDO SGIF-FOR-MTTO-03',`<div id="rw-rdmat"></div>
      <datalist id="dl-mat">${[...pedCat().values()].map(x=>`<option value="${esc(x.m)}">`).join('')}</datalist><datalist id="dl-um">${['PZA','UND','GLN','LT','KG','M','JGO','CJA','PAR','SERV'].map(x=>`<option value="${x}">`).join('')}</datalist>
      <div class="g3" style="margin-top:.6rem"><label class="block text-xs text-slate-400 font-semibold">Área solicitante<select class="inp mt-1 font-normal" name="pedArea">${['','MANTENIMIENTO','OPERACIONES','LOGÍSTICA','SEGURIDAD'].map(o=>`<option ${o===((s.ped||{}).area||'MANTENIMIENTO')?'selected':''}>${o}</option>`).join('')}</select></label>
-      <label class="block text-xs text-slate-400 font-semibold">Centro de costos<input class="inp mt-1 font-normal" name="pedCC" maxlength="40" value="${esc((s.ped||{}).cc||'')}" placeholder="Ej. 1204-MTTO"></label>
+      <label class="block text-xs text-slate-400 font-semibold">Centro de costos (equipo)<input class="inp mt-1 font-normal" readonly tabindex="-1" value="${esc(s.cod||(e0&&e0.code)||'Equipo de este reporte')}"></label>
       <label class="block text-xs text-slate-400 font-semibold">Prioridad del pedido<select class="inp mt-1 font-normal" name="pedPrio">${PED_PRIO.map((o,i)=>`<option value="${i}" ${String(i)===String((s.ped||{}).prio??PED_PRIO_DEF(s))?'selected':''}>${o[0]}</option>`).join('')}</select></label></div>
      <p class="text-xs text-slate-400">Con estos datos se genera el pedido de materiales / repuestos (MTTO-03) desde el reporte guardado.</p>`)}
    ${q(18,'FIRMAS · ELABORADO POR Y V°B°',`<div class="g2"><div class="space-y-2"><p class="text-xs font-bold text-slate-300">ELABORADO POR: RESPONSABLE DE LA INTERVENCIÓN</p>
@@ -466,7 +466,7 @@ async function saveRegDia(ev,id,mode){
   // cualquier cambio vuelve a pedir el V°B° (la firma del supervisor anterior ya no vale)
   const vb={st:'PENDIENTE',name:f.vbSup,uid:so.dataset.uid||'',pos:so.dataset.pos||f40Pos(f.vbSup),date:'',sig:'',note:'',sent:Date.now(),prev:ov.st==='OBSERVADO'?{note:ov.note||'',by:ov.name||'',date:ov.date||''}:(ov.prev||null)};
   const rec={...old,id:id||'ST-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),ts:old.ts||Date.now(),fleetId:e.id,flota:stFleetTxt(e),cod:e.code,
-    ped:{...(old.ped||{}),area:f.pedArea||'',cc:(f.pedCC||'').trim(),prio:Number(f.pedPrio)||0},
+    ped:{...(old.ped||{}),area:f.pedArea||'',cc:e.code||'',prio:Number(f.pedPrio)||0},
     tipo:f.tipo,motivo:f.motivo,motOtro:(f.motOtro||'').trim(),sistema,sistemas,sisOtro,desc,tareas:tareas0.map(x=>({d:x.d,tec:resp,hh:''})),mats,resp,respUid:old.respUid||me.uid,frente:up(f.frente),lugar:up(f.lugar),
     hp,hs,fp,fs,t,tEf,tDem:Math.max(0,Math.round((t-tEf)*100)/100),rdem:f.rdem,rpar:f.rpar,obs,pend:obs===(old.obs||'')?(old.pend||[]):[],
     status:'CERRADA',src:old.src||'app',fmt:'RD',f40:true,estFin:old.estFin||'OPERATIVO',ejec:{name:resp,pos:(f.respPos||'').trim(),date:fs.slice(0,10),sig:sigData()},vb,rev:null,conFotos:fotOn,fotos,photos:fotos.map(p=>p.src)};
