@@ -63,7 +63,8 @@ function f40Body(K,s,logo){
   K.pad(tar,12).forEach((d,i)=>K.row([val(i+1,.08,'center'),val(d||'',.92)],4.4));
   K.gap(2);
   bar(['OBSERVACIONES GENERALES',1]);
-  K.row([{...val(s.obs||'',1),top:1}],13);
+  const obsT=s.obs||(s.pend&&s.pend.length?s.pend.map(r=>r.d).filter(Boolean).join('\n'):'');
+  K.row([{...val(obsT,1),top:1}],13);
   K.gap(2);
   bar(['MATERIALES Y/O REPUESTOS EMPLEADOS EN LA INTERVENCIÓN',1]);
   const hd=(v,w)=>({v,w,fill:N,fc:W,b:true,al:'center'});

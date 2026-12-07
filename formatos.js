@@ -681,7 +681,7 @@ function makePdf(id){makePdfBk(id)}
 /* PDF: REPORTE DE MANTENIMIENTO (F-MT-25) */
 function makePdfRpt(id){
   const s=sps.find(x=>x.id===id);if(!s)return;if(s.status==='ABIERTA'){note('La parada sigue abierta. Ciérrala para generar el reporte de mantenimiento.');return}
-  if(s.fmt==='RD'){f40Open(s.id);return} // registro de intervención: formato SGIF-FOR-MTTO-40
+  f40Open(s.id);return; // TODOS los reportes de mantenimiento salen con el formato SGIF-FOR-MTTO-40 (cajetín, logo, código y versión)
   const K=pdfKit();if(!K)return;const e=fleet.find(x=>x.id===s.fleetId)||{code:s.cod,category:s.flota},{lab,val,chk}=K,b=backlogs.find(x=>x.id===s.bkRef);
   const sys=s.sistemas||(s.sistema?[s.sistema]:[]),cs=s.causas||[],pr=s.pruebas||[],dH=s.hs!==''&&s.hp!==''&&s.hs!=null?Math.round((Number(s.hs)-Number(s.hp))*100)/100:'';
   K.title(s.fmt==='RD'?'REGISTRO DE INTERVENCIÓN DIARIA':'REPORTE DE MANTENIMIENTO',s.num||'');
