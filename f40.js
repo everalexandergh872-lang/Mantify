@@ -114,7 +114,6 @@ async function f40Open(idOrRec,msg){
   ${msg?`<p class="text-sm text-slate-200 mt-2">${esc(msg)}</p>`:''}
   ${stc?`<p class="text-xs mt-2" style="color:${stc.c}">${stc.l}${v.name?' · '+esc(v.name):''}${v.st==='OBSERVADO'&&v.note?' · '+esc(v.note):''}</p>`:''}
   <div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:text})}</div>
-  ${f40AsigHtml(s,'f40')}
   <div class="grid gap-2 mt-2">
    ${f40CanVal(s)?`<button type="button" onclick="f40Val('${s.id}')" class="btn bg-violet-500/20 text-violet-300">🛡️ Dar V°B° ahora</button>`:''}
    <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`,'30rem');
