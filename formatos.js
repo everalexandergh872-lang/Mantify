@@ -255,7 +255,11 @@ function openStop(id,mode,fid,bkId){
      ${stList('dl-res',pickNames())}<p id="st-err" class="text-xs text-red-400 hidden"></p>${btns('hide()','Iniciar parada','bg-red-500')}</form>`,'38rem');
     return;
   }
-  if(!b){openRegDia(id,mode,fid,old,e0,lastS);return}
+  // TODOS los reportes (con o sin backlog) se llenan con el mismo formulario SGIF-FOR-MTTO-40
+  rdBk=b?b.id:'';
+  {const o2={...old};
+   if(b&&!old.bkRef){o2.bkRef=b.id;o2.comp=o2.comp||b.component;o2.sint=o2.sint||b.sintoma||b.description||'';if(!o2.sistemas&&FX_BK2SIS[b.system])o2.sistemas=[FX_BK2SIS[b.system]];o2.motivo=old.motivo||'BACKLOG';o2.tipo=old.tipo||'PLANIFICADA';o2.frente=o2.frente||String(b.proyecto||'').toUpperCase();o2.lugar=o2.lugar||String(b.lugarInsp||b.ubic||'').toUpperCase()}
+   openRegDia(id,mode,fid,o2,e0,lastS);return}
   // valores por defecto: del reporte existente, del backlog o de la parada abierta
   const s={tipo:'PLANIFICADA',motivo:'MCI',rdem:'MANTENIMIENTO',rpar:'MANTENIMIENTO',turno:'DÍA',...old};
   if(!id&&!b)s.tipo='NO PLANIFICADA';
@@ -307,6 +311,7 @@ const F40_DEM=['CAMABAJA','LOGÍSTICA','MANTENIMIENTO','OTRO'];
 // supervisores / jefes que pueden dar el V°B° del reporte
 const f40Sups=()=>pickList().filter(u=>u.role==='supervisor');
 const f40Pos=name=>{const k=nk(name);if(!k)return '';const u=techList().find(x=>nk(x.name)===k)||(isAdmin()?usersList.find(x=>nk(x.name)===k):null);return (u&&u.position)||(me&&nk(me.name)===k?me.position||'':'')};
+let rdBk='';
 function openRegDia(id,mode,fid,old,e0,lastS){
   const now=stNow(),ro=(me&&me.role==='tecnico')?' readonly':'',s={tipo:'NO PLANIFICADA',motivo:'MCI',rdem:'MANTENIMIENTO',rpar:'MANTENIMIENTO',...old};
   const eqs=fleetIn('st',fid),fl=[...new Set(eqs.map(stFleetTxt))].sort((a,c)=>a.localeCompare(c,'es')),f0=e0?stFleetTxt(e0):'';
@@ -463,6 +468,14 @@ async function saveRegDia(ev,id,mode){
   else if(rec.motivo==='ENGRASE'&&old.grLogId)extra=await rdEngUpdate(rec,old);
   try{localStorage.setItem('f40Sup',f.vbSup)}catch(_){}
   put('stops',rec);if(hs>(Number(e.hours)||0))put('fleet',{...e,hours:hs});
+  // reporte de un backlog abierto: el backlog queda pendiente de validación hasta el V°B° del reporte
+  const bkL=backlogs.find(x=>x.id===(rec.bkRef||rdBk));
+  if(bkL&&bkOpen(bkL)){
+    put('backlogs',{...bkL,repId:rec.id,repNum:rec.num,closeDate:fs.slice(0,10),closeTech:resp,closeHours:hs,downtimeH:t,closeNotes:rec.desc,closeSignature:rec.ejec.sig,photosAfter:[],
+      status:'PENDIENTE_VALIDACION',viaRep:true,supName:'',supDate:'',supNotes:'',supSignature:'',log:bkLog(bkL,'Backlog cerrado con el reporte '+rec.num+' por '+resp+' · pendiente del V°B° del supervisor '+f.vbSup)});
+    extra=' El backlog '+bkNo(bkL)+' queda pendiente de validación del reporte.'+extra;
+    if(!rec.bkRef){rec.bkRef=bkL.id;put('stops',rec)}
+  }
   repDate=fp.slice(0,10);hide();
   if(cur==='rep'||cur==='back'||cur==='dash')render();
   // al terminar: PDF del formato SGIF-FOR-MTTO-40 listo para enviar por WhatsApp
