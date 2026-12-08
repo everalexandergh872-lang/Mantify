@@ -656,7 +656,7 @@ html.light #hpd .igrid>div{border-color:#e2e8f0}
 /* ---------- Estatus de equipos ---------- */
 .es-tabs{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.25rem}.es-tabs .btn{white-space:nowrap}
 .es-bar .btn{white-space:nowrap}
-.es-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem;margin:.6rem 0 .35rem;text-align:center}
+.es-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem;margin:.6rem 0 .35rem;text-align:center}
 .es-kpis b{display:block;color:#fff;font-size:1.5rem;border-radius:.5rem;padding:.35rem 0}.es-kpis span{display:block;font-size:10px;font-weight:700;margin-top:.2rem;overflow-wrap:anywhere}.es-kpis small{display:block;font-size:10px;color:#94a3b8}
 .es-filters{display:grid;gap:.5rem;grid-template-columns:1fr;margin-top:.6rem}@media(min-width:700px){.es-filters{grid-template-columns:1fr 1fr 1fr}}
 .es-group,.es-card{border:1px solid #334155;border-radius:.75rem;overflow:hidden;margin-top:.75rem}
@@ -664,7 +664,7 @@ html.light #hpd .igrid>div{border-color:#e2e8f0}
 .es-row{display:grid;gap:.4rem;padding:.6rem .6rem;border-top:1px solid #334155;grid-template-columns:1fr 5.5rem;grid-template-areas:"code code" "chips chips" "mot hrs" "loc loc"}
 .es-row.es-bad{box-shadow:inset 4px 0 0 #ef4444;background:rgba(239,68,68,.08)}
 .es-code{grid-area:code;display:flex;gap:.5rem;align-items:baseline;flex-wrap:wrap;min-width:0}.es-code small{font-size:11px;color:#94a3b8}
-.es-chips{grid-area:chips;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem}
+.es-chips{grid-area:chips;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem}
 .es-chips button{border:1px solid var(--c);border-radius:.5rem;font-size:10px;font-weight:700;min-height:40px;padding:0 .15rem}.es-chips button.on{background:var(--c);color:#fff}
 .es-hrs{grid-area:hrs}.es-mot{grid-area:mot}.es-loc{grid-area:loc}.es-row .inp{min-width:0;padding:.4rem .5rem}.es-row .inp:disabled{opacity:.4}
 @media(min-width:1100px){.es-row{grid-template-columns:9rem 22rem 5rem 1fr 9rem;grid-template-areas:"code chips hrs mot loc";align-items:center}.es-code{display:block}.es-code small{display:block}}

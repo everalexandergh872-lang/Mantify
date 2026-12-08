@@ -32,16 +32,16 @@ const ESXL=(()=>{
     ws.autoFilter={from:{row:6,column:1},to:{row:Math.max(6,r-1),column:7}};page(ws,'6:6',true);
 
     const s=wb.addWorksheet('Resumen');
-    [30,13,13,13,13,10,13,13].forEach((w,i)=>s.getColumn(i+1).width=w);
-    title(s,'ESTATUS DE EQUIPOS · '+report.fecha.split('-').reverse().join('/'),8);
+    [30,13,13,13,10,13,13].forEach((w,i)=>s.getColumn(i+1).width=w);
+    title(s,'ESTATUS DE EQUIPOS · '+report.fecha.split('-').reverse().join('/'),7);
     header(s,3,['Indicador','Equipos','% del total']);
-    [['TOTAL',k.total],['OPERATIVOS',k.op],['STAND BY',k.sb],['INOPERATIVOS',k.inop],['CON PARO',k.paro]].forEach(([l,n],i)=>{row(s,4+i,[l,n,k.total?n/k.total:0]);s.getCell(4+i,3).numFmt='0.0%'});
-    row(s,9,['Disponibilidad (operativos + stand by)',k.disp/100]);s.getCell('B9').numFmt='0.0%';
-    row(s,10,['Horas inoperativas del día',k.hrs]);
-    header(s,12,['Categoría','Operativo','Stand By','Inoperativo','Con paro','Total','Hrs Inop.','% Disponib.']);
-    let n=13;
-    groups.forEach(g=>{row(s,n,[g.cat.nombre,g.k.op,g.k.sb,g.k.inop,g.k.paro,g.k.total,g.k.hrs,g.k.disp/100]);s.getCell(n,1).fill=solid(argb(g.cat.color));s.getCell(n,1).font={bold:true,color:{argb:W}};s.getCell(n,8).numFmt='0.0%';n++});
-    row(s,n,['TOTAL',k.op,k.sb,k.inop,k.paro,k.total,k.hrs,k.disp/100]);s.getRow(n).font={bold:true};s.getCell(n,8).numFmt='0.0%';
+    [['TOTAL',k.total],['OPERATIVOS',k.op],['STAND BY',k.sb],['INOPERATIVOS',k.inop]].forEach(([l,n],i)=>{row(s,4+i,[l,n,k.total?n/k.total:0]);s.getCell(4+i,3).numFmt='0.0%'});
+    row(s,8,['Disponibilidad (operativos + stand by)',k.disp/100]);s.getCell('B8').numFmt='0.0%';
+    row(s,9,['Horas inoperativas del día',k.hrs]);
+    header(s,11,['Categoría','Operativo','Stand By','Inoperativo','Total','Hrs Inop.','% Disponib.']);
+    let n=12;
+    groups.forEach(g=>{row(s,n,[g.cat.nombre,g.k.op,g.k.sb,g.k.inop,g.k.total,g.k.hrs,g.k.disp/100]);s.getCell(n,1).fill=solid(argb(g.cat.color));s.getCell(n,1).font={bold:true,color:{argb:W}};s.getCell(n,7).numFmt='0.0%';n++});
+    row(s,n,['TOTAL',k.op,k.sb,k.inop,k.total,k.hrs,k.disp/100]);s.getRow(n).font={bold:true};s.getCell(n,7).numFmt='0.0%';
     page(s,undefined,false);
     return wb;
   }
@@ -56,8 +56,8 @@ const ESXL=(()=>{
     header(ws,6,t.head);ws.getRow(6).height=30;
     t.rows.forEach((x,j)=>{
       const r=7+j;
-      row(ws,r,[date(x.fecha),x.k.total,x.k.op,x.k.sb,x.k.inop,x.k.paro,x.k.hrs,x.k.disp/100,...t.cats.map(c=>x.porCat[c]==null?null:x.porCat[c]/100),x.obs,x.usuario]);
-      ws.getCell(r,1).numFmt='dd/mm/yyyy';for(let c=8;c<=8+t.cats.length;c++)ws.getCell(r,c).numFmt='0.0%';
+      row(ws,r,[date(x.fecha),x.k.total,x.k.op,x.k.sb,x.k.inop,x.k.hrs,x.k.disp/100,...t.cats.map(c=>x.porCat[c]==null?null:x.porCat[c]/100),x.obs,x.usuario]);
+      ws.getCell(r,1).numFmt='dd/mm/yyyy';for(let c=7;c<=7+t.cats.length;c++)ws.getCell(r,c).numFmt='0.0%';
     });
     page(ws,'6:6',true);
     return wb;

@@ -14,9 +14,9 @@ const esFd=f=>fmtD(f);
 /* ---------- Datos ---------- */
 function esStart(){
   if(esOn||!me)return;esOn=true;
-  if(esLocal()){esReps=lsGet('es_reportes').filter(ES.safeReport);esCfgDoc=lsGet('es_config')[0]||null;esAud=lsGet('es_auditoria').filter(safeDoc);return}
+  if(esLocal()){esReps=lsGet('es_reportes').map(ES.upgrade).filter(ES.safeReport);esCfgDoc=lsGet('es_config')[0]||null;esAud=lsGet('es_auditoria').filter(safeDoc);return}
   const fail=e=>{console.error(e);esErr=e.code==='permission-denied'?'Falta publicar las reglas nuevas de Firestore (firestore.rules) en la consola de Firebase.':'No se pudieron cargar los datos ('+(e.code||e.message)+').';esRefresh()};
-  esUnsubs.push(db.collection('es_reportes').orderBy('fecha','desc').limit(esLim).onSnapshot(s=>{esErr='';esReps=s.docs.map(d=>d.data()).filter(ES.safeReport);esRefresh()},fail));
+  esUnsubs.push(db.collection('es_reportes').orderBy('fecha','desc').limit(esLim).onSnapshot(s=>{esErr='';esReps=s.docs.map(d=>ES.upgrade(d.data())).filter(ES.safeReport);esRefresh()},fail));
   esUnsubs.push(db.collection('es_config').doc('general').onSnapshot(d=>{esCfgDoc=d.exists?d.data():null;esRefresh()},fail));
 }
 function esAudStart(){
@@ -56,7 +56,8 @@ async function esTransition(fecha,fn){
   const ref=db.collection('es_reportes').doc(fecha);
   await db.runTransaction(async t=>{
     const s=await t.get(ref);if(!s.exists)throw new Error('El reporte ya no existe.');
-    const out=fn(s.data());
+    const raw=s.data(),out=fn(ES.upgrade(raw));
+    if(raw.estado==='CERRADO')out.report.items=raw.items; // reabrir: las reglas exigen no tocar lo capturado
     t.set(ref,clean(out.report));if(out.audit)t.set(db.collection('es_auditoria').doc(out.audit.id),clean(out.audit));
   });
 }
@@ -71,7 +72,7 @@ async function esNew(){
   try{
     // la lista en pantalla es parcial: se consulta el último cierre anterior a la fecha
     let reps=esReps;
-    if(!esLocal()&&!ES.lastClosed(reps,f)){const q=await db.collection('es_reportes').where('fecha','<',f).orderBy('fecha','desc').limit(30).get();reps=reps.concat(q.docs.map(d=>d.data()).filter(ES.safeReport))}
+    if(!esLocal()&&!ES.lastClosed(reps,f)){const q=await db.collection('es_reportes').where('fecha','<',f).orderBy('fecha','desc').limit(30).get();reps=reps.concat(q.docs.map(d=>ES.upgrade(d.data())).filter(ES.safeReport))}
     const r=ES.buildDraft({fecha:f,fleet,reports:reps,cfg:esCfg(),user:me});
     if(!await esCreate(r))return abrir();
     toast(r.base?'Borrador creado a partir del cierre del '+esFd(r.base):'Borrador creado: todos los equipos como OPERATIVO');
@@ -100,7 +101,7 @@ function esClose(){
   if(err.length){esShowErr(err);return}
   const k=ES.kpis(ES.itemsOf(r)),L=esVbList();
   const yo=L.find(u=>u.uid===me.uid&&u.sig);
-  show(`<h3 class="font-bold mb-2">🔒 Cerrar el ${esFd(r.fecha)}</h3><p class="text-xs text-slate-400 mb-3">${k.total} equipos · ${k.op} operativos · ${k.sb} stand by · ${k.inop} inoperativos · ${k.paro} con paro · disponibilidad ${k.disp.toFixed(1)}%. Después de cerrar no se podrá editar.</p>
+  show(`<h3 class="font-bold mb-2">🔒 Cerrar el ${esFd(r.fecha)}</h3><p class="text-xs text-slate-400 mb-3">${k.total} equipos · ${k.op} operativos · ${k.sb} stand by · ${k.inop} inoperativos · disponibilidad ${k.disp.toFixed(1)}%. Después de cerrar no se podrá editar.</p>
   <label class="block text-xs text-slate-400 font-semibold">V°B° Supervisor / Jefe de área
   <select id="es-vb" class="inp mt-1 font-normal" onchange="esVbPaint()"><option value="">Sin firma digital (cajetín en blanco)</option>${L.map(u=>`<option value="${esc(u.uid)}" ${u.sig?'':'disabled'} ${yo&&u.uid===yo.uid?'selected':''}>${esc(u.name)}${u.position?' · '+esc(u.position):''}${u.sig?'':' (sin firma registrada)'}</option>`).join('')}</select></label>
   <div id="es-vbbox" class="mt-2"></div>
@@ -266,7 +267,7 @@ function renderEs(){
 }
 const esChip=s=>`<span class="es-pill" style="--c:#${ES.COLOR[s]}">${s}</span>`;
 function esKpiHtml(k){
-  return `<div class="es-kpis">${[['TOTAL',k.total,'TOTAL'],['OPERATIVOS',k.op,'OPERATIVO'],['INOPERATIVOS',k.inop,'INOPERATIVO'],['CON PARO',k.paro,'CON PARO'],['STAND BY',k.sb,'STAND BY']].map(([l,n,c])=>`<div><b style="background:#${ES.COLOR[c]}">${n}</b><span style="color:#${c==='TOTAL'?'94a3b8':ES.COLOR[c]}">${l}</span><small>${ES.pct(n,k.total)}</small></div>`).join('')}</div>
+  return `<div class="es-kpis">${[['TOTAL',k.total,'TOTAL'],['OPERATIVOS',k.op,'OPERATIVO'],['INOPERATIVOS',k.inop,'INOPERATIVO'],['STAND BY',k.sb,'STAND BY']].map(([l,n,c])=>`<div><b style="background:#${ES.COLOR[c]}">${n}</b><span style="color:#${c==='TOTAL'?'94a3b8':ES.COLOR[c]}">${l}</span><small>${ES.pct(n,k.total)}</small></div>`).join('')}</div>
   <p class="text-sm text-center font-semibold">Disponibilidad ${k.disp.toFixed(1)}% · Horas inoperativas ${k.hrs.toFixed(1)} h</p>`;
 }
 function esViewRep(el){
@@ -293,7 +294,7 @@ function esViewRep(el){
     <select class="inp" onchange="esF.st=this.value;esPaint()"><option value="">Todos los estados</option>${ES.ESTADOS.map(s=>`<option ${esF.st===s?'selected':''}>${s}</option>`).join('')}<option value="ERR" ${esF.st==='ERR'?'selected':''}>⚠️ Con datos faltantes</option></select></div>`:''}
   <div id="es-list"></div>
   <div class="dcard"><label class="block text-xs text-slate-400 font-semibold">Observaciones del día${open?`<textarea class="inp mt-1 font-normal" rows="2" maxlength="1000" onchange="esSaveObs(this.value)">${esc(r.observaciones)}</textarea>`:`<p class="text-sm font-normal text-slate-300 mt-1">${esc(r.observaciones||'-')}</p>`}</label></div>
-  ${aud.length?`<div class="dcard"><p class="font-semibold mb-1">🧾 Auditoría</p>${aud.map(a=>`<p class="text-xs mt-1"><b>${esc(a.accion)}</b> · ${esc(a.por)} · ${new Date(a.en).toLocaleString('es-PE')}${a.motivo?' · '+esc(a.motivo):''}</p>${(a.cambios||[]).map(c=>`<p class="text-xs text-slate-400">${esc(c.codigo)} ${esc(c.tipo)} ${esc(c.detalle)}</p>`).join('')}`).join('')}</div>`:''}`;
+  ${aud.length?`<div class="dcard"><p class="font-semibold mb-1">🧾 Auditoría</p>${aud.map(a=>`<p class="text-xs mt-1"><b>${esc(a.accion)}</b> · ${esc(a.por)} · ${new Date(a.en).toLocaleString('es-PE')}${a.motivo?' · '+esc(a.motivo):''}</p>${(a.cambios||[]).map(c=>`<p class="text-xs text-slate-400">${esc(c.codigo)} ${esc(c.tipo)} ${esc(String(c.detalle).replaceAll('CON PARO','INOPERATIVO'))}</p>`).join('')}`).join('')}</div>`:''}`;
   esPaint();
 }
 function esKpiPaint(){const r=esRep(),e=$('es-kpi');if(r&&e)e.innerHTML=esKpiHtml(ES.kpis(ES.itemsOf(r)))}
@@ -312,7 +313,7 @@ function esPaint(){
 }
 function esPreview(groups){
   const max=Math.max(1,...groups.map(g=>g.k.total));
-  return `<div class="dcard"><p class="font-semibold mb-2">Estado por categoría</p>${groups.map(g=>`<div class="es-chart"><span>${esc(g.cat.nombre)}</span><div>${[['op','OPERATIVO'],['sb','STAND BY'],['inop','INOPERATIVO'],['paro','CON PARO']].map(([f,s])=>g.k[f]?`<i title="${s}: ${g.k[f]}" style="width:${g.k[f]/max*100}%;background:#${ES.COLOR[s]}">${g.k[f]}</i>`:'').join('')}</div></div>`).join('')}</div>
+  return `<div class="dcard"><p class="font-semibold mb-2">Estado por categoría</p>${groups.map(g=>`<div class="es-chart"><span>${esc(g.cat.nombre)}</span><div>${[['op','OPERATIVO'],['sb','STAND BY'],['inop','INOPERATIVO']].map(([f,s])=>g.k[f]?`<i title="${s}: ${g.k[f]}" style="width:${g.k[f]/max*100}%;background:#${ES.COLOR[s]}">${g.k[f]}</i>`:'').join('')}</div></div>`).join('')}</div>
   <div class="es-cards">${groups.map(g=>`<div class="es-card"><h3 style="background:#${esc(g.cat.color)}">${esc(g.cat.nombre)}<span>${ES.catSummary(g.k)}</span></h3><div style="overflow-x:auto"><table class="es-t"><tr><th>Equipo</th><th>Código</th><th>Estado</th><th>Hrs inop.</th><th>Motivo</th><th>Ubicación</th></tr>${g.items.map(i=>`<tr><td>${esc(i.equipo)}</td><td><b>${esc(i.codigo)}</b></td><td>${esChip(i.estado)}</td><td>${ES.isDown(i.estado)?esc(i.hrs):'-'}</td><td>${esc(i.motivo||'-')}</td><td>${esc(i.ubicacion||'-')}</td></tr>`).join('')}</table></div></div>`).join('')}</div>`;
 }
 function esTrend(list){
@@ -328,14 +329,14 @@ function esViewHist(el){
   el.innerHTML=`${esRange()}<div class="flex gap-2 flex-wrap mt-2"><button type="button" class="btn bg-slate-700" onclick="esXlsx('hist')">📊 Exportar historial</button>${ES.isJefe(me)?`<button type="button" class="btn bg-slate-700" onclick="esImportOpen('hist')">📥 Importar días anteriores</button>`:''}</div>
   <div class="kgrid mt-2">${kpi('Días registrados',s.dias,'cierres','#60a5fa','📅')}${kpi('Disponibilidad promedio',s.dispProm.toFixed(1)+'%','mínima '+s.dispMin.toFixed(1)+'%','#34d399','📈')}${kpi('Horas inoperativas',s.hrs,'total del rango','#f87171','⏱️')}${kpi('Inoperativos',s.inopProm,'promedio de equipos por día','#f59e0b','🚜')}</div>
   <div class="dcard"><p class="font-semibold mb-1">Disponibilidad (últimos 30 cierres)</p>${esTrend(l)}</div>
-  <div class="dcard" style="overflow-x:auto">${l.length?`<table class="es-t"><tr><th>Fecha</th><th>Total</th><th>Operat.</th><th>Stand by</th><th>Inop.</th><th>Con paro</th><th>Hrs inop.</th><th>% Disp.</th><th>Observaciones</th><th>Cerró</th><th></th></tr>${[...l].reverse().map(r=>{const k=ES.resumen(r);return `<tr><td><button type="button" class="lnk font-semibold" onclick="esOpen('${r.fecha}')">${esFd(r.fecha)}</button></td><td>${k.total}</td><td>${k.op}</td><td>${k.sb}</td><td>${k.inop}</td><td>${k.paro}</td><td>${k.hrs}</td><td><b>${k.disp.toFixed(1)}%</b></td><td>${esc(r.observaciones||'')}</td><td>${esc(r.cerradoPor||'')}</td><td>${r.soloResumen?'<small>solo resumen</small>':`<button type="button" class="btn bg-slate-700 !py-1" onclick="esPdf('${r.fecha}')">📄</button>`}</td></tr>`}).join('')}</table>`:dEmpty('No hay días cerrados en ese rango.')}</div>`;
+  <div class="dcard" style="overflow-x:auto">${l.length?`<table class="es-t"><tr><th>Fecha</th><th>Total</th><th>Operat.</th><th>Stand by</th><th>Inop.</th><th>Hrs inop.</th><th>% Disp.</th><th>Observaciones</th><th>Cerró</th><th></th></tr>${[...l].reverse().map(r=>{const k=ES.resumen(r);return `<tr><td><button type="button" class="lnk font-semibold" onclick="esOpen('${r.fecha}')">${esFd(r.fecha)}</button></td><td>${k.total}</td><td>${k.op}</td><td>${k.sb}</td><td>${k.inop}</td><td>${k.hrs}</td><td><b>${k.disp.toFixed(1)}%</b></td><td>${esc(r.observaciones||'')}</td><td>${esc(r.cerradoPor||'')}</td><td>${r.soloResumen?'<small>solo resumen</small>':`<button type="button" class="btn bg-slate-700 !py-1" onclick="esPdf('${r.fecha}')">📄</button>`}</td></tr>`}).join('')}</table>`:dEmpty('No hay días cerrados en ese rango.')}</div>`;
 }
 function esViewEq(el){
   const l=ES.closed(esReps,esH.desde,esH.hasta).filter(r=>!r.soloResumen),codes=[...new Set(l.flatMap(r=>ES.itemsOf(r).map(i=>i.codigo)))].sort();
   if(!codes.includes(esEq))esEq=codes[0]||'';
   const t=ES.timeline(l,esEq);
   el.innerHTML=`${esRange()}${codes.length?`<select class="inp mt-2" style="max-width:16rem" onchange="esEq=this.value;renderEs()">${codes.map(c=>`<option ${c===esEq?'selected':''}>${esc(c)}</option>`).join('')}</select>
-  <div class="kgrid mt-2">${kpi('Días registrados',t.dias.length,'en cierres','#60a5fa','📅')}${kpi('Días inoperativo',t.diasInop,'inoperativo o con paro','#f87171','🛑')}${kpi('Horas inoperativas',t.hrs,'acumuladas','#f59e0b','⏱️')}${kpi('Stand by',t.porEstado['STAND BY'],'días','#fb923c','⏸️')}</div>
+  <div class="kgrid mt-2">${kpi('Días registrados',t.dias.length,'en cierres','#60a5fa','📅')}${kpi('Días inoperativo',t.diasInop,'días','#f87171','🛑')}${kpi('Horas inoperativas',t.hrs,'acumuladas','#f59e0b','⏱️')}${kpi('Stand by',t.porEstado['STAND BY'],'días','#fb923c','⏸️')}</div>
   <div class="dcard"><p class="font-semibold mb-2">Línea de tiempo</p><div class="es-tl">${t.dias.map(d=>`<button type="button" style="background:#${ES.COLOR[d.estado]}" title="${esFd(d.fecha)}: ${d.estado}${d.motivo?' · '+esc(d.motivo):''}" aria-label="${esFd(d.fecha)} ${d.estado}" onclick="esOpen('${d.fecha}')"></button>`).join('')}</div></div>
   <div class="dcard"><p class="font-semibold mb-1">Motivos más frecuentes</p>${t.motivos.slice(0,10).map(m=>`<p class="text-sm">${m.n}× ${esc(m.motivo)}</p>`).join('')||dEmpty('Sin paradas registradas.')}</div>
   <div class="dcard" style="overflow-x:auto"><table class="es-t"><tr><th>Fecha</th><th>Estado</th><th>Hrs inop.</th><th>Motivo</th><th>Ubicación</th></tr>${[...t.dias].reverse().map(d=>`<tr><td>${esFd(d.fecha)}</td><td>${esChip(d.estado)}</td><td>${d.hrs}</td><td>${esc(d.motivo||'-')}</td><td>${esc(d.ubicacion||'-')}</td></tr>`).join('')}</table></div>`:dEmpty('Todavía no hay días cerrados con detalle.')}`;
@@ -348,7 +349,7 @@ function esViewCmp(el){
   const S=k=>`<select class="inp" style="max-width:11rem" onchange="esCmp.${k}=this.value;renderEs()">${[...l].reverse().map(r=>`<option value="${r.fecha}" ${r.fecha===esCmp[k]?'selected':''}>${esFd(r.fecha)}</option>`).join('')}</select>`;
   const val=i=>i?`${esChip(i.estado)} ${ES.isDown(i.estado)?esc(i.hrs)+' h · ':''}${esc(i.motivo||'')} <small class="text-slate-400">${esc(i.ubicacion||'')}</small>`:'—';
   el.innerHTML=`<div class="flex gap-2 items-center flex-wrap">${S('a')} vs ${S('b')}</div>
-  <div class="dcard" style="overflow-x:auto"><table class="es-t"><tr><th>Indicador</th><th>${esFd(A.fecha)}</th><th>${esFd(B.fecha)}</th><th>Diferencia</th></tr>${[['Total','total'],['Operativos','op'],['Stand by','sb'],['Inoperativos','inop'],['Con paro','paro'],['Hrs inop.','hrs'],['% Disponib.','disp']].map(([n,k])=>{const x=Math.round((b[k]-a[k])*100)/100;return `<tr><td>${n}</td><td>${a[k]}</td><td>${b[k]}</td><td><b>${x>0?'+':''}${x}</b></td></tr>`}).join('')}</table></div>
+  <div class="dcard" style="overflow-x:auto"><table class="es-t"><tr><th>Indicador</th><th>${esFd(A.fecha)}</th><th>${esFd(B.fecha)}</th><th>Diferencia</th></tr>${[['Total','total'],['Operativos','op'],['Stand by','sb'],['Inoperativos','inop'],['Hrs inop.','hrs'],['% Disponib.','disp']].map(([n,k])=>{const x=Math.round((b[k]-a[k])*100)/100;return `<tr><td>${n}</td><td>${a[k]}</td><td>${b[k]}</td><td><b>${x>0?'+':''}${x}</b></td></tr>`}).join('')}</table></div>
   <div class="dcard" style="overflow-x:auto"><p class="font-semibold mb-1">${d.length} equipo(s) con cambios</p>${d.length?`<table class="es-t"><tr><th>Código</th><th>${esFd(A.fecha)}</th><th>${esFd(B.fecha)}</th></tr>${d.map(x=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${val(x.antes)}</td><td>${val(x.despues)}</td></tr>`).join('')}</table>`:''}</div>`;
 }
 /* ---------- Configuración (planner y supervisores) ---------- */

@@ -5,8 +5,8 @@
    Funciona en el navegador (global ES) y en Node (pruebas).
    ===================================================================== */
 const ES=(()=>{
-  const ESTADOS=['OPERATIVO','STAND BY','INOPERATIVO','CON PARO'];
-  const COLOR={'OPERATIVO':'2E9E52','STAND BY':'E8731A','INOPERATIVO':'D7333A','CON PARO':'8B3A12',TOTAL:'14295A'};
+  const ESTADOS=['OPERATIVO','STAND BY','INOPERATIVO'];
+  const COLOR={'OPERATIVO':'2E9E52','STAND BY':'E8731A','INOPERATIVO':'D7333A',TOTAL:'14295A'};
   const CAT_AUX='AUXILIARES';
   const DEF_CATS=[
     ['EXCAVADORAS','EXCAVADORAS','E8731A'],['CARGADORES','CARGADORES FRONTALES','D7333A'],['TRACTORES','TRACTORES','E8731A'],
@@ -30,10 +30,20 @@ const ES=(()=>{
     return{id:'general',empresa:d.empresa||'COANSA PERÚ',unidad:d.unidad||'UNIDAD MINERA TÍA MARÍA',logo:d.logo||'',cats,map:{...DEF_MAP,...(d.map||{})}};
   }
   const catOf=(tipo,cfg)=>{const id=cfg.map[norm(tipo)];return cfg.cats.some(c=>c.id===id)?id:CAT_AUX};
-  const isDown=e=>e==='INOPERATIVO'||e==='CON PARO';
+  const isDown=e=>e==='INOPERATIVO';
+  // el estado "CON PARO" se retiró: lo guardado antes se lee como INOPERATIVO (conserva horas y motivo)
+  const RETIRADO='CON PARO';
+  const upItems=m=>{const f=i=>i&&i.estado===RETIRADO?{...i,estado:'INOPERATIVO'}:i;return Array.isArray(m)?m.map(f):Object.fromEntries(Object.entries(m||{}).map(([k,i])=>[k,f(i)]))};
+  function upgrade(r){
+    if(!r)return r;const o={...r};
+    if(r.items)o.items=upItems(r.items);
+    if(r.antesReapertura)o.antesReapertura=upItems(r.antesReapertura);
+    if(r.resumen&&'paro' in r.resumen){const{paro,...k}=r.resumen;o.resumen={...k,inop:k.inop+paro}}
+    return o;
+  }
   function parseEstado(v){
     const k=norm(v);
-    return{operativo:'OPERATIVO',standby:'STAND BY',inoperativo:'INOPERATIVO',conparo:'CON PARO',conparohoy:'CON PARO'}[k]||null;
+    return{operativo:'OPERATIVO',standby:'STAND BY',inoperativo:'INOPERATIVO',conparo:'INOPERATIVO',conparohoy:'INOPERATIVO'}[k]||null;
   }
   function parseHrs(v){
     if(v===''||v==null)return '';
@@ -55,14 +65,14 @@ const ES=(()=>{
   function safeReport(r){
     if(!r||!/^\d{4}-\d\d-\d\d$/.test(r.fecha)||r.id!==r.fecha||!['BORRADOR','CERRADO'].includes(r.estado))return false;
     if((r.cats||[]).some(c=>!c||!ID.test(c.id)))return false;
-    if(r.soloResumen)return!!r.resumen&&['total','op','sb','inop','paro','hrs','disp'].every(k=>num(r.resumen[k]));
+    if(r.soloResumen)return!!r.resumen&&['total','op','sb','inop','hrs','disp'].every(k=>num(r.resumen[k]));
     if(r.vb&&!safeVb(r.vb))return false;
     return itemsOf(r).every(i=>i&&ID.test(i.eid)&&typeof i.codigo==='string'&&ESTADOS.includes(i.estado));
   }
 
   /* ---------- KPIs ---------- */
   function kpis(items){
-    const k={total:0,op:0,sb:0,inop:0,paro:0,hrs:0,disp:0},f={'OPERATIVO':'op','STAND BY':'sb','INOPERATIVO':'inop','CON PARO':'paro'};
+    const k={total:0,op:0,sb:0,inop:0,hrs:0,disp:0},f={'OPERATIVO':'op','STAND BY':'sb','INOPERATIVO':'inop'};
     for(const i of items){
       if(!f[i.estado])throw new Error('Estado no válido en '+i.codigo+': '+i.estado);
       k.total++;k[f[i.estado]]++;
@@ -82,7 +92,7 @@ const ES=(()=>{
     return L.map(cat=>{const l=items.filter(i=>i.categoria===cat.id).sort((a,b)=>a.codigo.localeCompare(b.codigo,'es',{numeric:true}));return{cat,items:l,k:kpis(l)}}).filter(g=>g.items.length);
   }
   function catSummary(k){
-    return[[k.op,'op.'],[k.sb,'stand by'],[k.inop,'inop.'],[k.paro,'con paro']].filter(x=>x[0]).map(x=>x[0]+' '+x[1]).join(' · ');
+    return[[k.op,'op.'],[k.sb,'stand by'],[k.inop,'inop.']].filter(x=>x[0]).map(x=>x[0]+' '+x[1]).join(' · ');
   }
 
   /* ---------- Borrador del día ---------- */
@@ -206,13 +216,13 @@ const ES=(()=>{
       hrs:Math.round(R.reduce((s,k)=>s+k.hrs,0)*100)/100,inopProm:n?r1(R.reduce((s,k)=>s+k.inop,0)/n):0};
   }
   function timeline(list,codigo){
-    const L=[],est={'OPERATIVO':0,'STAND BY':0,'INOPERATIVO':0,'CON PARO':0},mot={};let hrs=0;
+    const L=[],est={'OPERATIVO':0,'STAND BY':0,'INOPERATIVO':0},mot={};let hrs=0;
     for(const r of list){
       const i=itemsOf(r).find(x=>x.codigo===codigo);if(!i)continue;
       L.push({fecha:r.fecha,estado:i.estado,hrs:Number(i.hrs)||0,motivo:i.motivo||'',ubicacion:i.ubicacion||''});est[i.estado]++;
       if(isDown(i.estado)){hrs+=Number(i.hrs)||0;const m=String(i.motivo||'').trim();if(m){const k=norm(m);(mot[k]=mot[k]||{motivo:m,n:0}).n++}}
     }
-    return{dias:L,porEstado:est,diasInop:est['INOPERATIVO']+est['CON PARO'],hrs:Math.round(hrs*100)/100,motivos:Object.values(mot).sort((a,b)=>b.n-a.n)};
+    return{dias:L,porEstado:est,diasInop:est['INOPERATIVO'],hrs:Math.round(hrs*100)/100,motivos:Object.values(mot).sort((a,b)=>b.n-a.n)};
   }
   // columnas por categoría del historial: % de disponibilidad de cada una (vacío si ese día no tenía equipos)
   function historyTable(list,cfg){
@@ -223,7 +233,7 @@ const ES=(()=>{
       return{fecha:r.fecha,k,porCat,obs:r.observaciones||'',usuario:r.cerradoPor||''};
     });
     const cats=names.filter(n=>used.has(n));
-    return{head:['Fecha','Total','Operativo','Stand By','Inoperativo','Con paro','Hrs Inop.','% Disponib.',...cats,'Observaciones','Cerrado por'],cats,rows};
+    return{head:['Fecha','Total','Operativo','Stand By','Inoperativo','Hrs Inop.','% Disponib.',...cats,'Observaciones','Cerrado por'],cats,rows};
   }
 
   /* ---------- Importación (filas ya leídas del Excel: arreglo de arreglos) ---------- */
@@ -306,9 +316,9 @@ const ES=(()=>{
     rows.slice(hd.i+1).forEach((r,n)=>{
       r=r||[];const fila=hd.i+n+2,fecha=isoDate(r[ix.fecha]),num=i=>i<0?0:Number(r[i]||0);
       if(!fecha||str(r[ix.total])==='')return;
-      const k={total:num(ix.total),op:num(ix.op),sb:num(ix.sb),inop:num(ix.inop),paro:num(ix.paro),hrs:num(ix.hrs)};
+      const k={total:num(ix.total),op:num(ix.op),sb:num(ix.sb),inop:num(ix.inop)+num(ix.paro),hrs:num(ix.hrs)};
       if(Object.values(k).some(v=>!Number.isFinite(v)||v<0)){errores.push({fila,msg:fecha+': hay números no válidos'});return}
-      if(k.op+k.sb+k.inop+k.paro!==k.total){errores.push({fila,msg:fecha+': los estados no suman el total'});return}
+      if(k.op+k.sb+k.inop!==k.total){errores.push({fila,msg:fecha+': los estados no suman el total'});return}
       if(seen.has(fecha)){errores.push({fila,msg:fecha+': fecha repetida'});return}
       seen.add(fecha);k.disp=disp(k.op,k.sb,k.total);
       dias.push({fecha,resumen:k,observaciones:ix.obs<0?'':str(r[ix.obs])});
@@ -316,7 +326,7 @@ const ES=(()=>{
     return{dias,errores};
   }
 
-  return{safeReport,ESTADOS,COLOR,DEF_CATS,DEF_MAP,CAT_AUX,norm,config,catOf,isDown,parseEstado,parseHrs,sugerencia,isActive,itemsOf,toMap,kpis,disp,pct,resumen,catsFor,byCategory,catSummary,
+  return{upgrade,safeReport,ESTADOS,COLOR,DEF_CATS,DEF_MAP,CAT_AUX,norm,config,catOf,isDown,parseEstado,parseHrs,sugerencia,isActive,itemsOf,toMap,kpis,disp,pct,resumen,catsFor,byCategory,catSummary,
     lastClosed,buildDraft,buildItems,missingItems,setEstado,validate,isJefe,canClose,canReopen,vbList,canEdit,close,reopen,diff,closed,stats,timeline,historyTable,
     parseEquipos,parseRegistro,parseHistorial,isoDate};
 })();

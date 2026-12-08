@@ -8,7 +8,7 @@
 
 ## Uso diario
 1. Reporte → **Nuevo reporte del día**. Copia el último día cerrado; los equipos nuevos entran como OPERATIVO.
-2. Cambia estados con un toque. En INOPERATIVO o CON PARO completa horas (0 o más) y motivo. Se guarda solo.
+2. Cambia estados con un toque. En INOPERATIVO completa horas (0 o más) y motivo. Se guarda solo.
 3. Revisa **Vista previa**, descarga PDF o Excel si necesitas.
 4. **Cerrar día y guardar en historial.** Elige en la lista el supervisor o jefe del V°B°: su firma registrada y su nombre salen en el cajetín al final del PDF. Si firma otra persona distinta de quien cierra, se pide confirmar su autorización y el PDF indica quién la insertó. El día queda congelado; al reabrirlo, el V°B° se borra.
 

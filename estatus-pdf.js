@@ -1,6 +1,6 @@
 /* =====================================================================
    ESTATUS DE EQUIPOS · PDF A4 vertical (jsPDF)
-   Diseño de la hoja "Reporte": cabecera azul marino, franja ámbar, 5 KPI,
+   Diseño de la hoja "Reporte": cabecera azul marino, franja ámbar, 4 KPI,
    barras apiladas por categoría y tarjetas de detalle en 2 columnas.
    Los números salen de ES (estatus-core.js).
    ===================================================================== */
@@ -41,8 +41,8 @@ const ESPDF=(()=>{
 
     /* KPI */
     bar('RESUMEN DE FLOTA  ·  '+k.total+' EQUIPOS');
-    const kw=CW/5;
-    [['TOTAL',k.total,E.COLOR.TOTAL],['OPERATIVOS',k.op,E.COLOR['OPERATIVO']],['INOPERATIVOS',k.inop,E.COLOR['INOPERATIVO']],['CON PARO',k.paro,E.COLOR['CON PARO']],['STAND BY',k.sb,E.COLOR['STAND BY']]]
+    const kw=CW/4;
+    [['TOTAL',k.total,E.COLOR.TOTAL],['OPERATIVOS',k.op,E.COLOR['OPERATIVO']],['INOPERATIVOS',k.inop,E.COLOR['INOPERATIVO']],['STAND BY',k.sb,E.COLOR['STAND BY']]]
       .forEach(([l,n,c],i)=>{const x=M+i*kw,col=rgb(c);fill(col,x+.4,y,kw-.8,13);T(String(n),x+kw/2,y+9,{size:20,bold:true,color:W,align:'center'});
         T(l,x+kw/2,y+17,{size:7,bold:true,color:col,align:'center'});T('equipos · '+E.pct(n,k.total),x+kw/2,y+20.8,{size:6.2,color:GRIS,align:'center'})});
     y+=25.5;
@@ -55,7 +55,7 @@ const ESPDF=(()=>{
     groups.forEach(g=>{
       T(g.cat.nombre,x0-2,y+rowH/2+.9,{size:6.4,bold:true,align:'right',max:43});
       let x=x0;
-      [['op','OPERATIVO'],['sb','STAND BY'],['inop','INOPERATIVO'],['paro','CON PARO']].forEach(([f,s])=>{
+      [['op','OPERATIVO'],['sb','STAND BY'],['inop','INOPERATIVO']].forEach(([f,s])=>{
         const n=g.k[f];if(!n)return;const w=bw*n/max;fill(rgb(E.COLOR[s]),x,y+.6,w,rowH-1.3);
         if(w>4)T(String(n),x+w/2,y+rowH/2+.8,{size:5.8,bold:true,color:W,align:'center'});x+=w;
       });
@@ -63,7 +63,7 @@ const ESPDF=(()=>{
       y+=rowH;
     });
     y+=3;let lx=M+46;
-    [['Operativo','OPERATIVO'],['Stand by','STAND BY'],['Inoperativo','INOPERATIVO'],['Con paro','CON PARO']].forEach(([l,s])=>{fill(rgb(E.COLOR[s]),lx,y-2.2,2.6,2.6);T(l,lx+4,y,{size:6.4,color:GRIS});lx+=27});
+    [['Operativo','OPERATIVO'],['Stand by','STAND BY'],['Inoperativo','INOPERATIVO']].forEach(([l,s])=>{fill(rgb(E.COLOR[s]),lx,y-2.2,2.6,2.6);T(l,lx+4,y,{size:6.4,color:GRIS});lx+=27});
     y+=4;
 
     /* tarjetas */
@@ -123,7 +123,7 @@ const ESPDF=(()=>{
     }
     fill(NAVY,M,y,CW,8);
     T('RESUMEN TOTAL: '+k.total+' EQUIPOS',M+3,y+5.3,{size:8.5,bold:true,color:AMB});
-    T('OPERATIVOS '+k.op+'    INOPERATIVOS '+k.inop+'    CON PARO '+k.paro+'    STAND BY '+k.sb,PW-M-3,y+5.2,{size:7,bold:true,color:W,align:'right'});
+    T('OPERATIVOS '+k.op+'    INOPERATIVOS '+k.inop+'    STAND BY '+k.sb,PW-M-3,y+5.2,{size:7,bold:true,color:W,align:'right'});
     y+=8;
     if(k.inop){y+=5.5;T('ATENCIÓN: '+k.inop+' EQUIPO(S) INOPERATIVO(S)',PW/2,y,{size:9.5,bold:true,color:ROJO,align:'center'})}
 

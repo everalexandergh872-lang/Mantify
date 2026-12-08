@@ -10,21 +10,21 @@ const draft=(fecha='2026-12-01',reports=[],fl=fleet)=>ES.buildDraft({fecha,fleet
 const down=(r,eid,estado='INOPERATIVO',hrs=5,motivo='Fuga')=>{r.items[eid]={...ES.setEstado(r.items[eid],estado),hrs,motivo};return r};
 
 test('KPIs: los estados suman el total y la disponibilidad es (op+stand by)/total',()=>{
-  const I=['OPERATIVO','OPERATIVO','STAND BY','INOPERATIVO','CON PARO','OPERATIVO'].map((estado,n)=>({codigo:'E'+n,estado,hrs:ES.isDown(estado)?2.25:0}));
+  const I=['OPERATIVO','OPERATIVO','STAND BY','INOPERATIVO','INOPERATIVO','OPERATIVO'].map((estado,n)=>({codigo:'E'+n,estado,hrs:ES.isDown(estado)?2.25:0}));
   const k=ES.kpis(I);
-  assert.deepEqual([k.total,k.op,k.sb,k.inop,k.paro],[6,3,1,1,1]);
-  assert.equal(k.op+k.sb+k.inop+k.paro,k.total);
+  assert.deepEqual([k.total,k.op,k.sb,k.inop],[6,3,1,2]);
+  assert.equal(k.op+k.sb+k.inop,k.total);
   assert.equal(k.disp,66.7);assert.equal(k.hrs,4.5);
   assert.equal(ES.kpis([]).disp,0);
   assert.throws(()=>ES.kpis([{codigo:'Z',estado:'OTRO'}]));
 });
 
-test('Validaciones: motivo y horas obligatorios si está inoperativo o con paro',()=>{
+test('Validaciones: motivo y horas obligatorios si está inoperativo',()=>{
   const r=draft();r.items.f1=ES.setEstado(r.items.f1,'INOPERATIVO');
   assert.deepEqual(ES.validate(r).map(e=>e.msg),['Falta el motivo','Faltan las horas inoperativas']);
   r.items.f1.motivo='  ';r.items.f1.hrs=-1;
   assert.deepEqual(ES.validate(r).map(e=>e.msg),['Falta el motivo','Las horas inoperativas no pueden ser negativas']);
-  down(r,'f1','CON PARO',0,'Neumático');assert.equal(ES.validate(r).length,0,'0 horas es válido');
+  down(r,'f1','INOPERATIVO',0,'Neumático');assert.equal(ES.validate(r).length,0,'0 horas es válido');
   r.items.f2.hrs=3;assert.match(ES.validate(r)[0].msg,/0 horas/);
   const back=ES.setEstado(down(draft(),'f1').items.f1,'STAND BY');assert.deepEqual([back.hrs,back.motivo],[0,'']);
 });
@@ -54,9 +54,9 @@ test('El sugerido por ubicación no cambia el estado',()=>{
 test('Cierre: valida, congela la copia y el maestro ya no lo altera',()=>{
   const fl=fleet.map(e=>({...e})),r=draft('2026-12-01',[],fl);
   assert.throws(()=>ES.close(r,tec),/supervisor/);
-  r.items.f1=ES.setEstado(r.items.f1,'CON PARO');assert.throws(()=>ES.close(r,sup),e=>e.errores.length===2);
-  down(r,'f1','CON PARO','1,5');const c=ES.close(r,sup,{now:9}).report;
-  assert.deepEqual([c.estado,c.cerradoPor,c.cerradoEn,c.items.f1.hrs,c.resumen.paro,c.resumen.disp],['CERRADO','Sup',9,1.5,1,75]);
+  r.items.f1=ES.setEstado(r.items.f1,'INOPERATIVO');assert.throws(()=>ES.close(r,sup),e=>e.errores.length===2);
+  down(r,'f1','INOPERATIVO','1,5');const c=ES.close(r,sup,{now:9}).report;
+  assert.deepEqual([c.estado,c.cerradoPor,c.cerradoEn,c.items.f1.hrs,c.resumen.inop,c.resumen.disp],['CERRADO','Sup',9,1.5,1,75]);
   fl[0].code='CAMBIADO';fl[0].category='Volquete';fl[0].location='Otro';cfg.cats[0].nombre='X';
   assert.deepEqual([c.items.f1.codigo,c.items.f1.categoria,c.items.f1.ubicacion,c.cats[0].nombre],['EX-01','EXCAVADORAS','Lastre','EXCAVADORAS']);
   cfg.cats[0].nombre='EXCAVADORAS';
@@ -115,4 +115,14 @@ test('V°B° del cierre: se congela con quién lo insertó y se borra al reabrir
   assert.equal(ES.reopen(c,jefe,'error',{now:3}).report.vb,undefined);
   assert.equal(ES.close(draft(),sup,{now:2}).report.vb,undefined);
   assert.deepEqual(ES.vbList([{...sup,active:true},{...jefe},plan,tec]).map(u=>u.uid),['j','s']);
+});
+
+test('Estado retirado "CON PARO": lo guardado se lee como INOPERATIVO y ya no se puede asignar',()=>{
+  const r=draft();r.items.f1={...r.items.f1,estado:'CON PARO',hrs:3,motivo:'Motor'};
+  const u=ES.upgrade(r);assert.ok(ES.safeReport(u));
+  assert.deepEqual([u.items.f1.estado,u.items.f1.hrs,u.items.f1.motivo,r.items.f1.estado],['INOPERATIVO',3,'Motor','CON PARO']);
+  assert.deepEqual(ES.upgrade({resumen:{total:3,op:1,sb:0,inop:1,paro:1,hrs:2,disp:33.3}}).resumen,{total:3,op:1,sb:0,inop:2,hrs:2,disp:33.3});
+  assert.throws(()=>ES.setEstado(u.items.f1,'CON PARO'));
+  const h=ES.parseHistorial([['Fecha','Total','Operativo','Stand By','Inoperativo','Con paro','Hrs Inop.'],['02/12/2026',10,7,1,1,1,4]]);
+  assert.equal(h.dias[0].resumen.inop,2);
 });
