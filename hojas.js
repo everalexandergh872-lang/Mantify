@@ -60,10 +60,10 @@ const HP_FIRMAS={ // quién firma cada recuadro del bloque "CONTROL DE INICIO Y 
 /* ---------- Datos en memoria ---------- */
 let hpRulesErr=false,hojas=[],hpCfg=[],hpD={id:'',fotos:[],firmas:[],audit:[]},hpW=null;
 const hpById=id=>hojas.find(h=>h.id===id);
-const hpActs=h=>Object.values((h&&h.acts)||{}).sort((a,b)=>(a.n||0)-(b.n||0)||(a.addedAt||0)-(b.addedAt||0));
+const hpActs=h=>Object.values((h&&h.acts)||{}).filter(Boolean).sort((a,b)=>(a.n||0)-(b.n||0)||(a.addedAt||0)-(b.addedAt||0));
 const hpActIdx=(h,a)=>hpActs(h).findIndex(x=>x.id===a.id)+1;
 const hpNn=n=>String(n).padStart(2,'0');
-const hpRels=h=>Object.values((h&&h.relevos)||{}).sort((a,b)=>(a.n||0)-(b.n||0));
+const hpRels=h=>Object.values((h&&h.relevos)||{}).filter(Boolean).sort((a,b)=>(a.n||0)-(b.n||0));
 const hpTecs=h=>((h&&h.tecs)||[]).map(t=>t.name).filter(Boolean).join(', ');
 const hpEq=h=>{const e=fleet.find(x=>x.id===h.fleetId);return e||{code:h.equipoCod||'N/A',category:h.flota||'',brand:'',model:''}};
 const hpErr=m=>{const e=new Error(m);e.hp=true;return e};
