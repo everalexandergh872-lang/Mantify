@@ -266,7 +266,7 @@ function openBack(id){
      <p class="text-xs text-slate-400 font-semibold">Recursos humanos (cantidad)</p><div class="g3">${BK_HR.map(k=>field('rh_'+k,k,rh[k]??'','min="0" step="1" inputmode="numeric"','number')).join('')}</div>
      <p class="text-xs text-slate-400 font-semibold">Equipos de soporte</p>${fxOpts('eqSop',BK_EQS,eqS,'checkbox')}${field('eqOtros','Otros equipos de soporte',b.eqOtros||'')}`)}
    ${fsec(5,'Pedido de materiales / repuestos · SGIF-FOR-MTTO-03',`<div id="rw-bkparts"></div>
-     <datalist id="dl-mat">${[...pedCat().values()].map(x=>`<option value="${esc(x.m)}">`).join('')}</datalist><datalist id="dl-um">${['PZA','UND','GLN','LT','KG','M','JGO','CJA','PAR','SERV'].map(x=>`<option value="${x}">`).join('')}</datalist>
+     <datalist id="dl-um">${['PZA','UND','GLN','LT','KG','M','JGO','CJA','PAR','SERV'].map(x=>`<option value="${x}">`).join('')}</datalist>
      <div class="g3" style="margin-top:.6rem"><label class="block text-xs text-slate-400 font-semibold">Área solicitante<select class="inp mt-1 font-normal" name="pedArea">${['','MANTENIMIENTO','OPERACIONES','LOGÍSTICA','SEGURIDAD'].map(o=>`<option ${o===((b.ped||{}).area||'MANTENIMIENTO')?'selected':''}>${o}</option>`).join('')}</select></label>
       <label class="block text-xs text-slate-400 font-semibold">Centro de costos (equipo)<input class="inp mt-1 font-normal" readonly tabindex="-1" value="${esc((eqOf(b.fleetId)||{}).code||'Equipo del backlog')}"></label>
       <label class="block text-xs text-slate-400 font-semibold">Prioridad del pedido<select class="inp mt-1 font-normal" name="pedPrio">${PED_PRIO.map((o,i)=>`<option value="${i}" ${String(i)===String((b.ped||{}).prio??PED_PRIO_DEF(b))?'selected':''}>${o[0]}</option>`).join('')}</select></label></div>
@@ -276,7 +276,7 @@ function openBack(id){
    ${fsec(6,'Firma y V°B°',`${bkSupSel(b)}${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por».</p>`)}
    ${bkHpBox(b)}
    <p id="bk-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',id?'Guardar cambios':'Registrar backlog')}</form>`,'48rem');
-  rwInit('bkparts',pedItemsOf(b),[{k:'m',ph:'Descripción',f:2.4,list:'dl-mat',fill:1},{k:'np',ph:'N° de parte',f:1.1},{k:'mc',ph:'Marca',f:1},{k:'u',ph:'U/M',f:.7,list:'dl-um'},{k:'c',ph:'Cant.',f:.7,t:1},{k:'o',ph:'Observaciones',f:1.5},{k:'f',ph:'Foto',photo:1}],2);RW.bkparts.card=true;RW.bkparts.max=20;RW.bkparts.fill=true;
+  rwInit('bkparts',pedItemsOf(b),[{k:'m',ph:'Descripción',f:2.4},{k:'np',ph:'N° de parte',f:1.1},{k:'mc',ph:'Marca',f:1},{k:'u',ph:'U/M',f:.7,list:'dl-um'},{k:'c',ph:'Cant.',f:.7,t:1},{k:'o',ph:'Observaciones',f:1.5},{k:'f',ph:'Foto',photo:1}],2);RW.bkparts.card=true;RW.bkparts.max=20;
   bkReqRender();bkLimPrev();bkHpAuto(document.querySelector('#modal form'));
   const s0=b.elab&&b.elab.sig&&nk(b.elab.name)===nk(b.detectedBy)?b.elab.sig:'';if(s0)sigInit(s0);else bkSigName(b.detectedBy||(id?'':me.name));
   const s=document.querySelector('#modal select[name=fleetId]'),h=document.querySelector('#modal input[name=hoursAt]');if(s&&h&&!id)s.onchange=()=>{const e=eqOf(s.value);h.value=e.hours??'';const u=document.querySelector('#modal input[name=ubic]');if(u&&!u.value&&e.location)u.value=e.location};
