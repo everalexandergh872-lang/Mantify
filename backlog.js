@@ -331,6 +331,13 @@ async function saveBack(ev,id){
   const nr=reqs.filter(r=>!(old.reqs||[]).some(o=>o.id===r.id));nr.forEach(r=>ch.push(`${RQ_T[r.type]} ${r.num} solicitado`));
   n.log=ch.reduce((lg,t)=>bkLog({log:lg},t),old.log||[]);
   if(docBig(n))return bad('El backlog tiene demasiadas fotos o muy pesadas. Quita alguna foto e intenta otra vez.');
+  // el pedido de materiales viaja junto con el backlog al V°B° del supervisor (se validan ambos documentos)
+  if(need&&(n.ped.items||[]).length&&n.ped.st!=='ATENDIDO'){
+    const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;
+    const p={...n.ped};if(!numOf('pd',p.num))p.num=(await takeNums('pd'))[0];
+    p.st='ENVIADO';p.sentAt=new Date().toISOString();p.sentBy=me?me.name:'';p.date=today();p.rcv=null;n.ped=p;n.reqs=pedReq(n,'SOLICITADO','');
+    n.log=bkLog(n,'Pedido '+p.num+' ('+P03.cod+') enviado junto con el backlog al V°B° del supervisor');
+  }
   if(!numOf('bk',n.num)){const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;n.num=(await takeNums('bk'))[0]}
   let hpNew=null;
   if(f.genHp&&!(old.hpId&&hpById(old.hpId))){ // casilla «Generar hoja de parada»: borrador precargado con los datos del backlog
@@ -340,7 +347,7 @@ async function saveBack(ev,id){
   put('backlogs',n);
   const e=fleet.find(x=>x.id===n.fleetId);if(e&&n.hoursAt!==''&&n.hoursAt>(Number(e.hours)||0))put('fleet',{...e,hours:n.hoursAt});
   if(hpNew){hide();toast('✔ Backlog '+n.num+' guardado · hoja de parada '+hpNew.num+' creada como borrador');bkOpenHp(hpNew.id);return}
-  if(id&&bkDetId===id)bkDetail(id);else{hide();toast(id?'✔ Backlog actualizado':'✔ Backlog '+n.num+' registrado y enviado al supervisor para su V°B°')}
+  if(id&&bkDetId===id)bkDetail(id);else{hide();toast(id?'✔ Backlog actualizado':'✔ Backlog '+n.num+' registrado y enviado al supervisor para su V°B°'+(n.ped&&n.ped.st==='ENVIADO'?' junto con el pedido '+n.ped.num:''))}
 }
 function delBack(id){if(!isAdmin())return;ask('¿Eliminar este backlog? Esta acción no se puede deshacer.',()=>{del('backlogs',id);bkDetId=null})}
 

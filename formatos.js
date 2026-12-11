@@ -141,7 +141,8 @@ function vbCard(b){
   return `<div class="dcard" ${st?`style="border-color:${st.c}88"`:''}><div class="flex justify-between items-center gap-2 flex-wrap"><p class="font-semibold">Aprobaciones del backlog</p>${st?`<span class="bdg" style="color:${st.c};background:${st.c}1f;border-color:${st.c}66">${st.l}</span>`:''}</div>
    ${a==='OBSERVADO'&&b.aprObs?`<p class="text-xs text-red-300 mt-1">↩️ Observado por ${esc(b.aprObs.by)} (${fmtD(b.aprObs.date)}): ${esc(b.aprObs.note)}. El solicitante debe corregirlo y guardarlo de nuevo con su firma.</p>`:''}
    <p class="text-xs text-slate-400 mb-2">Flujo: técnico firma → V°B° supervisor / jefe de área asignado. Se imprimen en el PDF.</p>
-   <div class="g2">${one('Elaborado por',e,'elab',false)}${one2('V°B° Supervisor / jefe de área'+(as&&!(b.vbSup&&b.vbSup.name)?' · '+esc(as.name):''),b.vbSup,'vbSup',canSu,'Dar V°B° (aprobar)')}</div></div>`;
+   ${b.ped&&b.ped.num&&(b.ped.items||[]).length?`<p class="text-xs mb-2" style="color:#fbbf24">📦 Incluye el pedido de materiales <b class="mono">${esc(b.ped.num)}</b> (${b.ped.items.length} ítem${b.ped.items.length>1?'s':''}): ${bkPedPend(b)?'tu V°B° valida el backlog y el pedido a la vez.':(b.ped.rcv&&b.ped.rcv.sig?'validado con la firma del supervisor.':'aún en borrador.')}</p>`:''}
+   <div class="g2">${one('Elaborado por',e,'elab',false)}${one2('V°B° Supervisor / jefe de área'+(as&&!(b.vbSup&&b.vbSup.name)?' · '+esc(as.name):''),b.vbSup,'vbSup',canSu,bkPedPend(b)?'Dar V°B° (backlog + pedido)':'Dar V°B° (aprobar)')}</div></div>`;
 }
 const BK_APR={SUPERVISOR:{l:'⏳ Por V°B° del supervisor',c:'#60a5fa'},APROBADO:{l:'✔ Aprobado',c:'#10b981'},OBSERVADO:{l:'↩️ Observado',c:'#ef4444'}};
 // El planner ya no firma: los backlogs que quedaron "por V°B° del planner" pasan directo al supervisor
@@ -150,12 +151,15 @@ const bkApr=b=>b.apr==='PLANNER'?'SUPERVISOR':(b.apr||(b.vbSup&&b.vbSup.name?'AP
 const bkAsignado=b=>!!me&&(!(b.vbAsig&&b.vbAsig.uid)||b.vbAsig.uid===me.uid);
 const bkCanVb=b=>!!me&&me.role==='supervisor'&&bkApr(b)==='SUPERVISOR'&&(bkAsignado(b)||esJefe());
 const bkAprBadge=b=>{const s=BK_APR[bkApr(b)];return s&&bkApr(b)!=='APROBADO'?`<span class="bdg" style="color:${s.c};background:${s.c}1f;border-color:${s.c}66">${s.l}</span>`:''};
+// pedido de materiales enviado junto con el backlog y aún sin V°B°
+const bkPedPend=b=>{const p=b&&b.ped;return !!(p&&p.st==='ENVIADO'&&!(p.rcv&&p.rcv.sig)&&(p.items||[]).length)};
 function bkVb(id,k){
   const b=backlogs.find(x=>x.id===id);if(!b)return;const a=bkApr(b);
   if(k!=='vbSup'||!bkCanVb(b)){note(a==='SUPERVISOR'&&b.vbAsig&&b.vbAsig.name?'Este V°B° le corresponde a '+b.vbAsig.name+' (supervisor asignado).':'Solo el supervisor o jefe de área asignado da este V°B°.');return}
   if(!mySig()){ask('Para dar tu V°B° primero registra tu firma en tu perfil.',openMe,'✍️ Registrar firma','bg-amber-500 text-slate-950');return}
-  put('backlogs',{...b,vbSup:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},vbPl:null,apr:'APROBADO',aprObs:null,log:bkLog(b,'V°B° del supervisor · '+me.name+(bkAsignado(b)?'':' (Jefe de Mantenimiento, en lugar de '+b.vbAsig.name+')')+' · backlog aprobado')});
-  toast('✔ Backlog aprobado');setTimeout(()=>bkDetail(id,true),60);
+  const pp=bkPedPend(b),np=pp?{...b.ped,rcv:{name:me.name,pos:me.position||'',uid:me.uid,date:today(),sig:mySig(),eta:'',note:''}}:null; // el mismo V°B° valida también el pedido de materiales
+  put('backlogs',{...b,vbSup:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},vbPl:null,apr:'APROBADO',aprObs:null,...(np?{ped:np,reqs:pedReq({...b,ped:np},'APROBADO','')}:{}),log:bkLog(b,'V°B° del supervisor · '+me.name+(bkAsignado(b)?'':' (Jefe de Mantenimiento, en lugar de '+b.vbAsig.name+')')+' · backlog aprobado'+(np?' · pedido '+(np.num||'')+' validado y firmado':''))});
+  toast('✔ Backlog aprobado'+(np?' junto con el pedido '+(np.num||''):''));setTimeout(()=>bkDetail(id,true),60);
 }
 function bkObs(id){
   const b=backlogs.find(x=>x.id===id);if(!b)return;
@@ -165,7 +169,8 @@ function bkObs(id){
 }
 function bkObsGo(id){
   const b=backlogs.find(x=>x.id===id),t=($('bk-obs').value||'').trim();if(!b)return;if(!t){$('bk-obs-e').classList.remove('hidden');return}
-  put('backlogs',{...b,apr:'OBSERVADO',vbPl:null,vbSup:null,aprObs:{by:me.name,date:today(),note:t},log:bkLog(b,'Observado por '+me.name+': '+t)});
+  const pd=b.ped&&(b.ped.st==='ENVIADO'||(b.ped.rcv&&b.ped.rcv.sig&&b.ped.st!=='ATENDIDO')),dv=pd?{ped:{...b.ped,st:'BORRADOR',rcv:null},reqs:(b.reqs||[]).filter(x=>x.id!=='PED')}:{};
+  put('backlogs',{...b,...dv,apr:'OBSERVADO',vbPl:null,vbSup:null,aprObs:{by:me.name,date:today(),note:t},log:bkLog(b,'Observado por '+me.name+': '+t+(pd?' · el pedido '+(b.ped.num||'')+' vuelve a borrador':''))});
   toast('↩️ Backlog devuelto al solicitante');setTimeout(()=>bkDetail(id),60);
 }
 
