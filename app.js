@@ -396,10 +396,12 @@ function openDetail(id){bkDetail(id)}
 /* ---------- Firma digital (precargada desde el perfil del personal) ---------- */
 let sig={c:null,x:null,drawn:false,down:false,dirty:false,src:'',locked:false};
 // firma ya cargada (del perfil o por foto): queda bloqueada; solo se cambia con Borrar, nunca trazando encima
-function sigLock(on){sig.locked=!!on;if(sig.c){sig.c.style.cursor=on?'not-allowed':'crosshair';sig.c.title=on?'Firma registrada: usa Borrar para firmar de nuevo':''}}
-function sigLockedMsg(){const h=$('sig-hint');if(h){h.textContent='🔒 La firma registrada no se puede sobrescribir. Si necesitas cambiarla, usa Borrar y firma de nuevo.';h.className='text-[11px] text-amber-400'}}
+function sigLock(on){sig.locked=!!on;if(sig.c){sig.c.style.cursor=on?'not-allowed':'crosshair';sig.c.title=on?(sig.c.dataset.m==='1'?'Firma registrada: usa Borrar para firmar de nuevo':'Firma registrada: bloqueada, no se puede borrar'):''}}
+function sigLockedMsg(){const h=$('sig-hint');if(h){h.textContent=sig.c&&sig.c.dataset.m==='1'?'🔒 La firma registrada no se puede sobrescribir. Si necesitas cambiarla, usa Borrar y firma de nuevo.':'🔒 Firma registrada: está bloqueada y no se puede borrar ni modificar.';h.className='text-[11px] text-amber-400'}}
 const mySig=()=>(me&&me.signature)||'';
-const sigBox=(l,opt)=>`<div class="border border-slate-700 bg-slate-900/50 p-3 rounded-lg space-y-2"><div class="flex justify-between items-center gap-2 flex-wrap"><p class="text-xs text-emerald-400 font-semibold">✍️ ${l}${opt?'':' *'}</p><div class="flex gap-1"><label class="btn bg-slate-700 !py-1" style="display:inline-flex;align-items:center;cursor:pointer">📷 Subir foto<input type="file" accept="image/*" onchange="sigUpload(this)" style="display:none"></label><button type="button" onclick="sigClear()" class="btn bg-slate-700 !py-1">Borrar</button></div></div><canvas id="sigc" style="width:100%;height:140px;background:#fff;border-radius:.5rem;touch-action:none;display:block"></canvas><p id="sig-hint" class="text-[11px] text-slate-500">Firma con el dedo o el mouse dentro del recuadro blanco, o sube una foto de la firma en papel blanco.</p></div>`;
+// manage=true solo donde la persona registra su firma (mi perfil / alta de usuario): ahí se puede subir foto o borrar.
+// En el resto de firmas no hay Subir foto ni Borrar y la firma precargada del perfil queda bloqueada.
+const sigBox=(l,opt,manage)=>`<div class="border border-slate-700 bg-slate-900/50 p-3 rounded-lg space-y-2"><div class="flex justify-between items-center gap-2 flex-wrap"><p class="text-xs text-emerald-400 font-semibold">✍️ ${l}${opt?'':' *'}</p>${manage?`<div class="flex gap-1"><label class="btn bg-slate-700 !py-1" style="display:inline-flex;align-items:center;cursor:pointer">📷 Subir foto<input type="file" accept="image/*" onchange="sigUpload(this)" style="display:none"></label><button type="button" onclick="sigClear()" class="btn bg-slate-700 !py-1">Borrar</button></div>`:''}</div><canvas id="sigc" data-m="${manage?1:0}" style="width:100%;height:140px;background:#fff;border-radius:.5rem;touch-action:none;display:block"></canvas><p id="sig-hint" class="text-[11px] text-slate-500">${manage?'Firma con el dedo o el mouse dentro del recuadro blanco, o sube una foto de la firma en papel blanco.':'Firma con el dedo o el mouse dentro del recuadro blanco.'}</p></div>`;
 function sigFit(x,c,img){const k=Math.min(c.width/img.width,c.height/img.height),w=img.width*k,h=img.height*k;x.drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h)}
 function sigInit(existing){
   const c=$('sigc');if(!c)return;
@@ -409,7 +411,7 @@ function sigInit(existing){
   x.strokeStyle='#0f172a';x.lineWidth=2.5*R;x.lineCap='round';x.lineJoin='round';
   sig={c,x,drawn:false,down:false,dirty:false,src:existing||'',locked:false};sigLock(!!existing);
   if(existing){sig.drawn=true;const i=new Image();i.onload=()=>{if(sig.c===c&&!sig.dirty)sigFit(x,c,i)};i.src=existing;
-    const h=$('sig-hint');if(h){h.textContent='🔒 Firma precargada del perfil (bloqueada). Para firmar de nuevo, usa Borrar.';h.className='text-[11px] text-emerald-400'}}
+    const h=$('sig-hint');if(h){h.textContent=c.dataset.m==='1'?'🔒 Firma precargada del perfil (bloqueada). Para firmar de nuevo, usa Borrar.':'🔒 Firma precargada de tu perfil (bloqueada, no se puede borrar).';h.className='text-[11px] text-emerald-400'}}
   const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
   c.onpointerdown=e=>{e.preventDefault();if(sig.locked){sigLockedMsg();return}try{c.setPointerCapture(e.pointerId)}catch(_){}
     sig.down=true;sig.drawn=true;sig.dirty=true;sig.src='';const [a,b]=pos(e);x.beginPath();x.moveTo(a,b);x.lineTo(a+.1,b+.1);x.stroke();x.beginPath();x.moveTo(a,b)};
@@ -417,7 +419,7 @@ function sigInit(existing){
   c.onpointerup=c.onpointercancel=c.onpointerleave=()=>{sig.down=false};
 }
 function sigClear(){const{c,x}=sig;if(!c)return;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);sig.drawn=false;sig.dirty=true;sig.src='';sigLock(false);
-  const h=$('sig-hint');if(h){h.textContent='Firma con el dedo o el mouse dentro del recuadro blanco, o sube una foto de la firma en papel blanco.';h.className='text-[11px] text-slate-500'}}
+  const h=$('sig-hint');if(h){h.textContent=c.dataset.m==='1'?'Firma con el dedo o el mouse dentro del recuadro blanco, o sube una foto de la firma en papel blanco.':'Firma con el dedo o el mouse dentro del recuadro blanco.';h.className='text-[11px] text-slate-500'}}
 function sigUpload(inp){
   const f=inp.files[0];inp.value='';const{c,x}=sig;if(!f||!c)return;if(sig.drawn){sigLockedMsg();return}
   const i=new Image();i.onload=()=>{URL.revokeObjectURL(i.src);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);sigFit(x,c,i);
@@ -1465,7 +1467,7 @@ function regForm(msg){
     <label class="block text-xs text-slate-400 font-semibold">Usuario para ingresar<input class="inp mt-1 font-normal" name="username" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="ej. jorge.tanta" required oninput="this.dataset.t=1"></label>
     <input class="inp" name="pass" type="password" maxlength="128" minlength="6" autocomplete="new-password" placeholder="Contraseña (mínimo 6 caracteres) *" required>
     <input class="inp" name="pass2" type="password" maxlength="128" minlength="6" autocomplete="new-password" placeholder="Repite la contraseña *" required>
-    ${sigBox('Mi firma (opcional)','opt')}
+    ${sigBox('Mi firma (opcional)','opt',1)}
     <p id="rg-err" class="text-xs text-red-400 ${msg?'':'hidden'}">${esc(msg||'')}</p>
     <button id="rg-go" class="btn bg-amber-500 text-slate-950 w-full">Enviar solicitud</button></form>
     <div class="text-xs text-slate-400" style="text-align:center"><button type="button" onclick="regBusy=false;loginForm('in')" class="underline">Ya tengo cuenta: ingresar</button></div>`);
@@ -1729,7 +1731,7 @@ function openUser(id){
     <label class="block text-xs text-slate-400 font-semibold">Perfil de acceso *<select class="inp mt-1 font-normal" name="role" ${self?'disabled':''} onchange="this.dataset.t=1;$('perfil-d').textContent=PERFIL_D[this.value]">${Object.keys(ROLE_L).map(k=>`<option value="${k}" ${k===r?'selected':''}>${ROLE_L[k]}</option>`).join('')}</select></label>
     <p id="perfil-d" class="text-[11px] text-slate-500">${PERFIL_D[r]}</p>${self?'<p class="text-[11px] text-slate-500">No puedes cambiar tu propio perfil.</p>':''}
     ${u?`<label class="block text-xs text-slate-400 font-semibold">Usuario<input class="inp mt-1 font-normal" value="${esc(u.username||u.email)}" disabled></label>`:''}
-    ${sigBox('Firma','opt')}
+    ${sigBox('Firma','opt',1)}
     <p class="text-[11px] text-slate-500">La firma es opcional aquí: también la puede registrar la propia persona tocando su nombre (arriba a la derecha) al ingresar.</p>
     <p id="us-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',u?'Guardar':'Crear persona')}</form>`,'36rem');
   sigInit(u?u.signature||'':'');
@@ -1810,7 +1812,7 @@ function openMe(){
   if(!me||me.uid==='local'||!db){note('Disponible al conectar Firebase.');return}
   show(`<div class="flex justify-between items-start"><div><h3 class="font-bold">👤 Mi perfil</h3><p class="text-xs text-slate-400">${esc(me.name)} · ${esc(me.position||'Sin cargo')}<br>${esc(ROLE_L[me.role]||me.role)}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <p class="text-xs text-slate-400 my-3">Tu firma se precarga automáticamente al cerrar o validar trabajos y aparece en las órdenes de trabajo PDF con tu nombre y cargo.</p>
-  ${sigBox('Mi firma')}<p id="me-err" class="text-xs text-red-400 hidden mt-2"></p>
+  ${sigBox('Mi firma',0,1)}<p id="me-err" class="text-xs text-red-400 hidden mt-2"></p>
   <div class="flex justify-between gap-2 pt-3 border-t border-slate-700 mt-3 flex-wrap"><button type="button" onclick="logout()" class="btn bg-slate-800 border border-slate-600">Cerrar sesión</button><div class="flex gap-2"><button type="button" onclick="hide()" class="btn bg-slate-700">Cancelar</button><button type="button" onclick="saveMe()" class="btn bg-amber-500 text-slate-950">Guardar firma</button></div></div>`);
   sigInit(mySig());
 }

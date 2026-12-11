@@ -108,7 +108,7 @@ function bkSupSel(b){
 }
 function bkSigName(name){
   if(!$('sigc'))return;const h=()=>$('sig-hint'),hit=sigOfName(name);
-  if(hit){sigInit(hit.sig);const x=h();if(x){x.textContent='✔ Firma registrada de '+hit.name+' (detectada por el nombre, bloqueada). Para firmar de nuevo, usa Borrar.';x.className='text-[11px] text-emerald-400'}}
+  if(hit){sigInit(hit.sig);const x=h();if(x){x.textContent='✔ Firma registrada de '+hit.name+' (detectada por el nombre, bloqueada: no se puede borrar).';x.className='text-[11px] text-emerald-400'}}
   else{if(sig.dirty&&sig.drawn)return;sigInit('');const x=h();if(x){x.textContent=String(name||'').trim()?'No hay firma registrada para ese nombre: el solicitante debe firmar en el recuadro.':'Escribe el nombre del solicitante para cargar su firma.';x.className='text-[11px] text-amber-400'}}
 }
 function bkAprBanner(){
