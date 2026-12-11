@@ -58,13 +58,13 @@ const monEnd=m=>{const [y,mo]=m.split('-').map(Number);return fmtISO(new Date(y,
 
 /* ---------- Menú lateral (laptop) y buscador ---------- */
 const SIDE=[['General',[['dash','📊','Dashboard']]],
-  ['Mantenimiento',[['back:list','🔧','Backlogs'],['back:board','🗂️','Tablero'],['back:req','📦','Repuestos y servicios'],['ped','🚚','Seguimiento de pedidos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
+  ['Mantenimiento',[['back:list','🔧','Backlogs'],['back:board','🗂️','Tablero'],['ped','🚚','Seguimiento de pedidos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
   ['Gestión',[['est','📋','Estatus de equipos'],['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;
   const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
   const vis=k=>{const [a,b]=k.split(':');if(a==='back'&&b&&!bkCan(b))return false;const t=$('t-'+a);return !t||t.style.display!=='none'};
-  const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','req','fal'].includes(bkSub)))};
+  const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','fal'].includes(bkSub)))};
   const bd=k=>k==='back:list'&&venc?`<span class="sbdg">${venc}</span>`:k==='sup'&&val?`<span class="sbdg" style="background:#7e22ce">${val}</span>`:k==='hp'&&hpBadge()?`<span class="sbdg" style="background:#d97706">${hpBadge()}</span>`:'';
   s.innerHTML=`<div class="side-brand">${SYM(34)}<div class="min-w-0"><b>mantify</b><span>Control de mantenimiento</span></div></div>
   <nav class="side-nav">${SIDE.map(([g,items])=>{const it=items.filter(([k])=>vis(k));return it.length?`<p class="side-g">${g}</p>`+it.map(([k,ic,l])=>`<button type="button" class="side-i${act(k)?' on':''}" onclick="sideGo('${k}')"><span class="side-ic">${ic}</span><span class="side-l">${l}</span>${bd(k)}</button>`).join(''):''}).join('')}</nav>
@@ -87,8 +87,8 @@ function gSearch(v){
 
 /* ---------- Vista Backlogs ---------- */
 let bkSub='list',bkF={q:'',st:'',pr:'',sy:'',fa:'',venc:false},bkDetId=null,bkView='list';
-const BK_PRIV=['board','req','fal'];const bkCan=k=>!BK_PRIV.includes(k)||permVe(k); // Tablero, Repuestos y Fallas: según lo que el planner marque en Admin (permisos.js)
-const BK_SUBS=[['list','🔧 Backlogs'],['board','🗂️ Tablero'],['req','📦 Repuestos y servicios'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
+const BK_PRIV=['board','fal'];const bkCan=k=>!BK_PRIV.includes(k)||permVe(k); // Tablero, Repuestos y Fallas: según lo que el planner marque en Admin (permisos.js)
+const BK_SUBS=[['list','🔧 Backlogs'],['board','🗂️ Tablero'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
 function bkSet(k,v){bkF[k]=k==='venc'?!bkF.venc:v;renderBack()}
 function bkFiltered(){
   const s=nk(bkF.q);
@@ -122,7 +122,6 @@ function renderBack(){
   const el=$('v-back');if(!el)return;
   if(!bkCan(bkSub))bkSub='list';
   const subBar=`<div class="subbar">${BK_SUBS.filter(([k])=>bkCan(k)).map(([k,l])=>`<button type="button" onclick="bkGo('${k}')" class="btn ${bkSub===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
-  if(bkSub==='req'){el.innerHTML=subBar+rqView();return}
   if(bkSub==='fal'){el.innerHTML=subBar+falView();return}
   const l=bkFiltered(),systems=[...new Set([...BK_SYS,...backlogs.map(b=>b.system).filter(Boolean)])],fams=[...new Set(fleet.map(e=>e.category).filter(Boolean))].sort();
   const o=(v,t,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(t)}</option>`;
