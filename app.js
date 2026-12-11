@@ -1401,8 +1401,8 @@ function makePdfRep(d){
    ===================================================================== */
 const ROLE_L={admin:'Planner / Administrador (control total)',supervisor:'Supervisor / Jefe (valida y programa)',tecnico:'Técnico / personal de campo',repuestos:'Responsable de repuestos (solo seguimiento de pedidos)'};
 const PERFIL_D={tecnico:'Registra backlogs, engrases y neumáticos, y cierra trabajos con su firma.',repuestos:'Solo ve el seguimiento de los pedidos de materiales y repuestos y su estado. No registra ni modifica nada.',supervisor:'Además valida o devuelve trabajos, programa preventivos y configura planes.',admin:'Control total: personal, flota, eliminaciones, reaperturas y respaldos.'};
-const CARGOS=['Técnico mecánico','Técnico electricista','Técnico electrónico','Técnico de neumáticos','Engrasador','Soldador','Operador','Supervisor de mantenimiento','Supervisor eléctrico','Jefe de mantenimiento','Jefe de taller','Planner de mantenimiento','Administrador del sistema'];
-const POS_DEF={tecnico:'Técnico mecánico',supervisor:'Supervisor de mantenimiento',admin:'Planner de mantenimiento'};
+const CARGOS=['Responsable de repuestos','Técnico mecánico','Técnico electricista','Técnico electrónico','Técnico de neumáticos','Engrasador','Soldador','Operador','Supervisor de mantenimiento','Supervisor eléctrico','Jefe de mantenimiento','Jefe de taller','Planner de mantenimiento','Administrador del sistema'];
+const POS_DEF={tecnico:'Técnico mecánico',supervisor:'Supervisor de mantenimiento',admin:'Planner de mantenimiento',repuestos:'Responsable de repuestos'};
 const roleFromPos=p=>{p=nk(p);return /planner|administrador|admin|gerente/.test(p)?'admin':/supervisor|jefe|coordinador|residente/.test(p)?'supervisor':/repuesto|almacen/.test(p)?'repuestos':'tecnico'};
 const posOf=n=>(me&&String(n||'').trim()===me.name)?(me.position||''):'';
 const ROLE_S={admin:'Planner',supervisor:'Supervisor',tecnico:'Técnico',repuestos:'Repuestos'};
