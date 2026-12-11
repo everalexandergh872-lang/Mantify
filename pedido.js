@@ -1,17 +1,18 @@
 /* =====================================================================
    SGIF-FOR-MTTO-03 · PEDIDO DE MATERIALES / REPUESTOS Y/O SERVICIOS (dentro del backlog)
-   Flujo: Borrador → Enviado a logística → Atendido.
-   Firmas visibles: Solicitante y Logística (la firma el Jefe de Mantenimiento o el planner).
+   Flujo: Borrador → Enviado al supervisor → Atendido.
+   Firmas: SOLICITADO POR y VB JEFE / SUPERVISOR DE MANTENIMIENTO (el pedido NO va a logística).
    V°B° Gerencia y V°B° Administración quedan ocultos hasta definir su flujo.
    El pedido REEMPLAZA a la antigua «Solicitud de partes». Se carga después de f40.js.
    ===================================================================== */
 const P03={cod:'SGIF-FOR-MTTO-03',vig:'27/03/2025',ver:'0',tit:'SISTEMA DE GESTIÓN INVERSIONES FELÍCITA - PEDIDO DE MATERIALES / REPUESTOS Y/ O SERVICIOS'};
 const PED_PRIO=[['1 día',[226,75,74]],['De 2 a 5 días',[239,159,39]],['De 5 a 10 días',[242,217,78]],['De 10 a 20 días',[99,153,34]]];
-const PED_ST={BORRADOR:{l:'Borrador',c:'#94a3b8'},ENVIADO:{l:'Enviado a logística',c:'#f59e0b'},ATENDIDO:{l:'Atendido',c:'#10b981'}};
+const PED_ST={BORRADOR:{l:'Borrador',c:'#94a3b8'},ENVIADO:{l:'Enviado al supervisor',c:'#f59e0b'},ATENDIDO:{l:'Atendido',c:'#10b981'}};
 const PED_PRIO_DEF=b=>Math.max(0,PR_K.indexOf(b&&b.criticality));
 // las reglas de la base no permiten modificar un backlog ya cerrado (COMPLETADO) ni anulado, salvo el planner
 const pedCanWrite=b=>isAdmin()||(b.status!=='COMPLETADO'&&b.status!=='ANULADO');
-const esLogistica=()=>!!me&&(isAdmin()||esJefe());
+// quien da el V°B° al pedido: Jefe / Supervisor de Mantenimiento (o el planner)
+const esLogistica=()=>!!me&&(isAdmin()||me.role==='supervisor'||esJefe());
 // ítems del pedido (convierte la antigua «solicitud de partes» si hace falta)
 const pedItemsOf=b=>{const it=b&&b.ped&&Array.isArray(b.ped.items)?b.ped.items:(b&&b.parts||[]).map(x=>({m:x.d||'',np:x.np||'',mc:'',u:x.med||'',c:x.cant??'',o:'',f:''}));return it.filter(x=>x&&(x.m||x.np))};
 // Catálogo: lo ya pedido o usado antes (descripción → N° de parte, marca, U/M) para autocompletar
@@ -41,7 +42,7 @@ async function pedPdf(b){
   K.row([K.lab('Observaciones:',.14),K.val(p.obs||'',.86)],12);
   K.row([{v:'Nota: Los requerimientos deben contar con datos precisos, para su mejor entendimiento.',w:1,sz:6.4,nb:true}],4.5);
   K.gap(3);
-  K.sigs([{h:'Solicitante',name:el.name||b.detectedBy||'',date:el.date||b.observationDate||'',sig:el.sig||''},{h:'Logística',name:rc.name||'',date:rc.date||'',sig:rc.sig||''}]);
+  pedSigs(K,[{h:'SOLICITADO POR :',name:el.name||b.detectedBy||'',pos:el.pos||pedPos(el.name||b.detectedBy),date:el.date||b.observationDate||'',sig:el.sig||''},{h:'VB JEFE / SUPERVISOR DE MANTENIMIENTO',name:rc.name||'',pos:rc.pos||'',date:rc.date||'',sig:rc.sig||''}]);
   const ph=items.map((m,i)=>({n:i+1,m,src:m&&m.f})).filter(x=>x.src);
   if(ph.length){ // ANEXO FOTOGRÁFICO: una foto de referencia por repuesto (2 por fila)
     K.newPage();K.row([{v:'ANEXO FOTOGRÁFICO',w:1,lab:true,al:'center',sz:9}],7);
@@ -59,6 +60,25 @@ async function pedPdf(b){
   for(let q=1;q<=n;q++){doc.setPage(q);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(110,120,135);doc.text(K.t(P03.cod+'  |  '+(p.num||'')+'  |  '+bkNo(b)+'  |  Página '+q+' de '+n),W/2,292,{align:'center'})}
   return {blob:doc.output('blob'),name:String(P03.cod+'_'+(p.num||'PD')+'_'+(e.code||'')+'.pdf').replace(/[^A-Za-z0-9_.-]/g,'_')};
 }
+// cargo de una persona (para el bloque de firmas)
+const pedPos=n=>{try{const k=nk(n);if(!k)return '';if(me&&nk(me.name)===k&&me.position)return me.position;const x=(typeof staffList!=='undefined'?staffList:[]).find(u=>nk(u.name)===k);return x&&x.position||''}catch(_){return ''}};
+// Bloque de firmas con la estructura del formato: encabezado azul + NOMBRE / CARGO / FIRMA / FECHA
+function pedSigs(K,cols){
+  const {doc,M,CW,t,S}=K,n=cols.length,gap=6,w=(CW-gap*(n-1))/n,hH=7*S,rH=6.5*S,sH=26*Math.max(S,.8),lw=w*.26,fill=[184,204,228],bd=[30,40,60];
+  K.need(hH+3*rH+sH+2);let y=K.y();
+  cols.forEach((c,i)=>{const x=M+i*(w+gap);let yy=y;
+    doc.setDrawColor(...bd);doc.setLineWidth(.25);doc.setFillColor(...PDFC.sec);doc.rect(x,yy,w,hH,'FD');
+    doc.setFont('helvetica','bold');doc.setFontSize(7.4*S);doc.setTextColor(255,255,255);doc.text(t(c.h),x+w/2,yy+hH/2+1.2*S,{align:'center'});yy+=hH;
+    [['NOMBRE :',c.name,rH],['CARGO :',c.pos,rH],['FIRMA :','',sH],['FECHA :',c.date?fmtD(c.date):'',rH]].forEach(([l,v,h])=>{
+      doc.setFillColor(...fill);doc.rect(x,yy,lw,h,'FD');doc.rect(x+lw,yy,w-lw,h);
+      doc.setFont('helvetica','bold');doc.setFontSize(7*S);doc.setTextColor(...PDFC.tx);doc.text(l,x+1.5,yy+h/2+1,{baseline:'alphabetic'});
+      if(l==='FIRMA :'){if(c.sig)K.fit(c.sig,x+lw+2,yy+1.5,w-lw-4,h-3)}
+      else if(v){doc.setFont('helvetica','normal');doc.setFontSize(7.4*S);doc.text(doc.splitTextToSize(t(v),w-lw-3)[0]||'',x+lw+1.5,yy+h/2+1)}
+      yy+=h});
+  });
+  K.skip(hH+3*rH+sH+2);
+}
+
 function pedMsg(b){
   const p=b.ped||{},L=pedItems(b),e=eqOf(b.fleetId)||{};
   return ['*PEDIDO DE MATERIALES / REPUESTOS · '+P03.cod+'*','N° '+(p.num||''),'Backlog: '+bkNo(b)+' · Equipo: '+(e.code||''),'Proyecto: '+(b.proyecto||''),'Requerido por: '+((b.elab||{}).name||b.detectedBy||''),
@@ -73,12 +93,12 @@ function pedCard(b){
   const step=(k,i)=>{const on=i===cur,done=i<cur,c=PED_ST[k].c;return `<div style="flex:1;min-width:7rem;padding:.4rem .5rem;border:1px solid ${done||on?c:'#334155'};background:${done||on?c+'22':'transparent'};color:${done||on?c:'#94a3b8'};font-size:12px;font-weight:${on?700:500}">${done?'✓ ':''}${PED_ST[k].l}</div>`};
   const eta=p.rcv&&p.rcv.eta?' · llegada estimada '+fmtD(p.rcv.eta):'';
   const wr=pedCanWrite(b);let act=`<button type="button" onclick="pedOpen('${b.id}')" class="btn bg-slate-700 !py-1">📄 PDF / compartir</button>`;
-  if(wr&&st==='BORRADOR'&&L.length)act+=`<button type="button" onclick="pedSend('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1">📨 Enviar a logística</button>`;
-  if(wr&&st==='ENVIADO'&&esLogistica())act+=(p.rcv&&p.rcv.sig?`<button type="button" onclick="pedDone('${b.id}')" class="btn bg-emerald-500 text-slate-950 !py-1">✅ Marcar atendido (repuestos recibidos)</button>`:`<button type="button" onclick="pedSign('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">✍️ Firmar recepción (Logística)</button>`);
+  if(wr&&st==='BORRADOR'&&L.length)act+=`<button type="button" onclick="pedSend('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1">📨 Enviar al supervisor</button>`;
+  if(wr&&st==='ENVIADO'&&esLogistica())act+=(p.rcv&&p.rcv.sig?`<button type="button" onclick="pedDone('${b.id}')" class="btn bg-emerald-500 text-slate-950 !py-1">✅ Marcar atendido (repuestos recibidos)</button>`:`<button type="button" onclick="pedSign('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">✍️ Dar V°B° y firmar (Jefe / Supervisor)</button>`);
   if(st==='ATENDIDO'&&open&&b.status!=='PROGRAMADO'&&b.status!=='EN_EJECUCION')act+=`<button type="button" onclick="bkMove('${b.id}','PROGRAMADO')" class="btn bg-cyan-500/20 text-cyan-300 !py-1">📅 Programar actividad</button>`;
   return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="font-semibold">📦 Pedido de materiales / repuestos <span class="mono text-xs text-slate-400">${esc(P03.cod)}</span></p><p class="text-xs text-slate-400">${p.num?'<b class="mono text-amber-400">'+esc(p.num)+'</b> · ':''}${esc(p.area||'')} · ${esc((PED_PRIO[Number(p.prio)||0]||PED_PRIO[0])[0])}${eta}</p></div></div>
   <div class="flex mt-2" style="gap:2px;flex-wrap:wrap">${ord.map(step).join('')}</div>
-  ${st==='ENVIADO'&&!(p.rcv&&p.rcv.sig)?'<p class="text-xs text-amber-400 mt-2">⏳ Esperando la firma de recepción de Logística (Jefe de Mantenimiento).</p>':''}
+  ${st==='ENVIADO'&&!(p.rcv&&p.rcv.sig)?'<p class="text-xs text-amber-400 mt-2">⏳ Esperando el V°B° y la firma del Jefe / Supervisor de Mantenimiento.</p>':''}
   ${st==='ATENDIDO'?`<p class="text-xs text-emerald-400 mt-2">✔ Repuestos atendidos${p.doneAt?' el '+fmtD(String(p.doneAt).slice(0,10)):''}. ${open?'Ya puedes programar la actividad.':''}</p>`:''}
   <div class="mt-2 text-sm">${L.slice(0,6).map((m,i)=>`<p style="display:flex;align-items:center;gap:.4rem">${m.f?`<img src="${esc(m.f)}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:.3rem;border:1px solid #475569;flex:none">`:''}<span>${i+1}. ${esc(m.m||'')}${m.np?' <span class="mono text-xs text-slate-400">['+esc(m.np)+']</span>':''}${m.mc?' · '+esc(m.mc):''}${m.c!==''&&m.c!=null?' · <b>'+esc(m.c)+'</b> '+esc(m.u||''):''}</span></p>`).join('')}${L.length>6?`<p class="text-xs text-slate-500">… y ${L.length-6} más en el PDF</p>`:''}</div>
   <div class="flex gap-2 flex-wrap mt-3">${act}</div></div>`;
@@ -87,7 +107,7 @@ function pedCard(b){
 /* ---------- Acciones ---------- */
 function pedReq(b,st,eta){ // el pedido figura en la lista de «Repuestos y servicios» del backlog
   const p=b.ped||{},desc=pedItemsOf(b).map(m=>m.m).filter(Boolean).slice(0,3).join(', ');
-  const r={id:'PED',type:'R',num:p.num,desc,provider:'Logística',reqDate:(p.sentAt||'').slice(0,10)||today(),estDate:eta||'',st,doneDate:st==='ATENDIDO'?today():''};
+  const r={id:'PED',type:'R',num:p.num,desc,provider:'Jefe / Supervisor de Mantenimiento',reqDate:(p.sentAt||'').slice(0,10)||today(),estDate:eta||'',st,doneDate:st==='ATENDIDO'?today():''};
   const reqs=(b.reqs||[]).filter(x=>x.id!=='PED'&&x.num!==p.num);reqs.unshift({...((b.reqs||[]).find(x=>x.id==='PED')||{}),...r});return reqs;
 }
 async function pedSend(id){
@@ -97,8 +117,8 @@ async function pedSend(id){
   p.st='ENVIADO';p.sentAt=new Date().toISOString();p.sentBy=me?me.name:'';p.date=p.date||today();
   const nb={...b,ped:p,parts:[],rqMain:b.rqMain||p.num,reqs:pedReq({...b,ped:p},'SOLICITADO',''),
     status:bkOpen(b)&&['REGISTRADO','PLANIFICADO','PROGRAMADO'].includes(b.status)?'ESPERA_REPUESTOS':b.status,
-    log:bkLog(b,'Pedido '+p.num+' ('+P03.cod+') enviado a logística por '+(me?me.name:''))};
-  put('backlogs',nb);toast('Pedido '+p.num+' enviado a logística');
+    log:bkLog(b,'Pedido '+p.num+' ('+P03.cod+') enviado al supervisor por '+(me?me.name:''))};
+  put('backlogs',nb);toast('Pedido '+p.num+' enviado al supervisor / jefe de Mantenimiento');
   setTimeout(()=>pedOpen(id),300);
 }
 async function pedOpen(id){
@@ -110,28 +130,28 @@ async function pedOpen(id){
   show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold text-emerald-400">📦 Pedido de materiales listo</h3><p class="text-xs text-slate-400">${esc(P.name)}</p></div><button type="button" onclick="hide();bkDetail('${id}')" class="text-slate-400 text-xl">✕</button></div>
   <p class="text-xs mt-2 ${p.st==='ENVIADO'||p.st==='ATENDIDO'?'text-emerald-400':'text-amber-400'}">${esc((PED_ST[p.st]||PED_ST.BORRADOR).l)}</p>
   <div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:window._ped.text})}</div>
-  <div class="mt-3 pt-3 border-t border-slate-700 space-y-2"><label class="block text-xs text-slate-400 font-semibold">Correo de Logística<input id="ped-mail" type="email" class="inp mt-1 font-normal" placeholder="logistica@empresa.com" value="${esc(mail)}"></label>
+  <div class="mt-3 pt-3 border-t border-slate-700 space-y-2"><label class="block text-xs text-slate-400 font-semibold">Correo del supervisor / jefe de Mantenimiento<input id="ped-mail" type="email" class="inp mt-1 font-normal" placeholder="supervisor@empresa.com" value="${esc(mail)}"></label>
    <button type="button" onclick="pedMail()" class="btn bg-violet-500/20 text-violet-300 w-full">✉️ Enviar por correo</button>
    <button type="button" onclick="hide();bkDetail('${id}')" class="btn bg-slate-800 border border-slate-600 w-full">← Volver al backlog</button></div>`,'30rem');
 }
 function pedMail(){
   const w=window._ped;if(!w)return;const el=$('ped-mail'),to=(el&&el.value||'').trim();
-  if(!to||!/^\S+@\S+\.\S+$/.test(to)){toast('Escribe el correo de Logística');return}
+  if(!to||!/^\S+@\S+\.\S+$/.test(to)){toast('Escribe el correo del supervisor / jefe de Mantenimiento');return}
   try{localStorage.setItem('pedMail',to)}catch(_){}
   const a=document.createElement('a');a.href=w.url;a.download=w.name;document.body.appendChild(a);a.click();a.remove();
   window.location.href='mailto:'+encodeURIComponent(to).replace('%40','@')+'?subject='+encodeURIComponent(w.subj)+'&body='+encodeURIComponent(w.text+'\n\nAdjunta el PDF descargado: '+w.name);
   toast('PDF descargado: adjúntalo en el correo');
 }
-// Logística (Jefe de Mantenimiento / planner) firma la recepción del pedido
+// Jefe / Supervisor de Mantenimiento da el V°B° y firma el pedido
 function pedSign(id){
   const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica()||!pedCanWrite(b))return;
-  show(`<div class="flex justify-between items-start"><div><span class="text-xs font-bold text-amber-400">${esc((b.ped||{}).num||'')} · ${esc(P03.cod)}</span><h3 class="text-lg font-bold">Recepción del pedido · Logística</h3><p class="text-xs text-slate-400">${esc(bkNo(b))} · ${esc(eqOf(b.fleetId).code)} · ${pedItemsOf(b).length} ítem(s)</p></div><button type="button" onclick="bkDetail('${id}')" class="text-slate-400 text-xl">✕</button></div>
+  show(`<div class="flex justify-between items-start"><div><span class="text-xs font-bold text-amber-400">${esc((b.ped||{}).num||'')} · ${esc(P03.cod)}</span><h3 class="text-lg font-bold">V°B° del pedido · Jefe / Supervisor de Mantenimiento</h3><p class="text-xs text-slate-400">${esc(bkNo(b))} · ${esc(eqOf(b.fleetId).code)} · ${pedItemsOf(b).length} ítem(s)</p></div><button type="button" onclick="bkDetail('${id}')" class="text-slate-400 text-xl">✕</button></div>
   <form id="pedf" onsubmit="return false" class="space-y-3 mt-3">
    <div class="g2">${field('pgName','Nombre',me.name,'readonly')}${field('pgPos','Cargo',me.position||'','readonly')}</div>
    ${field('pgEta','Fecha estimada de llegada',((b.ped||{}).rcv||{}).eta||'','','date')}
    <label class="block text-xs text-slate-400 font-semibold">Observaciones<textarea maxlength="1000" name="note" rows="2" class="inp mt-1 font-normal"></textarea></label>
-   ${sigBox('Firma de Logística')}<p id="pedmsg" class="text-xs text-red-400 hidden"></p>
-   <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="bkDetail('${id}')" class="btn bg-slate-800 border border-slate-600">Cancelar</button><button type="button" onclick="pedSignOk('${id}')" class="btn bg-emerald-500 text-slate-950">✍️ Firmar recepción</button></div></form>`,'34rem');
+   ${sigBox('Firma del Jefe / Supervisor de Mantenimiento')}<p id="pedmsg" class="text-xs text-red-400 hidden"></p>
+   <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="bkDetail('${id}')" class="btn bg-slate-800 border border-slate-600">Cancelar</button><button type="button" onclick="pedSignOk('${id}')" class="btn bg-emerald-500 text-slate-950">✍️ Firmar V°B°</button></div></form>`,'34rem');
   sigInit(mySig());
 }
 function pedSignOk(id){
@@ -139,8 +159,8 @@ function pedSignOk(id){
   if(!sig.drawn){const m=$('pedmsg');m.textContent='Falta tu firma. Regístrala en tu perfil para que se cargue sola.';m.classList.remove('hidden');return}
   const eta=F.pgEta.value||'',rcv={name:me.name,pos:me.position||'',uid:me.uid,date:today(),sig:sigData(),eta,note:(F.note.value||'').trim()};
   const p={...(b.ped||{}),rcv};
-  put('backlogs',{...b,ped:p,reqs:pedReq({...b,ped:p},'APROBADO',eta),log:bkLog(b,'Pedido '+(p.num||'')+' recibido y firmado por logística: '+me.name+(eta?' · llegada estimada '+fmtD(eta):''))});
-  toast('Recepción firmada');setTimeout(()=>bkDetail(id),150);
+  put('backlogs',{...b,ped:p,reqs:pedReq({...b,ped:p},'APROBADO',eta),log:bkLog(b,'Pedido '+(p.num||'')+' V°B° y firma del supervisor / jefe: '+me.name+(eta?' · llegada estimada '+fmtD(eta):''))});
+  toast('V°B° firmado');setTimeout(()=>bkDetail(id),150);
 }
 // Repuestos recibidos: el pedido queda Atendido y se avisa al solicitante para programar la actividad
 function pedDone(id){
