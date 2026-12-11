@@ -7,7 +7,10 @@
    ===================================================================== */
 const P03={cod:'SGIF-FOR-MTTO-03',vig:'27/03/2025',ver:'0',tit:'SISTEMA DE GESTIÓN INVERSIONES FELÍCITA - PEDIDO DE MATERIALES / REPUESTOS Y/ O SERVICIOS'};
 const PED_PRIO=[['1 día',[226,75,74]],['De 2 a 5 días',[239,159,39]],['De 5 a 10 días',[242,217,78]],['De 10 a 20 días',[99,153,34]]];
-const PED_ST={BORRADOR:{l:'Borrador',c:'#94a3b8'},ENVIADO:{l:'Enviado al supervisor',c:'#f59e0b'},ATENDIDO:{l:'Atendido',c:'#10b981'}};
+const PED_ST={BORRADOR:{l:'Borrador',c:'#94a3b8'},ENVIADO:{l:'Por V°B° del supervisor',c:'#f59e0b'},APROBADO:{l:'Aprobado por el supervisor',c:'#3b82f6'},REPUESTOS:{l:'Enviado a repuestos',c:'#8b5cf6'},ATENDIDO:{l:'Atendido',c:'#10b981'}};
+const PED_ORD=['BORRADOR','ENVIADO','APROBADO','REPUESTOS','ATENDIDO'],PED_DIAS=[1,5,10,20];
+// etapa real del pedido: ENVIADO + firma del supervisor = APROBADO (aún no enviado a repuestos)
+const pedStage=p=>{p=p||{};const st=PED_ST[p.st]?p.st:'BORRADOR';return st==='ENVIADO'&&p.rcv&&p.rcv.sig?'APROBADO':st};
 const PED_PRIO_DEF=b=>Math.max(0,PR_K.indexOf(b&&b.criticality));
 // las reglas de la base no permiten modificar un backlog ya cerrado (COMPLETADO) ni anulado, salvo el planner
 const pedCanWrite=b=>isAdmin()||(b.status!=='COMPLETADO'&&b.status!=='ANULADO');
@@ -89,15 +92,19 @@ const pedItems=pedItemsOf;
 /* ---------- Tarjeta dentro del detalle del backlog ---------- */
 function pedCard(b){
   const L=pedItemsOf(b),p=b.ped||{};if(!L.length&&!p.num)return '';
-  const st=p.st&&PED_ST[p.st]?p.st:'BORRADOR',ord=['BORRADOR','ENVIADO','ATENDIDO'],cur=ord.indexOf(st),open=bkOpen(b);
-  const step=(k,i)=>{const on=i===cur,done=i<cur,c=PED_ST[k].c;return `<div style="flex:1;min-width:7rem;padding:.4rem .5rem;border:1px solid ${done||on?c:'#334155'};background:${done||on?c+'22':'transparent'};color:${done||on?c:'#94a3b8'};font-size:12px;font-weight:${on?700:500}">${done?'✓ ':''}${PED_ST[k].l}</div>`};
+  const st=pedStage(p),ord=PED_ORD,cur=ord.indexOf(st),open=bkOpen(b);
+  const step=(k,i)=>{const on=i===cur,done=i<cur,c=PED_ST[k].c;return `<div style="flex:1;min-width:6rem;padding:.4rem .5rem;border:1px solid ${done||on?c:'#334155'};background:${done||on?c+'22':'transparent'};color:${done||on?c:'#94a3b8'};font-size:12px;font-weight:${on?700:500}">${done?'✓ ':''}${PED_ST[k].l}</div>`};
   const eta=p.rcv&&p.rcv.eta?' · llegada estimada '+fmtD(p.rcv.eta):'';
   const wr=pedCanWrite(b);let act=`<button type="button" onclick="pedOpen('${b.id}')" class="btn bg-slate-700 !py-1">📄 PDF / compartir</button>`;
   if(wr&&st==='BORRADOR'&&L.length)act+=`<button type="button" onclick="pedSend('${b.id}')" class="btn bg-amber-500 text-slate-950 !py-1">📨 Enviar al supervisor</button>`;
-  if(wr&&st==='ENVIADO'&&esLogistica())act+=(p.rcv&&p.rcv.sig?`<button type="button" onclick="pedDone('${b.id}')" class="btn bg-emerald-500 text-slate-950 !py-1">✅ Marcar atendido (repuestos recibidos)</button>`:(bkApr(b)==='SUPERVISOR'||bkApr(b)==='OBSERVADO'?'':`<button type="button" onclick="pedSign('${b.id}')" class="btn bg-violet-500/20 text-violet-300 !py-1">✍️ Dar V°B° y firmar (Jefe / Supervisor)</button>`));
+  if(wr&&st==='APROBADO'&&esLogistica())act+=`<button type="button" onclick="pedToRep('${b.id}')" class="btn bg-violet-500 text-white !py-1">📤 Enviar a repuestos</button>`;
+  if(wr&&st==='ENVIADO'&&esLogistica()&&bkApr(b)!=='SUPERVISOR'&&bkApr(b)!=='OBSERVADO')act+=`<button type="button" onclick="pedSign('${b.id}')" class="btn bg-blue-500/20 text-blue-300 !py-1">✍️ Dar V°B° y firmar (Jefe / Supervisor)</button>`;
+  if(wr&&st==='REPUESTOS'&&esLogistica())act+=`<button type="button" onclick="pedDone('${b.id}')" class="btn bg-emerald-500 text-slate-950 !py-1">✅ Marcar atendido (repuestos recibidos)</button>`;
   if(st==='ATENDIDO'&&open&&b.status!=='PROGRAMADO'&&b.status!=='EN_EJECUCION')act+=`<button type="button" onclick="bkMove('${b.id}','PROGRAMADO')" class="btn bg-cyan-500/20 text-cyan-300 !py-1">📅 Programar actividad</button>`;
   return `<div class="dcard"><div class="flex justify-between items-start gap-2 flex-wrap"><div><p class="font-semibold">📦 Pedido de materiales / repuestos <span class="mono text-xs text-slate-400">${esc(P03.cod)}</span></p><p class="text-xs text-slate-400">${p.num?'<b class="mono text-amber-400">'+esc(p.num)+'</b> · ':''}${esc(p.area||'')} · ${esc((PED_PRIO[Number(p.prio)||0]||PED_PRIO[0])[0])}${eta}</p></div></div>
   <div class="flex mt-2" style="gap:2px;flex-wrap:wrap">${ord.map(step).join('')}</div>
+  ${st==='APROBADO'?`<p class="text-xs mt-2" style="color:#60a5fa">✔ V°B° de ${esc((p.rcv||{}).name||'')}${(p.rcv||{}).date?' el '+fmtD(p.rcv.date):''}. Ya puedes enviarlo al responsable de repuestos.</p>`:''}
+  ${st==='REPUESTOS'?`<p class="text-xs mt-2" style="color:#a78bfa">📤 Enviado a repuestos${p.repAt?' el '+fmtD(String(p.repAt).slice(0,10)):''}${p.repBy?' por '+esc(p.repBy):''}. El responsable de repuestos le hace seguimiento.</p>`:''}
   ${st==='ENVIADO'&&!(p.rcv&&p.rcv.sig)?'<p class="text-xs text-amber-400 mt-2">⏳ Va junto con el backlog: se valida cuando el Jefe / Supervisor de Mantenimiento da su V°B°.</p>':''}
   ${st==='ATENDIDO'?`<p class="text-xs text-emerald-400 mt-2">✔ Repuestos atendidos${p.doneAt?' el '+fmtD(String(p.doneAt).slice(0,10)):''}. ${open?'Ya puedes programar la actividad.':''}</p>`:''}
   <div class="mt-2 text-sm">${L.slice(0,6).map((m,i)=>`<p style="display:flex;align-items:center;gap:.4rem">${m.f?`<img src="${esc(m.f)}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:.3rem;border:1px solid #475569;flex:none">`:''}<span>${i+1}. ${esc(m.m||'')}${m.np?' <span class="mono text-xs text-slate-400">['+esc(m.np)+']</span>':''}${m.mc?' · '+esc(m.mc):''}${m.c!==''&&m.c!=null?' · <b>'+esc(m.c)+'</b> '+esc(m.u||''):''}</span></p>`).join('')}${L.length>6?`<p class="text-xs text-slate-500">… y ${L.length-6} más en el PDF</p>`:''}</div>
@@ -164,7 +171,7 @@ function pedSignOk(id){
 }
 // Repuestos recibidos: el pedido queda Atendido y se avisa al solicitante para programar la actividad
 function pedDone(id){
-  const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica()||!pedCanWrite(b))return;const p={...(b.ped||{}),st:'ATENDIDO',doneAt:new Date().toISOString(),doneBy:me.name};
+  const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica()||!pedCanWrite(b))return;if(!['REPUESTOS','ENVIADO'].includes((b.ped||{}).st)||!((b.ped||{}).rcv||{}).sig){note('El pedido debe estar aprobado y enviado a repuestos.');return}const p={...(b.ped||{}),st:'ATENDIDO',doneAt:new Date().toISOString(),doneBy:me.name};
   const reqs=pedReq({...b,ped:p},'ATENDIDO',(p.rcv||{}).eta||'');
   const nb={...b,ped:p,reqs,status:b.status==='ESPERA_REPUESTOS'&&!reqs.some(rqPend)?'PLANIFICADO':b.status,log:bkLog(b,'Pedido '+(p.num||'')+' atendido (repuestos recibidos) · se avisa al solicitante para programar la actividad')};
   put('backlogs',nb);
@@ -173,4 +180,55 @@ function pedDone(id){
   show(`<h3 class="font-bold text-emerald-400">✔ Pedido ${esc(p.num||'')} atendido</h3><p class="text-sm mt-2">El backlog ${esc(bkNo(b))} ya puede programarse. Avisa a <b>${esc(who)}</b>:</p>
    <div class="grid gap-2 mt-3"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">📲 Avisar por WhatsApp</a>
    <button type="button" onclick="bkDetail('${id}')" class="btn bg-slate-800 border border-slate-600">← Volver al backlog</button></div>`,'26rem');
+}
+
+
+/* ---------- Enviar el pedido aprobado al responsable de repuestos ---------- */
+function pedToRep(id){
+  const b=backlogs.find(x=>x.id===id);if(!b||!esLogistica()||!pedCanWrite(b))return;
+  if(pedStage(b.ped)!=='APROBADO'){note('El pedido debe tener primero el V°B° del supervisor.');return}
+  const p={...b.ped,st:'REPUESTOS',repAt:new Date().toISOString(),repBy:me.name};
+  put('backlogs',{...b,ped:p,reqs:pedReq({...b,ped:p},'APROBADO',(p.rcv||{}).eta||''),log:bkLog(b,'Pedido '+(p.num||'')+' enviado al responsable de repuestos por '+me.name)});
+  toast('📤 Pedido '+(p.num||'')+' enviado al responsable de repuestos');setTimeout(()=>bkDetail(id),150);
+}
+
+/* ---------- Seguimiento de pedidos (responsable de repuestos · solo lectura) ---------- */
+let pedF={st:'',q:''};
+const pedFecha=x=>x?fmtD(String(x).slice(0,10)):'';
+const pedAll=()=>backlogs.filter(b=>b.ped&&b.ped.num&&pedStage(b.ped)!=='BORRADOR'&&pedItemsOf(b).length);
+function pedDias(p){ // días desde que se envió; vence según la prioridad del pedido
+  const d0=(p.sentAt||'').slice(0,10);if(!d0)return null;const n=Math.max(0,Math.round((new Date(today())-new Date(d0))/864e5)),lim=PED_DIAS[Number(p.prio)||0];
+  return {n,lim,vence:n>lim};
+}
+function renderPed(){
+  const el=$('v-ped');if(!el)return;
+  const all=pedAll(),q=nk(pedF.q),rd=isRep();
+  const cnt=k=>all.filter(b=>pedStage(b.ped)===k).length;
+  const list=all.filter(b=>(!pedF.st||pedStage(b.ped)===pedF.st)&&(!q||nk([b.ped.num,bkNo(b),eqOf(b.fleetId).code,eqOf(b.fleetId).category,b.component,b.detectedBy,b.proyecto,pedItemsOf(b).map(m=>m.m+' '+m.np).join(' ')].join(' ')).includes(q)))
+    .sort((a,b)=>{const ra=pedStage(a.ped)==='ATENDIDO',rb=pedStage(b.ped)==='ATENDIDO';if(ra!==rb)return ra?1:-1;return String(b.ped.sentAt||'').localeCompare(String(a.ped.sentAt||''))});
+  const chip=(k,l,n,c)=>`<button type="button" onclick="pedF.st='${k}';renderPed()" class="btn !py-1 ${pedF.st===k?'bg-amber-500 text-slate-950':'bg-slate-700'}" style="white-space:nowrap">${l} <b>${n}</b></button>`;
+  const stp=p=>{const cur=PED_ORD.indexOf(pedStage(p));return `<div style="display:flex;gap:2px;margin-top:.5rem">${PED_ORD.slice(1).map((k,i)=>{const on=i+1===cur,dn=i+1<cur,c=PED_ST[k].c;return `<div style="flex:1;min-width:0;padding:.3rem .2rem;border-radius:.3rem;text-align:center;font-size:10.5px;line-height:1.15;border:1px solid ${dn||on?c:'#334155'};background:${dn||on?c+(on?'44':'22'):'transparent'};color:${dn||on?c:'#94a3b8'};font-weight:${on?700:500}">${dn?'✓ ':''}${PED_ST[k].l}</div>`}).join('')}</div>`};
+  const card=b=>{
+    const p=b.ped,e=eqOf(b.fleetId),stg=pedStage(p),S=PED_ST[stg],L=pedItemsOf(b),dd=stg==='ATENDIDO'?null:pedDias(p),pr=PED_PRIO[Number(p.prio)||0]||PED_PRIO[0];
+    const ev=[['📨 Enviado',pedFecha(p.sentAt)+(p.sentBy?' · '+p.sentBy:'')],['✔ V°B° supervisor',p.rcv&&p.rcv.sig?(pedFecha(p.rcv.date)+' · '+(p.rcv.name||'')):''],['📤 A repuestos',pedFecha(p.repAt)+(p.repBy?' · '+p.repBy:'')],['✅ Atendido',pedFecha(p.doneAt)+(p.doneBy?' · '+p.doneBy:'')]].filter(x=>x[1].trim()&&x[1].trim()!=='·');
+    return `<div class="dcard" style="border-color:${S.c}77"><div class="flex justify-between items-start gap-2 flex-wrap"><div class="min-w-0"><p class="font-semibold"><b class="mono text-amber-400">${esc(p.num)}</b> <span class="text-xs text-slate-400">· ${esc(bkNo(b))}</span></p><p class="text-sm">${esc(e.code)} <span class="text-xs text-slate-400">${esc(e.category||'')}${b.proyecto?' · '+esc(b.proyecto):''}</span></p><p class="text-xs text-slate-400">Solicita: ${esc((b.elab||{}).name||b.detectedBy||'')}${p.area?' · '+esc(p.area):''}</p></div>
+      <div style="text-align:right"><span class="bdg" style="color:${S.c};background:${S.c}1f;border-color:${S.c}66">${S.l}</span><p class="text-[11px] mt-1" style="color:rgb(${pr[1].join(',')})">● ${esc(pr[0])}</p>${dd?`<p class="text-[11px] ${dd.vence?'text-red-400':'text-slate-400'}">${dd.vence?'⏰ ':''}Día ${dd.n} de ${dd.lim}${dd.vence?' · excedido':''}</p>`:''}${p.rcv&&p.rcv.eta&&stg!=='ATENDIDO'?`<p class="text-[11px] text-slate-400">Llegada est. ${fmtD(p.rcv.eta)}</p>`:''}</div></div>
+      ${stp(p)}
+      <details class="mt-2"><summary class="text-xs text-slate-300" style="cursor:pointer;min-height:32px;display:flex;align-items:center">📋 ${L.length} ítem${L.length>1?'s':''} y fechas</summary>
+       <div class="mt-1 text-sm">${L.map((m,i)=>`<div style="display:flex;gap:.5rem;align-items:center;padding:.25rem 0;border-top:1px dashed #334155">${m.f?`<img src="${esc(m.f)}" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:.3rem;border:1px solid #475569;flex:none">`:'<span style="width:46px;flex:none"></span>'}<div class="min-w-0"><p>${i+1}. ${esc(m.m||'')}${m.c!==''&&m.c!=null?' · <b>'+esc(m.c)+'</b> '+esc(m.u||''):''}</p><p class="text-[11px] text-slate-400">${[m.np?'N° parte '+esc(m.np):'',m.mc?esc(m.mc):'',m.o?esc(m.o):''].filter(Boolean).join(' · ')}</p></div></div>`).join('')}</div>
+       ${p.obs?`<p class="text-xs text-slate-300 mt-2">📝 ${esc(p.obs)}</p>`:''}
+       <div class="mt-2 text-xs text-slate-400" style="display:grid;gap:.15rem">${ev.map(([l,v])=>`<span>${l}: <b class="text-slate-200">${esc(v)}</b></span>`).join('')}</div></details>
+      <div class="flex gap-2 flex-wrap mt-2"><button type="button" onclick="pedVerPdf('${b.id}')" class="btn bg-slate-700 !py-1">📄 Ver PDF</button>${rd?'':`<button type="button" onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1">🔧 Ver backlog</button>`}</div></div>`;
+  };
+  const venc=all.filter(b=>{const d=pedStage(b.ped)==='ATENDIDO'?null:pedDias(b.ped);return d&&d.vence}).length;
+  el.innerHTML=`<div class="flex justify-between items-end gap-2 flex-wrap"><div><h2 class="text-lg font-bold">🚚 Seguimiento de pedidos</h2><p class="text-xs text-slate-400">Pedidos de materiales y repuestos (${esc(P03.cod)}) y su estado actual${rd?' · solo lectura':''}</p></div>${venc?`<span class="bdg" style="color:#f87171;background:#ef44441f;border-color:#ef444466">⏰ ${venc} fuera de plazo</span>`:''}</div>
+   <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2"><input class="inp" type="search" placeholder="Buscar N° de pedido, backlog, equipo, repuesto o solicitante…" value="${esc(pedF.q)}" oninput="pedF.q=this.value;renderPedKeep()" id="qped">
+    <div class="flex gap-1 flex-wrap">${chip('','Todos',all.length)}${chip('ENVIADO','Por V°B°',cnt('ENVIADO'))}${chip('APROBADO','Aprobados',cnt('APROBADO'))}${chip('REPUESTOS','En repuestos',cnt('REPUESTOS'))}${chip('ATENDIDO','Atendidos',cnt('ATENDIDO'))}</div></div>
+   <div class="grid gap-3 md:grid-cols-2">${list.map(card).join('')||'<p class="text-sm text-slate-500 md:col-span-2">No hay pedidos en esta vista todavía. Aparecen cuando el técnico envía un backlog con su pedido de materiales.</p>'}</div>`;
+}
+function renderPedKeep(){const a=document.activeElement,pos=a&&a.selectionStart;renderPed();const i=$('qped');if(i&&a&&a.id==='qped'){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
+async function pedVerPdf(id){
+  const b=backlogs.find(x=>x.id===id);if(!b||!b.ped||!b.ped.num)return;
+  const P=await pedPdf(b);if(!P)return;const url=URL.createObjectURL(P.blob);
+  show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold">📄 Pedido ${esc(b.ped.num)}</h3><p class="text-xs text-slate-400">${esc(P.name)}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:pedMsg(b)})}</div>`,'30rem');
 }

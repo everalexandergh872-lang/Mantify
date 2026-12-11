@@ -45,7 +45,7 @@ function note(msg){
 
 /* ---------- Datos y sincronización ---------- */
 let fleet=[],backlogs=[],pms=[],db=null,auth=null,me=null,unsubs=[],usersList=[],cur='dash';
-const isAdmin=()=>!!me&&me.role==='admin',isSup=()=>!!me&&(me.role==='supervisor'||me.role==='admin'),adm=h=>isAdmin()?h:'',sup=h=>isSup()?h:'';
+const isAdmin=()=>!!me&&me.role==='admin',isSup=()=>!!me&&(me.role==='supervisor'||me.role==='admin'),isRep=()=>!!me&&me.role==='repuestos',adm=h=>isAdmin()?h:'',sup=h=>isSup()?h:'';
 const cfg=window.FIREBASE_CONFIG;
 try{ if(cfg.apiKey&&!/REEMPLAZA|TU_API_KEY/.test(cfg.apiKey+cfg.appId)){firebase.initializeApp(cfg);auth=firebase.auth();auth.languageCode='es';db=firebase.firestore();try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(_){}} }catch(e){console.error(e)}
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}};
@@ -131,9 +131,9 @@ function del(col,id){
 /* ---------- Navegación ---------- */
 function tab(t){
   if(t==='tr'){eqnRoute='neumaticos';t='gr'} // Engrase y Neumáticos es un solo apartado
-  if($('t-'+t).style.display==='none')t='dash';
+  if($('t-'+t).style.display==='none')t=isRep()?'ped':'dash';
   cur=t;
-  for(const k of['dash','back','hp','pm','plan','gr','tr','est','rep','fleet','sup','adm']){
+  for(const k of['dash','back','hp','pm','plan','ped','gr','tr','est','rep','fleet','sup','adm']){
     $('v-'+k).classList.toggle('hidden',k!==t);
     $('t-'+k).className='btn navb '+(k===t?'bg-amber-500 text-slate-950':'text-slate-300 hover:bg-slate-700');
   }
@@ -147,7 +147,7 @@ function navEdge(){const n=$('nav');n.classList.toggle('more-r',n.scrollLeft+n.c
 $('nav').addEventListener('scroll',navEdge,{passive:true});addEventListener('resize',navEdge);
 function renderDash(){if(isAdmin())renderDashAdm();else if(isSup())renderDashSup();else renderDashTec()}
 function render(){ renderSide();hpRenderAll();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
-  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else renderFleet(); supBadge() }
+  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='ped')renderPed();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else renderFleet(); supBadge() }
 function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
   $('t-sup').innerHTML='<span class="ic">🛡️'+(n?`<span class="bdg" style="border-width:1px;background:#7e22ce;color:#fff;border-color:#7e22ce;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Supervisor</span>'}
 const eqOf=id=>fleet.find(f=>f.id===id)||{code:'N/A',brand:'Equipo',model:'eliminado',serialNumber:'N/A'};
@@ -1399,14 +1399,14 @@ function makePdfRep(d){
 /* =====================================================================
    SESIÓN, ROLES Y PANEL DE ADMINISTRACIÓN (Planner)
    ===================================================================== */
-const ROLE_L={admin:'Planner / Administrador (control total)',supervisor:'Supervisor / Jefe (valida y programa)',tecnico:'Técnico / personal de campo'};
-const PERFIL_D={tecnico:'Registra backlogs, engrases y neumáticos, y cierra trabajos con su firma.',supervisor:'Además valida o devuelve trabajos, programa preventivos y configura planes.',admin:'Control total: personal, flota, eliminaciones, reaperturas y respaldos.'};
+const ROLE_L={admin:'Planner / Administrador (control total)',supervisor:'Supervisor / Jefe (valida y programa)',tecnico:'Técnico / personal de campo',repuestos:'Responsable de repuestos (solo seguimiento de pedidos)'};
+const PERFIL_D={tecnico:'Registra backlogs, engrases y neumáticos, y cierra trabajos con su firma.',repuestos:'Solo ve el seguimiento de los pedidos de materiales y repuestos y su estado. No registra ni modifica nada.',supervisor:'Además valida o devuelve trabajos, programa preventivos y configura planes.',admin:'Control total: personal, flota, eliminaciones, reaperturas y respaldos.'};
 const CARGOS=['Técnico mecánico','Técnico electricista','Técnico electrónico','Técnico de neumáticos','Engrasador','Soldador','Operador','Supervisor de mantenimiento','Supervisor eléctrico','Jefe de mantenimiento','Jefe de taller','Planner de mantenimiento','Administrador del sistema'];
 const POS_DEF={tecnico:'Técnico mecánico',supervisor:'Supervisor de mantenimiento',admin:'Planner de mantenimiento'};
-const roleFromPos=p=>{p=nk(p);return /planner|administrador|admin|gerente/.test(p)?'admin':/supervisor|jefe|coordinador|residente/.test(p)?'supervisor':'tecnico'};
+const roleFromPos=p=>{p=nk(p);return /planner|administrador|admin|gerente/.test(p)?'admin':/supervisor|jefe|coordinador|residente/.test(p)?'supervisor':/repuesto|almacen/.test(p)?'repuestos':'tecnico'};
 const posOf=n=>(me&&String(n||'').trim()===me.name)?(me.position||''):'';
-const ROLE_S={admin:'Planner',supervisor:'Supervisor',tecnico:'Técnico'};
-const ROLE_C={admin:'bg-amber-500/10 text-amber-400 border-amber-500/30',supervisor:'bdg-v',tecnico:'bg-blue-500/10 text-blue-400 border-blue-500/30'};
+const ROLE_S={admin:'Planner',supervisor:'Supervisor',tecnico:'Técnico',repuestos:'Repuestos'};
+const ROLE_C={admin:'bg-amber-500/10 text-amber-400 border-amber-500/30',supervisor:'bdg-v',tecnico:'bg-blue-500/10 text-blue-400 border-blue-500/30',repuestos:'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'};
 const techVal=old=>(me&&me.role==='tecnico')?me.name:(old||(me&&me.uid!=='local'?me.name:''));
 const techRo=()=>(me&&me.role==='tecnico')?' readonly':'';
 const selfClosed=o=>!!(o.closeUid&&me&&o.closeUid===me.uid&&me.role!=='admin');
@@ -1539,6 +1539,14 @@ function initAuth(){
 }
 function applyRole(){
   supOk=isSup();
+  if(isRep()){ // responsable de repuestos: solo ve «Seguimiento de pedidos»
+    document.querySelectorAll('#nav .navb').forEach(b=>{b.style.display=b.id==='t-ped'?'':'none'});
+    ['fab'].forEach(i=>{if($(i))$(i).style.display='none'});const gs=document.querySelector('.gsearch');if(gs)gs.style.display='none';
+    $('userbox').innerHTML=`<button type="button" onclick="openMe()" title="Mi perfil" style="text-align:right;line-height:1.2;max-width:8.5rem;overflow:hidden;min-height:44px"><b class="text-slate-200" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(me.name)}</b><span class="text-slate-400" style="display:block">Repuestos</span></button><button type="button" onclick="logout()" class="btn bg-slate-800 border border-slate-700 !py-1" style="min-height:44px">Salir</button>`;
+    return}
+  if($('fab'))$('fab').style.display='';const gs0=document.querySelector('.gsearch');if(gs0)gs0.style.display='';
+  ['t-dash','t-back','t-hp','t-rep','t-fleet','t-more'].forEach(i=>{if($(i))$(i).style.display=''});
+  $('t-ped').style.display=permVe('ped')?'':'none';
   $('t-sup').style.display=supOk?'':'none';$('t-sup').style.order=supOk?'1':'';
   $('t-adm').style.display=isAdmin()?'':'none';
   $('t-plan').style.display=permVe('plan')?'':'none';
@@ -1561,9 +1569,9 @@ function startApp(){
   let lastPend=0;staffListen();permListen();
   if(db&&isAdmin())unsubs.push(db.collection('users').onSnapshot(s=>{usersList=s.docs.map(d=>d.data());migratePw();setTimeout(staffSync,1500);if(cur==='adm')renderAdm();
     const np=usersList.filter(u=>u.pending).length;if(np>lastPend)toast('📝 '+np+' solicitud(es) de acceso por aprobar en Admin');lastPend=np},e=>console.error(e)));
-  tab('dash');openEquipHash();
+  tab(isRep()?'ped':'dash');openEquipHash();
   let asked=false;try{asked=sessionStorage.getItem('sigAsk')==='1';sessionStorage.setItem('sigAsk','1')}catch(_){}
-  if(db&&me.uid!=='local'&&!me.signature&&!asked)setTimeout(()=>{if(!me.signature&&$('modal').classList.contains('hidden'))ask('Aún no tienes tu firma registrada. Regístrala una sola vez y se cargará sola en tus cierres y validaciones.',openMe,'✍️ Registrar firma','bg-amber-500 text-slate-950')},900);
+  if(db&&me.uid!=='local'&&!me.signature&&!asked&&!isRep())setTimeout(()=>{if(!me.signature&&$('modal').classList.contains('hidden'))ask('Aún no tienes tu firma registrada. Regístrala una sola vez y se cargará sola en tus cierres y validaciones.',openMe,'✍️ Registrar firma','bg-amber-500 text-slate-950')},900);
 }
 
 /* ---------- Acciones exclusivas del planner ---------- */
@@ -1602,7 +1610,7 @@ function exportJson(){
 /* ---------- Panel de administración ---------- */
 function renderAdm(){
   const el=$('v-adm');if(!isAdmin()){el.innerHTML='';return}
-  const ord={admin:0,supervisor:1,tecnico:2},pend=usersList.filter(u=>u.pending),us=[...usersList].filter(u=>!u.pending).sort((a,b)=>(ord[a.role]-ord[b.role])||String(a.name).localeCompare(String(b.name)));
+  const ord={admin:0,supervisor:1,tecnico:2,repuestos:3},pend=usersList.filter(u=>u.pending),us=[...usersList].filter(u=>!u.pending).sort((a,b)=>(ord[a.role]-ord[b.role])||String(a.name).localeCompare(String(b.name)));
   const act=[...backlogs.map(b=>({t:'Backlog',id:b.id,s:stLabel(b.status),by:b.updatedBy,at:b.updatedAt})),...pms.map(p=>({t:'Preventivo',id:p.id,s:PM_LONG[p.status]||p.status,by:p.updatedBy,at:p.updatedAt})),...trs.map(t=>({t:'Neumático',id:t.code,s:TR_L[t.status]||t.status,by:t.updatedBy,at:t.updatedAt})),...grs.map(g=>({t:'Engrase',id:eqOf(g.fleetId).code,s:g.done+'/'+g.total+' puntos',by:g.updatedBy,at:g.updatedAt})),...fleet.map(f=>({t:'Equipo',id:f.code,s:f.status,by:f.updatedBy,at:f.updatedAt}))]
     .filter(x=>x.at).sort((a,b)=>b.at-a.at).slice(0,12);
   const nosig=us.filter(u=>u.active!==false&&!u.signature).length;
@@ -1628,7 +1636,7 @@ function renderAdm(){
   <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-2"><h3 class="font-bold">🕘 Actividad reciente</h3>
     ${act.map(x=>`<p class="text-xs text-slate-400 border-t border-slate-700" style="padding-top:.4rem"><b class="text-slate-200">${esc(x.by||'—')}</b> · ${x.t} <span class="text-amber-400">${esc(x.id)}</span> · ${esc(x.s)}<br>${new Date(x.at).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'})}</p>`).join('')||'<p class="text-xs text-slate-500">Aún no hay actividad registrada con usuario.</p>'}</div>`;
 }
-const normRole=r=>{r=nk(r);return r==='admin'||r==='planner'||r==='administrador'?'admin':(r==='supervisor'||r==='jefe')?'supervisor':(r==='tecnico'||r==='tec')?'tecnico':''};
+const normRole=r=>{r=nk(r);return r==='admin'||r==='planner'||r==='administrador'?'admin':(r==='supervisor'||r==='jefe')?'supervisor':(r==='tecnico'||r==='tec')?'tecnico':(r==='repuestos'||r==='responsable de repuestos')?'repuestos':''};
 /* ---------- Contraseñas: PBKDF2-SHA256 + sal aleatoria por usuario + pimienta (config.js) ---------- */
 // shortcut: la pimienta está en el front y cualquiera que lea config.js la ve; protege la copia guardada en la base, Firebase Auth sigue siendo quien valida la clave real
 const PW_IT=210000,b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),unb64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));

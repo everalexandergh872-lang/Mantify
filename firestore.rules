@@ -19,6 +19,8 @@ service cloud.firestore {
     function isAdmin() { return role() == 'admin'; }
     function isSup()   { return role() == 'supervisor' || role() == 'admin'; }
     function isStaff() { return role() != 'none'; }
+    // Responsable de repuestos: solo lee (seguimiento de pedidos). Nunca crea ni modifica nada.
+    function isWriter() { return role() != 'none' && role() != 'repuestos'; }
     // Jefe de mantenimiento: el planner, o un supervisor cuyo cargo dice "Jefe" (el rol de la app es el mismo: supervisor)
     function isJefe() {
       return isAdmin() || (role() == 'supervisor' && profile().get('position', '').lower().matches('.*jefe.*'));
@@ -57,7 +59,7 @@ service cloud.firestore {
     match /fleet/{id} {
       allow read: if isStaff();
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isStaff() &&
+      allow update: if isAdmin() || (isWriter() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'updatedAt', 'updatedBy']));
     }
 
@@ -65,9 +67,9 @@ service cloud.firestore {
     match /backlogs/{id} {
       allow read: if isStaff();
       // estados abiertos del flujo de backlogs (+ los dos de la versión anterior)
-      allow create: if isStaff() && request.resource.data.status in ['REGISTRADO', 'PLANIFICADO', 'ESPERA_REPUESTOS', 'ESPERA_SERVICIO', 'PROGRAMADO', 'EN_EJECUCION', 'PENDIENTE', 'EN_PROCESO'];
+      allow create: if isWriter() && request.resource.data.status in ['REGISTRADO', 'PLANIFICADO', 'ESPERA_REPUESTOS', 'ESPERA_SERVICIO', 'PROGRAMADO', 'EN_EJECUCION', 'PENDIENTE', 'EN_PROCESO'];
       // anular (o tocar uno anulado) solo supervisor/planner
-      allow update: if isAdmin() || (isStaff() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk()
+      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk()
         && ((request.resource.data.status != 'ANULADO' && resource.data.get('status', '') != 'ANULADO') || isSup()));
       allow delete: if isAdmin();
     }
@@ -76,7 +78,7 @@ service cloud.firestore {
     match /preventive/{id} {
       allow read: if isStaff();
       allow create: if isSup() && request.resource.data.status == 'PROGRAMADO';
-      allow update: if isAdmin() || (isStaff() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk());
+      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk());
       allow delete: if isAdmin();
     }
 
@@ -88,14 +90,14 @@ service cloud.firestore {
     }
     match /grease/{id} {
       allow read: if isStaff();
-      allow create: if isStaff();
+      allow create: if isWriter();
       allow update, delete: if isAdmin();
     }
 
     // Neumáticos: todos miden/montan/desmontan; solo supervisor/planner configuran parámetros; solo el planner borra.
     match /tires/{id} {
       allow read: if isStaff();
-      allow create, update: if isStaff();
+      allow create, update: if isWriter();
       allow delete: if isAdmin();
     }
     match /tireParams/{id} {
@@ -107,8 +109,8 @@ service cloud.firestore {
     // Contadores de numeración correlativa (BL, OT, RP, PA, HP): cualquiera del personal toma el siguiente número; nunca retrocede ni se borra.
     match /counters/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && id in ['bk', 'ot', 'rp', 'pa', 'hp', 'pd'] && request.resource.data.n is int && request.resource.data.n > 0;
-      allow update: if isStaff() && request.resource.data.n is int && request.resource.data.n > resource.data.n;
+      allow create: if isWriter() && id in ['bk', 'ot', 'rp', 'pa', 'hp', 'pd'] && request.resource.data.n is int && request.resource.data.n > 0;
+      allow update: if isWriter() && request.resource.data.n is int && request.resource.data.n > resource.data.n;
     }
 
     // Directorio del personal (nombre, cargo y perfil) para asignar OT: lo lee todo el personal; solo el planner lo mantiene.
@@ -129,7 +131,7 @@ service cloud.firestore {
     function esKeysSame(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
     match /es_reportes/{fecha} {
       allow read: if isStaff();
-      allow create: if isStaff() && fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      allow create: if isWriter() && fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.id == fecha && request.resource.data.fecha == fecha
         && !('antesReapertura' in request.resource.data)
         && ((request.resource.data.estado == 'BORRADOR' && request.resource.data.creadoUid == request.auth.uid)
@@ -194,10 +196,10 @@ service cloud.firestore {
     }
     match /hp_hojas/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && request.resource.data.id == id
+      allow create: if isWriter() && request.resource.data.id == id
         && request.resource.data.status in ['BORRADOR', 'PENDIENTE_ASIGNACION', 'PENDIENTE_PROGRAMACION']
         && request.resource.data.apertura.uid == request.auth.uid;
-      allow update: if isStaff() && (
+      allow update: if isWriter() && (
         hpEnvioOnly()
         || isJefe()
         || (!(resource.data.status in ['CERRADA', 'ANULADA']) && hpStatusOk() && hpSupOk() && hpTecsOk()));
@@ -206,17 +208,17 @@ service cloud.firestore {
     // Fotografías: un documento por foto. Se cargan mientras la hoja está abierta; quitar solo su autor o un supervisor.
     match /hp_fotos/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && request.resource.data.byUid == request.auth.uid
+      allow create: if isWriter() && request.resource.data.byUid == request.auth.uid
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000
         && hpHojaAbierta(request.resource.data.hojaId);
-      allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['desc']) && hpHojaAbierta(resource.data.hojaId);
+      allow update: if isWriter() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['desc']) && hpHojaAbierta(resource.data.hojaId);
       allow delete: if isJefe() || (isStaff() && hpHojaAbierta(resource.data.hojaId) && (resource.data.byUid == request.auth.uid || isSup()));
     }
     // Firmas: imagen inmutable (nunca se sobrescribe ni se borra). Nadie firma por otra persona.
     match /hp_firmas/{id} {
       allow read: if isStaff();
       // la firma de apertura puede registrarla el planner a nombre de la persona que aperturó (con la firma que ella tiene registrada)
-      allow create: if isStaff() && (request.resource.data.uid == request.auth.uid || (isAdmin() && request.resource.data.key == 'apertura' && request.resource.data.get('porUid', '') == request.auth.uid))
+      allow create: if isWriter() && (request.resource.data.uid == request.auth.uid || (isAdmin() && request.resource.data.key == 'apertura' && request.resource.data.get('porUid', '') == request.auth.uid))
         && request.resource.data.data is string && request.resource.data.data.size() < 400000;
       allow update: if false;
       allow delete: if isJefe(); // solo al eliminar la hoja completa
@@ -224,7 +226,7 @@ service cloud.firestore {
     // Auditoría: solo se agrega; nadie la edita ni la borra.
     match /hp_audit/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && request.resource.data.uid == request.auth.uid;
+      allow create: if isWriter() && request.resource.data.uid == request.auth.uid;
       allow update: if false;
       allow delete: if isJefe(); // solo al eliminar la hoja completa
     }
@@ -239,17 +241,17 @@ service cloud.firestore {
     // Todo el personal lee y registra; borrar documentos completos solo supervisor/planner; la auditoría solo la borra el planner.
     match /eqn_auditoria/{id} {
       allow read: if isStaff();
-      allow create, update: if isStaff();
+      allow create, update: if isWriter();
       allow delete: if isAdmin();
     }
     match /eqn_fotos/{id} {
       allow read: if isStaff();
-      allow create, update: if isStaff() && request.resource.data.d is string && request.resource.data.d.size() < 1048000;
+      allow create, update: if isWriter() && request.resource.data.d is string && request.resource.data.d.size() < 1048000;
       allow delete: if isSup();
     }
     match /{col}/{id} {
       allow read: if isStaff() && col in ['eqn_equipos', 'eqn_horometros', 'eqn_puntos', 'eqn_engrases', 'eqn_neumaticos', 'eqn_inspecciones', 'eqn_movimientos', 'eqn_alertasAtendidas', 'eqn_engrasesDiarios', 'eqn_programas', 'eqn_config', 'eqn_migracion'];
-      allow create, update: if isStaff() && col in ['eqn_equipos', 'eqn_horometros', 'eqn_puntos', 'eqn_engrases', 'eqn_neumaticos', 'eqn_inspecciones', 'eqn_movimientos', 'eqn_alertasAtendidas', 'eqn_engrasesDiarios', 'eqn_programas', 'eqn_config', 'eqn_migracion'];
+      allow create, update: if isWriter() && col in ['eqn_equipos', 'eqn_horometros', 'eqn_puntos', 'eqn_engrases', 'eqn_neumaticos', 'eqn_inspecciones', 'eqn_movimientos', 'eqn_alertasAtendidas', 'eqn_engrasesDiarios', 'eqn_programas', 'eqn_config', 'eqn_migracion'];
       allow delete: if isSup() && col in ['eqn_equipos', 'eqn_horometros', 'eqn_puntos', 'eqn_engrases', 'eqn_neumaticos', 'eqn_inspecciones', 'eqn_movimientos', 'eqn_alertasAtendidas', 'eqn_engrasesDiarios', 'eqn_programas', 'eqn_config', 'eqn_migracion'];
     }
 
@@ -263,8 +265,8 @@ service cloud.firestore {
     }
     match /stops/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && (vbNew().get('st', '') != 'APROBADO' || isAdmin());
-      allow update: if (isSup() || (isStaff() && (resource.data.status == 'ABIERTA' || resource.data.respUid == request.auth.uid)))
+      allow create: if isWriter() && (vbNew().get('st', '') != 'APROBADO' || isAdmin());
+      allow update: if (isSup() || (isWriter() && (resource.data.status == 'ABIERTA' || resource.data.respUid == request.auth.uid)))
         && (vbNew() == resource.data.get('vb', {}) || vbAprOk());
       allow delete: if isAdmin();
     }
