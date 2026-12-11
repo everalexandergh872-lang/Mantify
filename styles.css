@@ -411,6 +411,11 @@ button.kpi:hover{border-color:#64748b}
 .fxc:has(input:checked){border-color:#f59e0b;background:rgba(245,158,11,.12);font-weight:600}
 .rwh{display:none;gap:.35rem;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;font-weight:700;padding:0 .1rem .2rem}
 .rwr{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;border-top:1px dashed #334155;padding:.45rem 0}
+.rwp{position:relative;width:48px;height:48px;flex:none;display:inline-block}
+.rwpl{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border:1px dashed #64748b;border-radius:.5rem;overflow:hidden;cursor:pointer;background:rgba(148,163,184,.08);color:#94a3b8}
+.rwp.has .rwpl{border-style:solid;border-color:#f59e0b}.rwpl img{width:100%;height:100%;object-fit:cover}
+.rwpi{display:flex;flex-direction:column;align-items:center;font-size:16px;line-height:1}.rwpi small{font-size:9px;margin-top:2px}
+.rwpx{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;font-size:12px;line-height:1;border:0}
 .rwr .inp{min-width:5.5rem;padding:.45rem .55rem}.rwn{width:1.4rem;text-align:center;font-size:12px;color:#94a3b8;font-weight:700;flex-shrink:0}
 @media(max-width:639px){.rwr>.inp:nth-child(2){flex:1 1 calc(100% - 4.5rem)!important}}
 @media(min-width:640px){.rwh{display:flex}.rwr{flex-wrap:nowrap}}
@@ -722,5 +727,5 @@ html.light .es-group,html.light .es-card{background:#fff;border-color:#d5dce6}ht
 
 @media(max-width:639px){.rwr.rwm{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:.6rem;border:1px solid #334155;border-radius:.6rem;margin-top:.5rem}
 .rwr.rwm .rwn{grid-column:1/-1;text-align:left;width:auto}.rwr.rwm>.inp{min-width:0;width:100%;flex:none!important}
-.rwr.rwm>.inp:nth-child(2),.rwr.rwm>.inp:nth-child(7){grid-column:1/-1}.rwr.rwm>button{grid-column:1/-1}}
+.rwr.rwm>.inp:nth-child(2),.rwr.rwm>.inp:nth-child(7){grid-column:1/-1}.rwr.rwm>button{grid-column:1/-1}.rwr.rwm>.rwp{grid-column:1/-1;width:100%;height:56px}.rwr.rwm>.rwp .rwpl{width:100%;height:56px}.rwr.rwm>.rwp .rwpi{flex-direction:row;gap:.4rem;font-size:15px}.rwr.rwm>.rwp .rwpi small{font-size:12px;margin:0}.rwr.rwm>.rwp .rwpl img{object-fit:contain}}
 html.light .rwr.rwm{border-color:#d5dce6}

@@ -38,10 +38,22 @@ let RW={};
 function rwInit(key,arr,cols,min){RW[key]={a:(arr||[]).map(x=>({...x})),cols,min:min||1};while(RW[key].a.length<RW[key].min)RW[key].a.push({});rwRender(key)}
 function rwRender(key){
   const R=RW[key],el=$('rw-'+key);if(!R||!el)return;
-  el.innerHTML=`<div class="rwh"><span class="rwn">#</span>${R.cols.map(c=>`<span style="flex:${c.f||1}">${esc(c.ph)}</span>`).join('')}<span style="width:44px"></span></div>`+R.a.map((r,i)=>`<div class="rwr${R.card?' rwm':''}"><span class="rwn">${i+1}</span>${R.cols.map(c=>c.opts
+  const cs=R.cols.filter(c=>!c.photo),pc=R.cols.find(c=>c.photo);
+  el.innerHTML=`<div class="rwh"><span class="rwn">#</span>${cs.map(c=>`<span style="flex:${c.f||1}">${esc(c.ph)}</span>`).join('')}${pc?`<span style="width:48px;text-align:center">${esc(pc.ph)}</span>`:''}<span style="width:44px"></span></div>`+R.a.map((r,i)=>`<div class="rwr${R.card?' rwm':''}"><span class="rwn">${i+1}</span>${cs.map(c=>c.opts
     ?`<select class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" onchange="RW['${key}'].a[${i}]['${c.k}']=this.value"><option value="">${esc(c.ph)}</option>${c.opts.map(o=>`<option ${o===r[c.k]?'selected':''}>${esc(o)}</option>`).join('')}</select>`
-    :`<input class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" value="${esc(r[c.k]??'')}" maxlength="${c.t?20:1000}" ${c.t?'type="number" step="any" min="0" inputmode="decimal"':''} ${c.list?'list="'+c.list+'"':''} oninput="RW['${key}'].a[${i}]['${c.k}']=this.value" ${c.fill?`onchange="rwFill('${key}',${i})"`:''}>`).join('')}<button type="button" class="btn bg-red-500/20 !py-1" title="Quitar fila" onclick="RW['${key}'].a.splice(${i},1);rwRender('${key}')">✕</button></div>`).join('')
-    +`<button type="button" class="btn bg-slate-700 !py-1 mt-1" onclick="RW['${key}'].a.push({});rwRender('${key}')">＋ Agregar fila</button>`;
+    :`<input class="inp" style="flex:${c.f||1}" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" value="${esc(r[c.k]??'')}" maxlength="${c.t?20:1000}" ${c.t?'type="number" step="any" min="0" inputmode="decimal"':''} ${c.list?'list="'+c.list+'"':''} oninput="RW['${key}'].a[${i}]['${c.k}']=this.value" ${c.fill?`onchange="rwFill('${key}',${i})"`:''}>`).join('')}${pc?rwPhotoCell(key,i,pc,r[pc.k]):''}<button type="button" class="btn bg-red-500/20 !py-1" title="Quitar fila" onclick="RW['${key}'].a.splice(${i},1);rwRender('${key}')">✕</button></div>`).join('')
+    +`<button type="button" class="btn bg-slate-700 !py-1 mt-1" onclick="rwAdd('${key}')">＋ Agregar fila</button>${R.max?`<span class="text-[11px] text-slate-500 ml-2">${R.a.length} de ${R.max}</span>`:''}`;
+}
+function rwAdd(key){const R=RW[key];if(!R)return;if(R.max&&R.a.length>=R.max){note('Máximo '+R.max+' ítems por pedido (formato SGIF-FOR-MTTO-03).');return}R.a.push({});rwRender(key)}
+// Foto de referencia por fila (repuesto): miniatura + cámara/galería
+function rwPhotoCell(key,i,c,src){
+  return `<span class="rwp${src?' has':''}" title="${src?'Cambiar foto de referencia':'Agregar foto de referencia'}"><label class="rwpl" aria-label="Foto de referencia del ítem ${i+1}">${src?`<img src="${esc(src)}" alt="Foto ítem ${i+1}">`:'<span class="rwpi">📷<small>Foto</small></span>'}<input type="file" accept="image/*" style="display:none" onchange="rwPhoto('${key}',${i},'${c.k}',this)"></label>${src?`<button type="button" class="rwpx" aria-label="Quitar foto" onclick="RW['${key}'].a[${i}]['${c.k}']='';rwRender('${key}')">×</button>`:''}</span>`;
+}
+async function rwPhoto(key,i,k,inp){
+  const R=RW[key],f=inp.files&&inp.files[0];if(!R||!f)return;
+  if(!/^image\//.test(f.type)||f.size>20e6){note(f.name+': no es una imagen válida o pesa más de 20 MB');inp.value='';return}
+  const d=await compress(f,520,.55);inp.value='';if(!d){note('No se pudo leer la imagen.');return}
+  if(R.a[i]){R.a[i][k]=d;rwRender(key)}
 }
 function rwFill(key,i){const R=RW[key];if(!R||!R.fill)return;const r=R.a[i],h=pedCat().get(nk(r.m));if(!h)return;let ch=false;['np','mc','u'].forEach(k=>{if(!r[k]&&h[k]){r[k]=h[k];ch=true}});if(ch)rwRender(key)}
 const rwGet=key=>!RW[key]?[]:RW[key].a.map(r=>{const o={};RW[key].cols.forEach(c=>o[c.k]=String(r[c.k]??'').trim());return o}).filter(o=>Object.values(o).some(Boolean));
@@ -594,6 +606,7 @@ function pdfKit(opt){
   K.pages=()=>doc.getNumberOfPages();
   K.newPage=()=>{doc.addPage();y=M};
   K.gap=h=>{y+=(h||2.5)*S};
+  K.skip=h=>{y+=h};
   K.title=(a,b)=>{const h=10*Math.max(S,.8);doc.setDrawColor(...PDFC.bd);doc.setLineWidth(.3);doc.rect(M,y,CW,h);doc.setFont('helvetica','bold');doc.setFontSize(12.5*Math.max(S,.85));doc.setTextColor(...PDFC.sec);doc.text(t(a),W/2,y+h*.67,{align:'center'});
     if(b){doc.setFontSize(9*Math.max(S,.85));doc.setTextColor(...PDFC.tx);doc.text(t(b),W-M-2,y+h*.65,{align:'right'})}y+=h+2*S};
   K.sec=(s,min)=>{const h=5.4*S;K.need((min||16)*S);doc.setFillColor(...PDFC.sec);doc.rect(M,y,CW,h,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.6*S);doc.setTextColor(255,255,255);doc.text(t(s),W/2,y+h*.69,{align:'center'});y+=h};

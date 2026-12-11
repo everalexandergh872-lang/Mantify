@@ -382,9 +382,9 @@ function photoBox(key,label){
 function pv(key){
   $('pv-'+key).innerHTML=tmp[key].map((s,i)=>`<div class="relative w-16 h-16"><img src="${esc(s)}" class="w-full h-full object-cover rounded border border-slate-600"><button type="button" onclick="tmp['${key}'].splice(${i},1);pv('${key}')" class="absolute -top-1 -right-1 bg-red-600 rounded-full w-5 h-5 text-xs">×</button></div>`).join('');
 }
-function compress(file){
-  return new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(1,640/Math.max(i.width,i.height)),c=document.createElement('canvas');
-    c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);res(c.toDataURL('image/jpeg',.6))};
+function compress(file,mx,q){
+  return new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(1,(mx||640)/Math.max(i.width,i.height)),c=document.createElement('canvas');
+    c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);res(c.toDataURL('image/jpeg',q||.6))};
     i.onerror=()=>res(null);i.src=URL.createObjectURL(file)});
 }
 async function addPhotos(inp,key){

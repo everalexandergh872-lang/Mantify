@@ -13,7 +13,7 @@ const PED_PRIO_DEF=b=>Math.max(0,PR_K.indexOf(b&&b.criticality));
 const pedCanWrite=b=>isAdmin()||(b.status!=='COMPLETADO'&&b.status!=='ANULADO');
 const esLogistica=()=>!!me&&(isAdmin()||esJefe());
 // ítems del pedido (convierte la antigua «solicitud de partes» si hace falta)
-const pedItemsOf=b=>{const it=b&&b.ped&&Array.isArray(b.ped.items)?b.ped.items:(b&&b.parts||[]).map(x=>({m:x.d||'',np:x.np||'',mc:'',u:x.med||'',c:x.cant??'',o:''}));return it.filter(x=>x&&(x.m||x.np))};
+const pedItemsOf=b=>{const it=b&&b.ped&&Array.isArray(b.ped.items)?b.ped.items:(b&&b.parts||[]).map(x=>({m:x.d||'',np:x.np||'',mc:'',u:x.med||'',c:x.cant??'',o:'',f:''}));return it.filter(x=>x&&(x.m||x.np))};
 // Catálogo: lo ya pedido o usado antes (descripción → N° de parte, marca, U/M) para autocompletar
 function pedCat(){const m=new Map();const add=x=>{const k=nk(x.m);if(k)m.set(k,{m:x.m,np:x.np||'',mc:x.mc||'',u:x.u||''})};
   sps.forEach(s=>(s.mats||[]).forEach(add));backlogs.forEach(b=>pedItemsOf(b).forEach(add));return m}
@@ -37,9 +37,24 @@ async function pedPdf(b){
   K.row(cells,6);K.gap(2);
   const hd=(v,w)=>({v,w,lab:true,al:'center',sz:7});
   K.row([hd('ÍTEM',.06),hd('DESCRIPCIÓN',.34),hd('Nº DE PARTE',.14),hd('MARCA',.12),hd('U/M',.07),hd('CANT.',.07),hd('OBSERVACIONES',.2)],6);
-  K.pad(items,Math.max(15,items.length)).forEach((m,i)=>K.row([val(i+1,.06,'center'),val(m?m.m:'',.34),val(m?m.np:'',.14,'center'),val(m?m.mc:'',.12,'center'),val(m?m.u:'',.07,'center'),val(m?m.c:'',.07,'center'),val(m?m.o:'',.2)],5.2));
-  K.gap(4);
+  K.pad(items,Math.max(20,items.length)).forEach((m,i)=>K.row([val(i+1,.06,'center'),val(m?m.m:'',.34),val(m?m.np:'',.14,'center'),val(m?m.mc:'',.12,'center'),val(m?m.u:'',.07,'center'),val(m?m.c:'',.07,'center'),val(m?m.o:'',.2)],5.2));
+  K.row([K.lab('Observaciones:',.14),K.val(p.obs||'',.86)],12);
+  K.row([{v:'Nota: Los requerimientos deben contar con datos precisos, para su mejor entendimiento.',w:1,sz:6.4,nb:true}],4.5);
+  K.gap(3);
   K.sigs([{h:'Solicitante',name:el.name||b.detectedBy||'',date:el.date||b.observationDate||'',sig:el.sig||''},{h:'Logística',name:rc.name||'',date:rc.date||'',sig:rc.sig||''}]);
+  const ph=items.map((m,i)=>({n:i+1,m,src:m&&m.f})).filter(x=>x.src);
+  if(ph.length){ // ANEXO FOTOGRÁFICO: una foto de referencia por repuesto (2 por fila)
+    K.newPage();K.row([{v:'ANEXO FOTOGRÁFICO',w:1,lab:true,al:'center',sz:9}],7);
+    const w=CW/2,hh=7,ih=55,PADN=String;
+    for(let i=0;i<ph.length;i+=2){K.need(hh+ih+.5)&&K.row([{v:'ANEXO FOTOGRÁFICO (cont.)',w:1,lab:true,al:'center',sz:9}],7);const yy=K.y();
+      [0,1].forEach(j=>{const o=ph[i+j];if(!o)return;const x=M+j*w;
+        doc.setFillColor(...PDFC.lab);doc.setDrawColor(...PDFC.bd);doc.setLineWidth(.2);doc.rect(x,yy,w,hh,'FD');doc.rect(x,yy+hh,w,ih);
+        doc.setFont('helvetica','bold');doc.setFontSize(7.2);doc.setTextColor(...PDFC.tx);
+        const tx=K.t('ITEM '+PADN(o.n).padStart(2,'0')+' · '+(o.m.m||'')+(o.m.np?' ['+o.m.np+']':'')),L=doc.splitTextToSize(tx,w-3).slice(0,2);
+        L.forEach((ln,k)=>doc.text(ln,x+1.5,yy+(L.length>1?3+k*3:hh/2+1)));
+        K.fit(o.src,x+2,yy+hh+2,w-4,ih-4)});
+      K.skip(hh+ih)}
+  }
   const n=doc.getNumberOfPages();
   for(let q=1;q<=n;q++){doc.setPage(q);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(110,120,135);doc.text(K.t(P03.cod+'  |  '+(p.num||'')+'  |  '+bkNo(b)+'  |  Página '+q+' de '+n),W/2,292,{align:'center'})}
   return {blob:doc.output('blob'),name:String(P03.cod+'_'+(p.num||'PD')+'_'+(e.code||'')+'.pdf').replace(/[^A-Za-z0-9_.-]/g,'_')};
@@ -65,7 +80,7 @@ function pedCard(b){
   <div class="flex mt-2" style="gap:2px;flex-wrap:wrap">${ord.map(step).join('')}</div>
   ${st==='ENVIADO'&&!(p.rcv&&p.rcv.sig)?'<p class="text-xs text-amber-400 mt-2">⏳ Esperando la firma de recepción de Logística (Jefe de Mantenimiento).</p>':''}
   ${st==='ATENDIDO'?`<p class="text-xs text-emerald-400 mt-2">✔ Repuestos atendidos${p.doneAt?' el '+fmtD(String(p.doneAt).slice(0,10)):''}. ${open?'Ya puedes programar la actividad.':''}</p>`:''}
-  <div class="mt-2 text-sm">${L.slice(0,6).map((m,i)=>`<p>${i+1}. ${esc(m.m||'')}${m.np?' <span class="mono text-xs text-slate-400">['+esc(m.np)+']</span>':''}${m.mc?' · '+esc(m.mc):''}${m.c!==''&&m.c!=null?' · <b>'+esc(m.c)+'</b> '+esc(m.u||''):''}</p>`).join('')}${L.length>6?`<p class="text-xs text-slate-500">… y ${L.length-6} más en el PDF</p>`:''}</div>
+  <div class="mt-2 text-sm">${L.slice(0,6).map((m,i)=>`<p style="display:flex;align-items:center;gap:.4rem">${m.f?`<img src="${esc(m.f)}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:.3rem;border:1px solid #475569;flex:none">`:''}<span>${i+1}. ${esc(m.m||'')}${m.np?' <span class="mono text-xs text-slate-400">['+esc(m.np)+']</span>':''}${m.mc?' · '+esc(m.mc):''}${m.c!==''&&m.c!=null?' · <b>'+esc(m.c)+'</b> '+esc(m.u||''):''}</span></p>`).join('')}${L.length>6?`<p class="text-xs text-slate-500">… y ${L.length-6} más en el PDF</p>`:''}</div>
   <div class="flex gap-2 flex-wrap mt-3">${act}</div></div>`;
 }
 
