@@ -273,12 +273,11 @@ function openBack(id){
      <label class="block text-xs text-slate-400 font-semibold" style="margin-top:.6rem">Observaciones del pedido<textarea maxlength="1000" name="pedObs" rows="2" class="inp mt-1 font-normal" placeholder="Datos precisos para su mejor entendimiento (aplicación, medidas, urgencia, etc.)">${esc((b.ped||{}).obs||'')}</textarea></label>
      <p class="text-xs text-slate-400" style="margin-top:.5rem">📷 Agrega una foto de referencia por cada repuesto: sale en el <b>Anexo fotográfico</b> del PDF. Los requerimientos deben contar con datos precisos, para su mejor entendimiento.</p>
      <p class="text-xs text-slate-400">El pedido se envía a logística desde el detalle del backlog; lo firma el Jefe de Mantenimiento y, al atenderlo, se avisa al solicitante.</p>`)}
-   ${phxBox('bkf','Referencias, fotos y anexos (opcional, hasta 6)',(b.photosBefore||[]).map((src,i)=>({src,et:'ANTES',d:(b.photosBeforeDesc||[])[i]||''})),b.conFotos!=null?b.conFotos:!!(b.photosBefore||[]).length,true,true)}
    ${fsec(6,'Firma y V°B°',`${bkSupSel(b)}${sigBox('Firma del solicitante (técnico)')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Elaborado por».</p>`)}
    ${bkHpBox(b)}
    <p id="bk-err" class="text-xs text-red-400 hidden"></p>${btns('hide()',id?'Guardar cambios':'Registrar backlog')}</form>`,'48rem');
   rwInit('bkparts',pedItemsOf(b),[{k:'m',ph:'Descripción',f:2.4,list:'dl-mat',fill:1},{k:'np',ph:'N° de parte',f:1.1},{k:'mc',ph:'Marca',f:1},{k:'u',ph:'U/M',f:.7,list:'dl-um'},{k:'c',ph:'Cant.',f:.7,t:1},{k:'o',ph:'Observaciones',f:1.5},{k:'f',ph:'Foto',photo:1}],2);RW.bkparts.card=true;RW.bkparts.max=20;RW.bkparts.fill=true;
-  phxRender('bkf');bkReqRender();bkLimPrev();bkHpAuto(document.querySelector('#modal form'));
+  bkReqRender();bkLimPrev();bkHpAuto(document.querySelector('#modal form'));
   const s0=b.elab&&b.elab.sig&&nk(b.elab.name)===nk(b.detectedBy)?b.elab.sig:'';if(s0)sigInit(s0);else bkSigName(b.detectedBy||(id?'':me.name));
   const s=document.querySelector('#modal select[name=fleetId]'),h=document.querySelector('#modal input[name=hoursAt]');if(s&&h&&!id)s.onchange=()=>{const e=eqOf(s.value);h.value=e.hours??'';const u=document.querySelector('#modal input[name=ubic]');if(u&&!u.value&&e.location)u.value=e.location};
 }
@@ -311,7 +310,7 @@ async function saveBack(ev,id){
   const reqs=bkReqT.filter(r=>String(r.num).trim()||String(r.desc).trim()).map(r=>({...r,num:String(r.num).trim(),desc:String(r.desc).trim(),provider:String(r.provider).trim()}));
   if(reqs.some(r=>!r.num))return bad('Cada requerimiento necesita su N° (RQ, SOLPED u OS).');
   const rrhh={};BK_HR.forEach(k=>{const v=f['rh_'+k];if(v!==''&&v!=null&&Number(v)>0)rrhh[k]=Number(v)});
-  const fotOn=phxOn('bkf'),fotG=fotOn?phxGet('bkf'):[],fotos=fotG.map(p=>p.src),fotosD=fotG.map(p=>p.d);
+  const hasF=!!$('phx-on-bkf'),fotOn=hasF?phxOn('bkf'):!!old.conFotos,fotG=hasF?(fotOn?phxGet('bkf'):[]):null,fotos=fotG?fotG.map(p=>p.src):(old.photosBefore||[]),fotosD=fotG?fotG.map(p=>p.d):(old.photosBeforeDesc||[]);
   const n={photosAfter:[],closeDate:'',closeTech:'',closeNotes:'',...old,
     id:id||'BKL-'+Date.now().toString().slice(-7),fleetId:f.fleetId,observationDate:f.observationDate,detectedBy:(f.detectedBy||'').trim(),source:(f.source||'').trim(),hoursAt:f.hoursAt===''?'':Number(f.hoursAt),
     ubic:(f.ubic||'').trim(),proyecto:(f.proyecto||'').trim(),lugarInsp:(f.lugarInsp||'').trim(),respons:f.respons||'EMPRESA',
