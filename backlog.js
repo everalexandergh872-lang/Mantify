@@ -255,7 +255,7 @@ function openBack(id){
      <div><p class="text-xs text-slate-400 font-semibold mb-1">Tipo de backlog</p>${fxOpts('workType',BK_TYPE,b.workType||BK_TYPE[0],'radio')}</div>
      <div><p class="text-xs text-slate-400 font-semibold mb-1">Identificado en</p>${fxOpts('evento',BK_EVT,b.evento||'','radio')}</div>
      <div><p class="text-xs text-slate-400 font-semibold mb-1">Condición del equipo</p>${fxOpts('condicion',BK_CON,b.condicion||(b.needsStop?BK_CON[0]:''),'radio')}</div>`)}
-   ${fsec(3,'Datos de la actividad',`<div class="g2">${field('component','Componente *',b.component,'required placeholder="Ej. manguera del cilindro de levante"')}<label class="block text-xs text-slate-400 font-semibold">Sistema *${sysSel(b.system)}</label></div>
+   ${fsec(3,'Datos de la falla',`<div class="g2">${field('component','Componente *',b.component,'required placeholder="Ej. manguera del cilindro de levante"')}<label class="block text-xs text-slate-400 font-semibold">Sistema *${sysSel(b.system)}</label></div>
      <div class="g2">${field('subsystem','Sub sistema',b.subsystem)}${field('tipoRep','Tipo de reparación',b.tipoRep,'list="dl-trep" placeholder="Cambio, reparación, ajuste…"')}</div><datalist id="dl-trep">${['Cambio de componente','Reparación','Ajuste / regulación','Soldadura','Inspección','Limpieza','Reajuste de pernos'].map(x=>`<option value="${x}">`).join('')}</datalist>
      <div class="g2">${field('sintoma','Síntoma',b.sintoma)}${field('causa','Causa',b.causa)}</div>
      <label class="block text-xs text-slate-400 font-semibold">Reporte original (campo) *<textarea maxlength="5000" name="description" required rows="3" class="inp mt-1 font-normal" placeholder="Lo que se reportó en campo">${esc(b.description)}</textarea></label>
