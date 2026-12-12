@@ -58,7 +58,7 @@ const monEnd=m=>{const [y,mo]=m.split('-').map(Number);return fmtISO(new Date(y,
 
 /* ---------- Menú lateral (laptop) y buscador ---------- */
 const SIDE=[['General',[['dash','📊','Dashboard']]],
-  ['Mantenimiento',[['back:list','🔧','Backlogs'],['back:board','🗂️','Tablero'],['ped','🚚','Seguimiento de pedidos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
+  ['Mantenimiento',[['back:list','🔧','Backlogs'],['back:board','🗂️','Tablero'],['ped','🚚','Requerimientos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
   ['Gestión',[['est','📋','Estatus de equipos'],['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;

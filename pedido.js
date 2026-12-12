@@ -192,7 +192,7 @@ function pedToRep(id){
   toast('📤 Pedido '+(p.num||'')+' enviado al responsable de repuestos');setTimeout(()=>bkDetail(id),150);
 }
 
-/* ---------- Seguimiento de pedidos (responsable de repuestos · solo lectura) ---------- */
+/* ---------- Requerimientos (responsable de repuestos · solo lectura) ---------- */
 let pedF={st:'',q:''};
 const pedFecha=x=>x?fmtD(String(x).slice(0,10)):'';
 const pedAll=()=>backlogs.filter(b=>b.ped&&b.ped.num&&pedStage(b.ped)!=='BORRADOR'&&pedItemsOf(b).length);
@@ -221,7 +221,7 @@ function renderPed(){
       <div class="flex gap-2 flex-wrap mt-2"><button type="button" onclick="pedVerPdf('${b.id}')" class="btn bg-slate-700 !py-1">📄 Ver PDF</button>${rd?'':`<button type="button" onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1">🔧 Ver backlog</button>`}</div></div>`;
   };
   const venc=all.filter(b=>{const d=pedStage(b.ped)==='ATENDIDO'?null:pedDias(b.ped);return d&&d.vence}).length;
-  el.innerHTML=`<div class="flex justify-between items-end gap-2 flex-wrap"><div><h2 class="text-lg font-bold">🚚 Seguimiento de pedidos</h2><p class="text-xs text-slate-400">Pedidos de materiales y repuestos (${esc(P03.cod)}) y su estado actual${rd?' · solo lectura':''}</p></div>${venc?`<span class="bdg" style="color:#f87171;background:#ef44441f;border-color:#ef444466">⏰ ${venc} fuera de plazo</span>`:''}</div>
+  el.innerHTML=`<div class="flex justify-between items-end gap-2 flex-wrap"><div><h2 class="text-lg font-bold">🚚 Requerimientos</h2><p class="text-xs text-slate-400">Pedidos de materiales y repuestos (${esc(P03.cod)}) y su estado actual${rd?' · solo lectura':''}</p></div>${venc?`<span class="bdg" style="color:#f87171;background:#ef44441f;border-color:#ef444466">⏰ ${venc} fuera de plazo</span>`:''}</div>
    <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2"><input class="inp" type="search" placeholder="Buscar N° de pedido, backlog, equipo, repuesto o solicitante…" value="${esc(pedF.q)}" oninput="pedF.q=this.value;renderPedKeep()" id="qped">
     <div class="flex gap-1 flex-wrap">${chip('','Todos',all.length)}${chip('ENVIADO','Por V°B°',cnt('ENVIADO'))}${chip('APROBADO','Aprobados',cnt('APROBADO'))}${chip('REPUESTOS','En repuestos',cnt('REPUESTOS'))}${chip('ATENDIDO','Atendidos',cnt('ATENDIDO'))}</div></div>
    <div class="grid gap-3 md:grid-cols-2">${list.map(card).join('')||'<p class="text-sm text-slate-500 md:col-span-2">No hay pedidos en esta vista todavía. Aparecen cuando el técnico envía un backlog con su pedido de materiales.</p>'}</div>`;

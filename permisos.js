@@ -3,7 +3,7 @@
    Muestra u oculta apartados a técnicos, supervisores y jefe de mantenimiento.
    El planner siempre ve todo. Solo controla lo que se ve en pantalla.
    ===================================================================== */
-const PERM_SEC=[['board','🗂️','Tablero'],['fal','⚠️','Fallas recurrentes'],['plan','📅','Planificación'],['ped','📦','Seguimiento de pedidos'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['est','📋','Estatus de equipos']];
+const PERM_SEC=[['board','🗂️','Tablero'],['fal','⚠️','Fallas recurrentes'],['plan','📅','Planificación'],['ped','📦','Requerimientos'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['est','📋','Estatus de equipos']];
 const PERM_ROL=[['tecnico','Técnico'],['supervisor','Supervisor'],['jefe','Jefe de mantto.']];
 // valores iniciales = lo que cada perfil veía antes de existir este panel
 const PERM_DEF={board:{tecnico:false,supervisor:false,jefe:true},fal:{tecnico:false,supervisor:false,jefe:true},

@@ -1399,7 +1399,7 @@ function makePdfRep(d){
 /* =====================================================================
    SESIÓN, ROLES Y PANEL DE ADMINISTRACIÓN (Planner)
    ===================================================================== */
-const ROLE_L={admin:'Planner / Administrador (control total)',supervisor:'Supervisor / Jefe (valida y programa)',tecnico:'Técnico / personal de campo',repuestos:'Responsable de repuestos (solo seguimiento de pedidos)'};
+const ROLE_L={admin:'Planner / Administrador (control total)',supervisor:'Supervisor / Jefe (valida y programa)',tecnico:'Técnico / personal de campo',repuestos:'Responsable de repuestos (solo requerimientos)'};
 const PERFIL_D={tecnico:'Registra backlogs, engrases y neumáticos, y cierra trabajos con su firma.',repuestos:'Solo ve el seguimiento de los pedidos de materiales y repuestos y su estado. No registra ni modifica nada.',supervisor:'Además valida o devuelve trabajos, programa preventivos y configura planes.',admin:'Control total: personal, flota, eliminaciones, reaperturas y respaldos.'};
 const CARGOS=['Responsable de repuestos','Técnico mecánico','Técnico electricista','Técnico electrónico','Técnico de neumáticos','Engrasador','Soldador','Operador','Supervisor de mantenimiento','Supervisor eléctrico','Supervisor de transporte','Jefe de mantenimiento','Jefe de taller','Planner de mantenimiento','Administrador del sistema'];
 const POS_DEF={tecnico:'Técnico mecánico',supervisor:'Supervisor de mantenimiento',admin:'Planner de mantenimiento',repuestos:'Responsable de repuestos'};
@@ -1539,7 +1539,7 @@ function initAuth(){
 }
 function applyRole(){
   supOk=isSup();
-  if(isRep()){ // responsable de repuestos: solo ve «Seguimiento de pedidos»
+  if(isRep()){ // responsable de repuestos: solo ve «Requerimientos»
     document.querySelectorAll('#nav .navb').forEach(b=>{b.style.display=b.id==='t-ped'?'':'none'});
     ['fab'].forEach(i=>{if($(i))$(i).style.display='none'});const gs=document.querySelector('.gsearch');if(gs)gs.style.display='none';
     $('userbox').innerHTML=`<button type="button" onclick="openMe()" title="Mi perfil" style="text-align:right;line-height:1.2;max-width:8.5rem;overflow:hidden;min-height:44px"><b class="text-slate-200" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(me.name)}</b><span class="text-slate-400" style="display:block">Repuestos</span></button><button type="button" onclick="logout()" class="btn bg-slate-800 border border-slate-700 !py-1" style="min-height:44px">Salir</button>`;
