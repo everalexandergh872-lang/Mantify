@@ -77,7 +77,7 @@ function renderHr(){
   const warn=hrRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore del control de horas.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden guardar ni ver registros.</p></div>`:'';
   const v=hrF.tab;
   el.innerHTML=bar+head+warn+(v==='bd'?hrBdView():v==='pan'?hrPanView():v==='res'?hrResView():v==='mae'?hrMaeView():hrDiaView());
-  hrMobile(el);
+  hrMobile(el);document.body.classList.toggle('hr-day',!!el.querySelector('.hr-savebar'));
 }
 const hrFlSel=(fn,cur,all='Todas las flotas')=>`<select class="inp" onchange="${fn}(this.value)" aria-label="Flota"><option value="">${all}</option>${hrFlotas().map(f=>`<option value="${esc(f)}" ${f===cur?'selected':''}>${esc(f)}</option>`).join('')}</select>`;
 

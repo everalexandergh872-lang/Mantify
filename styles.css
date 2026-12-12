@@ -816,7 +816,7 @@ html.light #v-hr table.hr-scroll td:first-child,html.light #v-hr table.hr-scroll
  #v-hr .hp-fl{min-width:0}
  #v-hr .bg-slate-800{overflow:hidden}
  /* el botón + flotante tapa el de guardar: se oculta mientras se llena el registro diario */
- body:has(#v-hr:not(.hidden) .hr-savebar) #fab{display:none!important}
+ body.in-hr.hr-day #fab{display:none!important}
  #v-hr .hr-savebar{bottom:calc(68px + env(safe-area-inset-bottom));left:0;right:0}
  #v-hr .hr-savebar .btn{border-radius:.7rem}
 }

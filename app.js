@@ -137,6 +137,7 @@ function tab(t){
     $('v-'+k).classList.toggle('hidden',k!==t);
     $('t-'+k).className='btn navb '+(k===t?'bg-amber-500 text-slate-950':'text-slate-300 hover:bg-slate-700');
   }
+  document.body.classList.toggle('in-hr',t==='hr'); // para ocultar el + flotante en el registro diario (compatible con móviles antiguos)
   if($('t-more'))$('t-more').classList.toggle('more-on',['plan','gr','tr','hr','est','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
   try{$('t-'+t).scrollIntoView({block:'nearest',inline:'center'})}catch(_){}
   eqnTab(t);navEdge();try{window.scrollTo(0,0)}catch(_){}
