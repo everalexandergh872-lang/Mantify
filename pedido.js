@@ -60,7 +60,6 @@ async function pedPdf(b){
       K.skip(hh+ih)}
   }
   const n=doc.getNumberOfPages();
-  for(let q=1;q<=n;q++){doc.setPage(q);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(110,120,135);doc.text(K.t(P03.cod+'  |  '+(p.num||'')+'  |  '+bkNo(b)+'  |  Página '+q+' de '+n),W/2,292,{align:'center'})}
   return {blob:doc.output('blob'),name:String(P03.cod+'_'+(p.num||'PD')+'_'+(e.code||'')+'.pdf').replace(/[^A-Za-z0-9_.-]/g,'_')};
 }
 // cargo de una persona (para el bloque de firmas)
