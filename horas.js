@@ -11,8 +11,8 @@
    Al guardar, el horómetro del equipo en Mantify sube a la lectura final.
    ===================================================================== */
 var hrRegs=[],hrCfg=[],hrRulesErr=false;
-let hrF={tab:'dia',fecha:'',fl:'',pend:false,d1:'',d2:'',eq:'',mes:'',q:'',lim:150};
-const HR_TABS=[['dia','📅 Registro diario'],['bd','🗂️ Registros'],['res','📊 Resumen'],['mae','🚜 Maestro']];
+let hrF={tab:'dia',fecha:'',fl:'',pend:false,d1:'',d2:'',eq:'',mes:'',q:'',lim:150,per:'mes'};
+const HR_TABS=[['dia','📅 Registro diario'],['pan','📈 Panel'],['bd','🗂️ Registros'],['res','📊 Resumen'],['mae','🚜 Maestro']];
 const HR_KM=/camioneta|minib|pickup/i;
 
 /* ---------- Maestro: equipos de Mantify + ajustes por equipo ---------- */
@@ -73,7 +73,7 @@ function renderHr(){
   const head=`<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">⏱️</span><div><h2 class="text-xl font-bold">Control de horas</h2><p class="text-xs text-slate-400">F-MT-12-TM · Horómetro / odómetro diario de los equipos de la flota</p></div></div></div>`;
   const warn=hrRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore del control de horas.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden guardar ni ver registros.</p></div>`:'';
   const v=hrF.tab;
-  el.innerHTML=bar+head+warn+(v==='bd'?hrBdView():v==='res'?hrResView():v==='mae'?hrMaeView():hrDiaView());
+  el.innerHTML=bar+head+warn+(v==='bd'?hrBdView():v==='pan'?hrPanView():v==='res'?hrResView():v==='mae'?hrMaeView():hrDiaView());
 }
 const hrFlSel=(fn,cur,all='Todas las flotas')=>`<select class="inp" onchange="${fn}(this.value)" aria-label="Flota"><option value="">${all}</option>${hrFlotas().map(f=>`<option value="${esc(f)}" ${f===cur?'selected':''}>${esc(f)}</option>`).join('')}</select>`;
 
@@ -211,6 +211,40 @@ function hrResView(){
   const top=L.filter(x=>x.u!=='KM').slice(0,10).map(x=>({l:x.e.code,v:x.tot}));
   return kpis+filt+`<div class="dgrid2" style="margin-top:.75rem"><div class="dcard"><p class="font-semibold mb-2">Horas por equipo</p><p class="text-xs text-slate-400 mb-2">S1 = días 1-7 · S2 = 8-14 · S3 = 15-21 · S4 = 22-28 · S5 = 29 en adelante. Utilización = total / (H. programadas por día × días registrados).</p>${tbl}</div>
    <div class="dcard"><p class="font-semibold mb-2">Top equipos por horas</p>${top.length?hbars(top,'#60a5fa',' h'):'<p class="text-sm text-slate-500">Sin equipos en HRS.</p>'}</div></div>`;
+}
+
+
+/* ---- Panel: top 10 equipos, estatus por familia y horas por equipo ---- */
+function hrPanView(){
+  const mes=hrF.mes,per=hrF.per||'mes',anio=mes.slice(0,4);
+  const inP=r=>per==='todo'||(per==='anio'?String(r.fecha).slice(0,4)===anio:hrMes(r.fecha)===mes);
+  const pl=per==='todo'?'todo el historial':per==='anio'?'año '+anio:monL(mes);
+  const regs=hrRegs.filter(inP);
+  const L=hrEqsFl(hrF.fl).map(e=>{
+    const rs=regs.filter(r=>r.fleetId===e.id),tot=Math.round(rs.reduce((t,r)=>t+(Number(r.total)||0),0)*10)/10,dias=rs.length,prog=hrHDia(e)*dias;
+    return {e,tot,dias,prog,uso:prog?Math.round(tot/prog*1000)/10:null,u:hrUni(e),fam:String(e.category||'').trim()||'Sin familia'};
+  });
+  const act=L.filter(x=>x.dias),hrsL=act.filter(x=>x.u!=='KM');
+  const top=[...hrsL].sort((a,b)=>b.tot-a.tot).slice(0,10);
+  const fams={};
+  L.forEach(x=>{const f=fams[x.fam]||(fams[x.fam]={fam:x.fam,n:0,con:0,conH:0,tot:0,dias:0,prog:0,km:0,nkm:0});f.n++;if(x.dias)f.con++;if(x.u==='KM'){f.km+=x.tot;f.nkm++}else{f.tot+=x.tot;f.dias+=x.dias;f.prog+=x.prog;if(x.dias)f.conH++}});
+  const FL=Object.values(fams).filter(f=>f.con).map(f=>({...f,tot:Math.round(f.tot*10)/10,prom:f.conH?Math.round(f.tot/f.conH*10)/10:0,uso:f.prog?Math.round(f.tot/f.prog*1000)/10:null})).sort((a,b)=>b.tot-a.tot);
+  const cu=v=>v==null?'#94a3b8':v>=80?'#34d399':v>=50?'#fbbf24':'#f87171';
+  const hs=hrsL.reduce((t,x)=>t+x.tot,0),km=act.filter(x=>x.u==='KM').reduce((t,x)=>t+x.tot,0);
+  const usoL=hrsL.filter(x=>x.uso!=null),usoP=usoL.length?Math.round(usoL.reduce((t,x)=>t+x.uso,0)/usoL.length*10)/10:null;
+  const kpis=`<div class="kgrid" style="margin-top:.75rem">${kpi('Horas trabajadas',hrFmt(hs),'equipos en HRS · '+pl,'#60a5fa','⏱️')}${km?kpi('Kilómetros',hrFmt(km),'equipos en KM','#a78bfa','🛣️'):''}${kpi('Equipos con registro',act.length,'de '+L.length+' en control','#22c55e','✅')}${kpi('Utilización promedio',usoP==null?'—':usoP+' %','horas reales / programadas','#f59e0b','📈')}</div>`;
+  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:46rem"><label class="hp-fl"><span>Periodo</span><select class="inp" onchange="hrSet('per',this.value)"><option value="mes" ${per==='mes'?'selected':''}>Un mes</option><option value="anio" ${per==='anio'?'selected':''}>Año completo</option><option value="todo" ${per==='todo'?'selected':''}>Todo el historial</option></select></label>${per==='todo'?'':`<label class="hp-fl"><span>${per==='anio'?'Año (del mes elegido)':'Mes'}</span><input class="inp" type="month" value="${mes}" max="${today().slice(0,7)}" onchange="hrSet('mes',this.value||today().slice(0,7))"></label>`}<label class="hp-fl"><span>Familia</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl,'Todas las familias')}</label></div></div>`;
+  if(!act.length)return kpis+filt+`<div class="dcard" style="margin-top:.75rem"><p class="text-sm text-slate-500">Sin registros en ${esc(pl)}.</p></div>`;
+  const medal=i=>i<3?['🥇','🥈','🥉'][i]+' ':(i+1)+'. ';
+  const topH=top.length?hbars(top.map((x,i)=>({l:medal(i)+x.e.code,v:x.tot})),'#60a5fa',' h'):'<p class="text-sm text-slate-500">Sin equipos en HRS.</p>';
+  const famBars=FL.filter(f=>f.tot>0).length?hbars(FL.filter(f=>f.tot>0).map(f=>({l:f.fam,v:f.tot})),'#34d399',' h'):'';
+  const famTbl=`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Familia</th><th>Equipos</th><th>Con registro</th><th>Horas</th><th>Prom. por equipo</th><th>Programadas</th><th>Utilización</th></tr></thead><tbody>${FL.map(f=>`<tr><td class="nw"><b class="text-amber-400">${esc(f.fam)}</b>${f.nkm?`<span class="lsub">${hrFmt(f.km)} km en ${f.nkm} equipo(s)</span>`:''}</td><td class="num">${f.n}</td><td class="num">${f.con}</td><td class="num"><b>${hrFmt(f.tot)}</b></td><td class="num">${hrFmt(f.prom)}</td><td class="num">${hrFmt(f.prog)}</td><td class="num"><b style="color:${cu(f.uso)}">${f.uso==null?'—':f.uso+' %'}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const all=[...L].sort((a,b)=>b.tot-a.tot||hrByCode(a.e,b.e));
+  const eqTbl=`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>#</th><th>Equipo</th><th>Familia</th><th>Unid.</th><th>Total</th><th>Días</th><th>Programadas</th><th>Utilización</th></tr></thead><tbody>${all.map((x,i)=>`<tr${x.dias?'':' style="opacity:.55"'}><td class="num">${i+1}</td><td class="nw"><b class="text-amber-400">${esc(x.e.code)}</b><span class="lsub">${esc(x.e.model||'')}</span></td><td>${esc(x.fam)}</td><td>${x.u}</td><td class="num"><b>${x.dias?hrFmt(x.tot):'—'}</b></td><td class="num">${x.dias||'·'}</td><td class="num">${x.dias?hrFmt(x.prog):'—'}</td><td class="num"><b style="color:${cu(x.uso)}">${x.uso==null?'—':x.uso+' %'}</b></td></tr>`).join('')}</tbody></table></div>`;
+  return kpis+filt+`<div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">🏆 Top 10 equipos con más horas trabajadas · ${esc(pl)}</p>${topH}</div>
+   <div class="dgrid2" style="margin-top:.75rem"><div class="dcard"><p class="font-semibold mb-2">Estatus de horas por familia</p><p class="text-xs text-slate-400 mb-2">Utilización = horas / (H. programadas por día × días registrados). Verde ≥ 80 %, ámbar ≥ 50 %, rojo &lt; 50 %.</p>${famTbl}</div>
+   <div class="dcard"><p class="font-semibold mb-2">Horas por familia</p>${famBars||'<p class="text-sm text-slate-500">Sin horas.</p>'}</div></div>
+   <div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">Horas trabajadas por equipo (${all.length})</p><p class="text-xs text-slate-400 mb-2">Los equipos sin registro en el periodo aparecen atenuados al final.</p>${eqTbl}</div>`;
 }
 
 /* ---- Maestro: equipos de Mantify con sus ajustes de control de horas ---- */
