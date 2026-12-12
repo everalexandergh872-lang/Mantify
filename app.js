@@ -157,7 +157,7 @@ function bars(counts,colors,total){
   return Object.keys(counts).map(k=>{const n=counts[k],p=total?Math.round(n/total*100):0;
     return `<div><div class="flex justify-between text-xs mb-1"><span>${STL[k]||k.replace(/_/g,' ')}</span><span class="text-slate-400">${n} (${p}%)</span></div><div class="bg-slate-900 h-2 rounded-full overflow-hidden"><div class="${colors[k]} h-full" style="width:${p}%"></div></div></div>`}).join('');
 }
-function renderDashAdm(){$('v-dash').innerHTML=f40Dash()+hpDashCard()+dashBk()+dashOther()}
+function renderDashAdm(){$('v-dash').innerHTML=dashBk()+dashOther()}
 
 function pmActs(p){return `${p.status==='PROGRAMADO'?`<button onclick="pmClose('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">${pmHoja(p)?'🛑 Hoja':'✅ Cerrar'}</button>`:''}
       <button onclick="makePdfPm('${p.id}')" title="Preventivo PDF" class="btn bg-slate-700 !py-1">📄 PM</button><button onclick="openDetailPm('${p.id}')" class="btn bg-slate-700 !py-1">👁️</button>${sup(`<button onclick="openPm('${p.id}')" class="btn bg-slate-700 !py-1">✏️</button>`)}${(isAdmin()&&(p.status==='COMPLETADO'||p.status==='PENDIENTE_VALIDACION'))?`<button onclick="reopen('preventive','${p.id}')" title="Reabrir" class="btn bg-slate-700 !py-1">↩️</button>`:''}${adm(`<button onclick="delPm('${p.id}')" class="btn bg-red-500/20 !py-1">🗑️</button>`)}`}
@@ -482,6 +482,7 @@ function renderSup(){
   const pendPm=pms.filter(p=>p.status==='PENDIENTE_VALIDACION').sort((a,b)=>(a.execDate||'').localeCompare(b.execDate||''));
   const pendF=f40Pend(),done=backlogs.filter(b=>b.status==='COMPLETADO'&&b.supName).length+pms.filter(p=>p.status==='COMPLETADO'&&p.supName).length+sps.filter(s=>s.vb&&s.vb.st==='APROBADO').length;
   el.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center gap-2"><div><h3 class="font-bold">🛡️ Validación del supervisor</h3><p class="text-xs text-slate-400">${pend.length+pendPm.length+pendF.length} por validar · ${done} validados</p></div></div>
+  ${hpDashCard()}
   ${f40Sec()}
   ${vbOtrosHtml()}
   ${pend.length?'<h4 class="text-xs text-slate-400 uppercase">Backlogs</h4>':''}<div class="grid gap-3 md:grid-cols-2">${pend.map(b=>{const e=eqOf(b.fleetId);
@@ -1110,7 +1111,7 @@ function renderDashTec(){
   const wait=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&b.closeUid===me.uid).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION'&&p.closeUid===me.uid).length;
   $('v-dash').innerHTML=dashHeroTec()+hpDashCard()+dashFirst()+(wait?`<div class="bg-violet-500/10 border border-violet-500/30 rounded-xl p-3 text-sm text-violet-300">⏳ Tienes ${wait} cierre(s) esperando validación del supervisor.</div>`:'')+dashPend('📋 Mi día')+dashAvance();
 }
-function renderDashSup(){$('v-dash').innerHTML=f40Dash()+vbOtrosHtml()+hpDashCard()+dashBk()+dashOther()}
+function renderDashSup(){$('v-dash').innerHTML=dashBk()+dashOther()}
 
 /* ---------- Registro rápido (+) ---------- */
 function quickAdd(){
