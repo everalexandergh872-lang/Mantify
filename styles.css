@@ -765,6 +765,7 @@ html.light .hp-fgrp{background:#f8fafc;border-color:#d5dce6}html.light .hp-chip.
  #v-hr .pghead{margin-bottom:.25rem}
  #v-hr .kpi{padding:.7rem}#v-hr .kpi-v{font-size:1.5rem}
  #v-hr .dcard{padding:.7rem}
+ #v-hr .dcard:has(>.ltw>.hr-cards),#v-hr .dcard:has(>.ltw>.hr-gridt){background:none;border:0;padding:0}
  #v-hr .hp-f2{grid-template-columns:1fr 1fr!important;gap:.5rem}
  #v-hr .hp-f2 .hp-fl:first-child:nth-last-child(odd){grid-column:1/-1}
  #v-hr .dgrid2{grid-template-columns:1fr}
