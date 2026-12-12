@@ -1,7 +1,7 @@
 /* =====================================================================
    HOJAS DE PARADA · pantallas (SGG-FOR-MTTO-41)
    Panel con indicadores y filtros · Mi bandeja · Bandeja general · Relevos ·
-   Destinatarios · Formulario de apertura · Detalle por etapas · Firmas · Actividades · Evidencias · Relevo.
+   Formulario de apertura · Detalle por etapas · Firmas · Actividades · Evidencias · Relevo.
    Se carga ANTES de app.js: aquí solo hay declaraciones.
    ===================================================================== */
 let hpF={v:'panel',fl:'',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''},hpDetId=null,hpTab='res',hpLim=40,hpEv=null,hpBusy=false,hpPend={};
@@ -56,15 +56,15 @@ function hpClear(){hpF={...hpF,fl:'',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st
 
 function renderHp(){
   const el=$('v-hp');if(!el||!me)return;
-  const todo=hpTodo().filter(x=>!['ejec','borrador'].includes(x.k)).length,sup=isSup(),jefe=hpJefe();
-  const subs=[['panel',hpRole()==='tecnico'?'📄 Todas las hojas':'📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos'],...(jefe?[['cfg','⚙️ Destinatarios']]:[])];
+  const todo=hpTodo().filter(x=>!['ejec','borrador'].includes(x.k)).length,sup=isSup();
+  const subs=[['panel',hpRole()==='tecnico'?'📄 Todas las hojas':'📊 Panel'],['mi','📥 Mi bandeja'+(todo?' ('+todo+')':'')],...(sup?[['bandeja','🌐 Libres ('+hojas.filter(h=>h.status==='PENDIENTE_ASIGNACION'&&!h.supUid).length+')']]:[]),['relevos','🔄 Relevos']];
   const bar=`<div class="subbar">${subs.map(([k,l])=>`<button type="button" onclick="hpGo('${k}')" class="btn ${hpF.v===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   const warn=hpRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore de las hojas de parada.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden ver ni crear hojas.</p></div>`:'';
   const head=warn+`<div class="pghead"><div class="flex items-center gap-3 min-w-0"><span class="pgic">🛑</span><div class="min-w-0"><h2 class="text-xl font-bold">Hojas de parada</h2><p class="text-xs text-slate-400">${HP.cod} · Versión ${HP.ver} · vigente desde ${HP.vig}</p></div></div>
     <div class="flex gap-2 flex-wrap"><button onclick="hpForm()" class="btn bg-amber-500 text-slate-950">＋ Nueva hoja de parada</button>${hpF.v==='panel'&&hpRole()!=='tecnico'?`<button onclick="hpExportCsv()" class="btn bg-slate-700">📊 Excel</button>`:''}</div></div>`;
   if(db&&!loadedCols.has('hp_hojas')){el.innerHTML=bar+head+'<p class="text-sm text-slate-400">Cargando hojas de parada…</p>';return}
   const v=hpF.v;
-  el.innerHTML=bar+head+(v==='mi'?hpMiView():v==='bandeja'&&sup?hpBandejaView():v==='relevos'?hpRelevosView():v==='cfg'&&jefe?hpCfgView():hpPanelView());
+  el.innerHTML=bar+head+(v==='mi'?hpMiView():v==='bandeja'&&sup?hpBandejaView():v==='relevos'?hpRelevosView():hpPanelView());
 }
 function hpFlota(v){hpF.fl=v;hpF.cod='';hpLim=40;renderHp()}
 const hpNF=()=>{const n=['fl','q','eq','cod','sup','tec','turno','st','pr','d1','d2'].filter(k=>hpF[k]).length;return n?n+' activo'+(n>1?'s':''):''};
@@ -118,7 +118,7 @@ function hpExportCsv(){if(hpRole()==='tecnico')return note('La exportación est�
   fileOut(new Blob([toCsv(rows)],{type:'text/csv;charset=utf-8'}),'hojas_de_parada_'+today()+'.csv','📊 Archivo listo (abre con Excel)');
 }
 
-/* ======================== Mi bandeja · Bandeja general · Relevos · Destinatarios ======================== */
+/* ======================== Mi bandeja · Bandeja general · Relevos ======================== */
 function hpCard(h,extra){
   const e=hpEq(h);
   return `<div class="bkcard" style="border-left:4px solid ${(HP_ST[h.status]||{}).c}" onclick="if(!event.target.closest('button'))hpOpen('${h.id}')"><div class="flex justify-between items-start gap-2"><div class="min-w-0"><span class="mono text-xs text-slate-400">${esc(h.num)} · ${fmtD(h.fecha)}</span><p class="font-bold"><span class="text-amber-400">${esc(h.equipoCod||e.code)}</span> <span class="text-xs text-slate-400">${esc(h.flota||'')}</span></p></div>${hpPrB(h.prioridad)}</div>
@@ -147,17 +147,6 @@ function hpRelevosView(){
   <p class="font-semibold mt-4 mb-2">Historial de relevos (${hist.length})</p>${hist.length?`<div class="ltw"><table class="ltbl"><thead><tr><th>Hoja</th><th>N°</th><th>Fecha</th><th>Entrega</th><th>Recibe</th><th>Resumen</th><th>Estado</th></tr></thead><tbody>${hist.slice(0,100).map(({h,r})=>`<tr class="clk" onclick="hpOpen('${h.id}','rel')"><td class="nw"><b class="mono text-amber-400">${esc(h.num)}</b></td><td>${r.n}</td><td class="nw">${hpTs(r.ts)}</td><td>${esc(r.supSal.name)}<span class="lsub">turno ${esc(r.turnoSal)}</span></td><td>${esc(r.supEnt?r.supEnt.name:'—')}</td><td class="text-xs">${r.ejec} ejec. · ${r.parc} parc. · ${r.pend} pend.</td><td><span class="bdg" style="color:${r.estado==='RECIBIDO'?'#10b981':'#a78bfa'};border-color:currentColor">${r.estado==='RECIBIDO'?'Recibido':'Pendiente'}</span></td></tr>`).join('')}</tbody></table></div>`:'<p class="text-sm text-slate-500">Aún no hay relevos.</p>'}`;
 }
 // Registros anteriores de "Órdenes de trabajo": se conservan completos y solo se pueden consultar
-function hpCfgView(){
-  const L=hpDest();
-  return `<div class="dcard"><p class="font-semibold">✉️ Destinatarios autorizados para el envío de hojas</p><p class="text-xs text-slate-400">Los define la empresa. El sistema no trae ninguno por defecto ni inventa direcciones: solo se podrá enviar a las personas que registres aquí o a las direcciones que escriba quien envía.</p>
-   ${L.length?`<div class="space-y-1 mt-3">${L.map((d,i)=>`<div class="flex justify-between items-center gap-2 text-sm py-1 border-b border-slate-700"><div class="min-w-0"><b>${esc(d.name)}</b> <span class="text-xs text-slate-400">${esc(d.cargo||'')}</span><br><span class="mono text-xs">${esc(d.email)}</span></div>${hpBt('✕',`hpDestDel(${i})`,'bg-red-500/20 text-red-400')}</div>`).join('')}</div>`:'<p class="text-sm text-slate-500 mt-3">Aún no hay destinatarios configurados.</p>'}
-   <form onsubmit="hpDestAdd(event)" class="g3 mt-3" style="align-items:end"><label class="block text-xs text-slate-400 font-semibold">Nombre<input class="inp mt-1 font-normal" name="n" maxlength="80" required></label><label class="block text-xs text-slate-400 font-semibold">Correo<input class="inp mt-1 font-normal" name="e" type="email" maxlength="120" required></label><label class="block text-xs text-slate-400 font-semibold">Cargo (opcional)<input class="inp mt-1 font-normal" name="c" maxlength="80"></label><button class="btn bg-amber-500 text-slate-950">＋ Agregar destinatario</button></form></div>
-  <div class="dcard"><p class="font-semibold">🔌 Integración de correo</p><p class="text-xs text-slate-400">Estado actual: <b>${esc(hpMailMode()==='function'?'envío automático por Cloud Function':'preparación del documento (el correo se abre en tu aplicación de correo con el PDF listo para adjuntar)')}</b>. Para activar el envío automático, sigue las instrucciones de <span class="mono">functions/hp-mail.example.js</span> y cambia <span class="mono">window.HP_MAIL</span> en <span class="mono">config.js</span>. Mientras tanto el resto de la aplicación funciona normalmente.</p></div>`;
-}
-function hpDestAdd(ev){ev.preventDefault();const f=new FormData(ev.target),e=String(f.get('e')||'').trim().toLowerCase(),n=String(f.get('n')||'').trim();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))return note('Escribe un correo válido.');if(hpDest().some(d=>d.email===e))return note('Ese correo ya está en la lista.');
-  hpSaveDest([...hpDest(),{id:uid('d'),name:n,email:e,cargo:String(f.get('c')||'').trim()}])}
-function hpDestDel(i){const d=hpDest()[i];if(!d)return;ask('¿Quitar a '+d.name+' de los destinatarios?',()=>hpSaveDest(hpDest().filter((_,j)=>j!==i)),'Quitar')}
 function hpDashCard(){ // tarjeta del Inicio
   if(!me||!loadedCols.has('hp_hojas'))return '';const T=hpTodo().filter(x=>!['borrador'].includes(x.k));if(!T.length)return '';
   const act=T.filter(x=>x.k!=='ejec');
