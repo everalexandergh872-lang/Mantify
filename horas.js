@@ -74,6 +74,7 @@ function renderHr(){
   const warn=hrRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore del control de horas.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden guardar ni ver registros.</p></div>`:'';
   const v=hrF.tab;
   el.innerHTML=bar+head+warn+(v==='bd'?hrBdView():v==='pan'?hrPanView():v==='res'?hrResView():v==='mae'?hrMaeView():hrDiaView());
+  hrMobile(el);
 }
 const hrFlSel=(fn,cur,all='Todas las flotas')=>`<select class="inp" onchange="${fn}(this.value)" aria-label="Flota"><option value="">${all}</option>${hrFlotas().map(f=>`<option value="${esc(f)}" ${f===cur?'selected':''}>${esc(f)}</option>`).join('')}</select>`;
 
@@ -93,7 +94,7 @@ function hrDiaView(){
      <td><input class="inp" data-hrg="1" name="obs" value="${esc(r?r.obs:'')}" maxlength="200" placeholder="Observaciones" style="min-width:10rem"></td></tr>`}).join('');
   const tbl=rows.length?`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Equipo</th><th>Ubicación</th><th>Lectura inicial</th><th>Lectura final</th><th>Total</th><th>Observaciones</th></tr></thead><tbody id="hr-grid">${body}</tbody></table></div>
    <p id="hr-err" class="text-xs text-red-400 hidden mt-2"></p>
-   <div class="flex justify-between items-center gap-2 flex-wrap mt-3"><p class="text-xs text-slate-400">La lectura inicial se toma de la última lectura final del equipo. Solo se guardan las filas con lectura final.</p><button type="button" onclick="hrSaveDia()" class="btn bg-amber-500 text-slate-950">💾 Guardar registros del día</button></div>`
+   <div class="hr-savebar flex justify-between items-center gap-2 flex-wrap mt-3"><p class="text-xs text-slate-400">La lectura inicial se toma de la última lectura final del equipo. Solo se guardan las filas con lectura final.</p><button type="button" onclick="hrSaveDia()" class="btn bg-amber-500 text-slate-950">💾 Guardar registros del día</button></div>`
    :`<p class="text-sm text-slate-500">${L.length?'No hay equipos pendientes: todos tienen lectura de este día. ✅':'No hay equipos en control. Revisa la pestaña Maestro.'}</p>`;
   return kpis+filt+`<div class="dcard" style="margin-top:.75rem">${tbl}</div>`;
 }
@@ -130,7 +131,7 @@ function hrBdView(){
    <div class="hp-f2" style="grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))"><label class="hp-fl"><span>Desde</span><input class="inp" type="date" value="${hrF.d1}" onchange="hrSet('d1',this.value)"></label><label class="hp-fl"><span>Hasta</span><input class="inp" type="date" value="${hrF.d2}" onchange="hrSet('d2',this.value)"></label><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label><label class="hp-fl"><span>Equipo</span><select class="inp" onchange="hrSet('eq',this.value)"><option value="">Todos los equipos</option>${eqs.map(e=>`<option value="${esc(e.id)}" ${e.id===hrF.eq?'selected':''}>${esc(e.code)}</option>`).join('')}</select></label><label class="hp-fl"><span>Buscar</span><input class="inp" placeholder="Código, ubicación, obs." value="${esc(hrF.q)}" oninput="hrF.q=this.value;clearTimeout(window._hrq);window._hrq=setTimeout(()=>{hrF.lim=150;hrBdRes()},200)"></label></div></div>`;
   return filt+`<div id="hr-res" class="mt-3">${hrBdTable(L,sup)}</div>`;
 }
-function hrBdRes(){const r=$('hr-res');if(r)r.innerHTML=hrBdTable(hrBdList(),isSup())}
+function hrBdRes(){const r=$('hr-res');if(r){r.innerHTML=hrBdTable(hrBdList(),isSup());hrMobile(r)}}
 function hrBdTable(L,sup){
   if(!L.length)return `<div class="dcard"><p class="text-sm text-slate-500">Sin registros con estos filtros.</p></div>`;
   const hs=L.filter(r=>r.unidad!=='KM').reduce((t,r)=>t+(Number(r.total)||0),0),km=L.filter(r=>r.unidad==='KM').reduce((t,r)=>t+(Number(r.total)||0),0);
@@ -213,6 +214,18 @@ function hrResView(){
    <div class="dcard"><p class="font-semibold mb-2">Top equipos por horas</p>${top.length?hbars(top,'#60a5fa',' h'):'<p class="text-sm text-slate-500">Sin equipos en HRS.</p>'}</div></div>`;
 }
 
+
+
+// Móvil: cada fila de tabla pasa a tarjeta; las celdas toman su rótulo del encabezado (CSS en styles.css, ≤639 px)
+function hrMobile(el){
+  el.querySelectorAll('table.ltbl').forEach(t=>{
+    const hs=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());
+    if(hs.includes('S1')){t.classList.add('hr-scroll');return}
+    if(t.querySelector('tbody#hr-grid'))t.classList.add('hr-gridt');
+    t.classList.add('hr-cards');
+    t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{if(hs[i]&&!td.dataset.label)td.dataset.label=hs[i]}));
+  });
+}
 
 /* ---- Panel: top 10 equipos, estatus por familia y horas por equipo ---- */
 function hrPanView(){

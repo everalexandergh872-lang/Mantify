@@ -754,3 +754,46 @@ html.light .rwr.rwm{border-color:#d5dce6}html.light .rwr.rwm>.rwp .rwpl img{back
 .hp-fl{display:block;font-size:11px;color:#94a3b8;font-weight:600}.hp-fl>span{display:block;margin-bottom:.15rem}
 .hp-f2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 html.light .hp-fgrp{background:#f8fafc;border-color:#d5dce6}html.light .hp-chip.on{color:#fff}
+
+/* ===== Control de horas · móvil (iPhone / Android) ===== */
+@media(max-width:639px){
+ input.inp,select.inp,textarea.inp{font-size:16px} /* evita el zoom automático de iOS al enfocar */
+ #v-hr .inp{min-height:44px}
+ #v-hr .btn{min-height:42px}
+ #v-hr .subbar{flex-wrap:nowrap;margin:0 -.25rem;padding:0 .25rem .3rem;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+ #v-hr .subbar .btn{flex:0 0 auto;scroll-snap-align:start;padding:.55rem .9rem!important}
+ #v-hr .pghead{margin-bottom:.25rem}
+ #v-hr .kpi{padding:.7rem}#v-hr .kpi-v{font-size:1.5rem}
+ #v-hr .dcard{padding:.7rem}
+ #v-hr .hp-f2{grid-template-columns:1fr 1fr!important;gap:.5rem}
+ #v-hr .hp-f2 .hp-fl:first-child:nth-last-child(odd){grid-column:1/-1}
+ #v-hr .dgrid2{grid-template-columns:1fr}
+ /* tablas → tarjetas */
+ #v-hr .ltw{background:none;border:0;overflow:visible!important}
+ #v-hr table.hr-cards,#v-hr table.hr-cards tbody{display:block;width:100%}
+ #v-hr table.hr-cards thead{display:none}
+ #v-hr table.hr-cards tr{display:grid;grid-template-columns:1fr 1fr;gap:.45rem .7rem;background:#1e293b!important;border:1px solid #334155;border-radius:.8rem;padding:.7rem;margin-bottom:.6rem}
+ #v-hr table.hr-cards td{display:block;border:0;padding:0;min-width:0;white-space:normal!important;text-align:left!important}
+ #v-hr table.hr-cards td:first-child{grid-column:1/-1;font-size:1rem;padding-bottom:.35rem;border-bottom:1px solid #334155}
+ #v-hr table.hr-cards td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;font-weight:600;margin-bottom:.15rem}
+ #v-hr table.hr-cards td:empty{display:none}
+ #v-hr table.hr-cards td.num{font-variant-numeric:tabular-nums}
+ #v-hr table.hr-cards .lsub{display:block}
+ /* grilla del día: campos grandes, lecturas lado a lado */
+ #v-hr table.hr-gridt td[data-label="Ubicación"],#v-hr table.hr-gridt td[data-label="Observaciones"]{grid-column:1/-1}
+ #v-hr table.hr-gridt td .inp{min-width:0!important;width:100%}
+ #v-hr table.hr-gridt td[data-label="Lectura inicial"] .inp,#v-hr table.hr-gridt td[data-label="Lectura final"] .inp{font-size:18px;font-weight:700;text-align:center}
+ #v-hr table.hr-gridt td[data-label="Total"]{grid-column:1/-1;display:flex!important;align-items:baseline;gap:.4rem}
+ #v-hr table.hr-gridt td[data-label="Total"]::before{margin:0!important}
+ #v-hr table.hr-gridt .hr-tot{font-size:1.25rem}
+ /* guardar siempre a mano, por encima de la barra de navegación */
+ #v-hr .hr-savebar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:30;background:#0f172acc;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid #334155;border-radius:.8rem;padding:.55rem;margin-top:.6rem}
+ #v-hr .hr-savebar p{display:none}#v-hr .hr-savebar .btn{width:100%;font-size:1rem}
+ /* resumen semanal: sigue en tabla con desplazamiento y primera columna fija */
+ #v-hr .ltw:has(.hr-scroll){background:#1e293b;border:1px solid #334155;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+ #v-hr table.hr-scroll td:first-child,#v-hr table.hr-scroll th:first-child{position:sticky;left:0;z-index:1;background:#1e293b}
+ #v-hr table.hr-scroll th{position:static}
+}
+html.light #v-hr table.hr-cards tr{background:#fff!important;border-color:#d5dce6}
+html.light #v-hr .hr-savebar{background:#ffffffe6;border-color:#d5dce6}
+html.light #v-hr table.hr-scroll td:first-child,html.light #v-hr table.hr-scroll th:first-child{background:#fff}
