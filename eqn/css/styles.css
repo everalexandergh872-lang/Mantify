@@ -336,3 +336,6 @@ input[type=date],input[type=month],input[type=time]{box-sizing:border-box;min-wi
   input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
   input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 }
+
+/* módulo abierto: oculta las vistas del otro módulo */
+#menu a.mod-off{display:none!important}

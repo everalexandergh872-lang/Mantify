@@ -45,10 +45,12 @@
   V.render = root => {
     const st = EQ.App.state.hist || (EQ.App.state.hist = { modo: 'equipo', id: '', desde: '', hasta: '', ent: '' });
     const eqs = C.equiposActivos();
+    const neumMod = EQ.App.mod === 'neum';
+    if (!neumMod && st.modo === 'neumatico') { st.modo = 'equipo'; st.id = ''; }
     if (st.modo === 'equipo' && !C.eq(st.id)) st.id = EQ.App.state.eqId || (eqs[0] || {}).id || '';
     if (st.modo === 'neumatico' && !S.neumaticos.find(n => n.id === st.id)) st.id = (S.neumaticos[0] || {}).id || '';
     root.innerHTML = `<div class="selector-bar">
-      <div class="tabs" style="margin:0;border:none">${[['equipo', 'Por equipo'], ['neumatico', 'Por neumático'], ['auditoria', 'Auditoría de modificaciones']].map(([k, t]) => `<button data-m="${k}" class="${st.modo === k ? 'active' : ''}">${t}</button>`).join('')}</div>
+      <div class="tabs" style="margin:0;border:none">${[['equipo', 'Por equipo'], ...(neumMod ? [['neumatico', 'Por neumático']] : []), ['auditoria', 'Auditoría de modificaciones']].map(([k, t]) => `<button data-m="${k}" class="${st.modo === k ? 'active' : ''}">${t}</button>`).join('')}</div>
       ${st.modo === 'equipo' ? `<select id="hId">${U.opts(eqs.map(e => ({ v: e.id, t: C.eqLabel(e) })), st.id)}</select>` : st.modo === 'neumatico' ? `<select id="hId">${U.opts(S.neumaticos.map(n => ({ v: n.id, t: `${n.codigo} · ${n.serie} · ${n.estado}` })), st.id)}</select>` : `<select id="hEnt">${U.opts(Object.keys(EQ.DB.STORES).concat(['sistema']), st.ent, 'Todas las entidades')}</select>`}
       <input type="date" id="hD" value="${st.desde}" title="Desde"> <input type="date" id="hH" value="${st.hasta}" title="Hasta"><span class="spacer"></span><button class="btn btn-sm btn-outline" id="hX">Exportar Excel</button></div><div id="hBody"></div>`;
     const set = (k, v) => { st[k] = v; EQ.App.refresh(); };
@@ -66,7 +68,7 @@
       return;
     }
     if (!st.id) { body.innerHTML = `<div class="card">${U.emptyState('🕘', 'Sin datos', 'No hay registros para mostrar.')}</div>`; return; }
-    const ev = st.modo === 'equipo' ? V.eventosEquipo(C.eq(st.id), st.desde, st.hasta) : V.eventosNeum(S.neumaticos.find(n => n.id === st.id), st.desde, st.hasta);
+    const ev = st.modo === 'equipo' ? V.eventosEquipo(C.eq(st.id), st.desde, st.hasta).filter(e => neumMod ? e.cls !== 'eng' : !['ins', 'mov'].includes(e.cls)) : V.eventosNeum(S.neumaticos.find(n => n.id === st.id), st.desde, st.hasta);
     body.innerHTML = `<div class="card"><h3>Historial cronológico (${ev.length} eventos) <span class="right legend-inline"><span>🟠 Engrase</span><span>🔵 Inspección</span><span>🟢 Movimiento</span><span>⚪ Lecturas / auditoría</span></span></h3>
       ${ev.length ? `<div class="timeline">${ev.slice(0, 500).map(e => `<div class="tl-item ${e.cls}"><div class="tl-date">${U.fdate(e.fecha)}</div><div class="tl-title">${U.esc(e.titulo)}</div><div class="tl-det">${U.esc(e.det)}</div>${e.extra ? `<details><summary class="small" style="cursor:pointer;color:var(--info)">Detalle</summary><div class="small">${U.esc(e.extra)}</div></details>` : ''}${e.foto ? `<img class="photo-thumb mt-s" src="${e.foto}">` : ''}</div>`).join('')}</div>` : '<div class="muted">Sin eventos en el periodo.</div>'}</div>`;
     body.querySelectorAll('.photo-thumb').forEach(i => i.onclick = () => U.showPhoto(i.src));

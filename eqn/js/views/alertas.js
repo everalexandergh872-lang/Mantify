@@ -6,7 +6,8 @@
 
   V.render = root => {
     const st = EQ.App.state.alF || (EQ.App.state.alF = { vista: 'activas', prio: '', modulo: '', tipo: '', equipoId: '' });
-    const all = C.alertas();
+    const MOD = EQ.App.modName(); st.modulo = MOD;
+    const all = C.alertas().filter(a => a.modulo === MOD);
     const act = all.filter(a => !a.atendida);
     const hist = S.alertasAtendidas.slice().sort((a, b) => b.fecha > a.fecha ? 1 : -1);
     const base = st.vista === 'activas' ? act : all.filter(a => a.atendida);
@@ -21,7 +22,6 @@
       <div class="selector-bar">
         <div class="tabs" style="margin:0;border:none"><button data-v="activas" class="${st.vista === 'activas' ? 'active' : ''}">Activas (${act.length})</button><button data-v="atendidas" class="${st.vista === 'atendidas' ? 'active' : ''}">Atendidas</button><button data-v="registro" class="${st.vista === 'registro' ? 'active' : ''}">Registro de acciones (${hist.length})</button></div>
         ${st.vista !== 'registro' ? `<select id="aP">${U.opts(['critica', 'alta', 'media', 'baja'].map(p => ({ v: p, t: C.PRIO_LBL[p] })), st.prio, 'Todas las prioridades')}</select>
-        <select id="aM">${U.opts(['Engrase', 'Neumáticos'], st.modulo, 'Ambos módulos')}</select>
         <select id="aT">${U.opts(tipos, st.tipo, 'Todos los tipos')}</select>
         <select id="aE">${U.opts(C.equiposActivos().map(e => ({ v: e.id, t: e.codigo })), st.equipoId, 'Todos los equipos')}</select>
         <span class="spacer"></span><button class="btn btn-sm btn-outline" id="aX">Exportar Excel</button>` : ''}
@@ -39,7 +39,7 @@
       box.addEventListener('click', async e => { const b = e.target.closest('[data-re]'); if (b && await U.confirm('¿Reabrir la alerta? El registro de la acción se elimina (queda en auditoría).')) { await EQ.DB.del('alertasAtendidas', b.dataset.re); EQ.App.refresh(); } });
       return;
     }
-    ['aP:prio', 'aM:modulo', 'aT:tipo', 'aE:equipoId'].forEach(x => { const [id, k] = x.split(':'); root.querySelector('#' + id).onchange = e => set(k, e.target.value); });
+    ['aP:prio', 'aT:tipo', 'aE:equipoId'].forEach(x => { const [id, k] = x.split(':'); root.querySelector('#' + id).onchange = e => set(k, e.target.value); });
     root.querySelector('#aX').onclick = () => U.downloadXLSX([{ name: 'Alertas', aoa: [['Prioridad', 'Módulo', 'Tipo', 'Equipo', 'Alerta', 'Detalle', 'Estado', 'Acción']].concat(rows.map(a => [C.PRIO_LBL[a.prioridad], a.modulo, a.tipo, a.eq ? a.eq.codigo : '', a.titulo, a.detalle, a.atendida ? 'Atendida' : 'Activa', a.atendida ? a.atendida.accion : ''])) }], `alertas_${U.today()}.xlsx`);
     const list = root.querySelector('#aList');
     if (!rows.length) { list.innerHTML = `<div class="card">${U.emptyState('✅', st.vista === 'activas' ? 'Sin alertas activas con estos filtros' : 'Sin alertas atendidas', '')}</div>`; return; }

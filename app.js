@@ -130,14 +130,13 @@ function del(col,id){
 
 /* ---------- Navegación ---------- */
 function tab(t){
-  if(t==='tr'){eqnRoute='neumaticos';t='gr'} // Engrase y Neumáticos es un solo apartado
   if($('t-'+t).style.display==='none')t=isRep()?'ped':'dash';
   cur=t;
   for(const k of['dash','back','hp','pm','plan','ped','gr','tr','est','rep','fleet','sup','adm']){
     $('v-'+k).classList.toggle('hidden',k!==t);
     $('t-'+k).className='btn navb '+(k===t?'bg-amber-500 text-slate-950':'text-slate-300 hover:bg-slate-700');
   }
-  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','gr','est','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
+  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','gr','tr','est','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
   try{$('t-'+t).scrollIntoView({block:'nearest',inline:'center'})}catch(_){}
   eqnTab(t);navEdge();try{window.scrollTo(0,0)}catch(_){}
   render();
@@ -1033,7 +1032,7 @@ function pendItems(){
     L.push(pRow('pm',o?0:3,`${pTag('pm')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(p.plan)}</span><p class="text-xs ${o?'text-red-400':'text-slate-400'}">${fmtD(p.scheduledDate)} · ${pmWhen(p)}</p>`,`<button onclick="pmClose('${p.id}')" class="btn bg-emerald-500/20 text-emerald-400 !py-1">${pmHoja(p)?'🛑 Hoja':'✅ Cerrar'}</button>`))});
   fleetIn('gr').map(e=>({e,g:grStatus(e)})).filter(x=>x.g.k==='VENCIDO'||x.g.k==='PROXIMO').forEach(({e,g})=>L.push(pRow('gr',g.k==='VENCIDO'?1:3,`${pTag('gr')}<b class="text-amber-400">${esc(e.code)}</b> <span class="text-slate-300">${esc(e.brand)} ${esc(e.model)}</span>`,grBadge(g.k)+`<button onclick="eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700 !py-1">🛢️</button>`)));
   const ord={CAMBIO:1,ALERTA:2};trList().filter(x=>ord[x.h.k]!=null).forEach(({t,h:q})=>L.push(pRow('tr',ord[q.k],`${pTag('tr')}<b class="text-amber-400">${esc(q.e.code||'-')}</b> <span class="text-slate-300">${esc(t.pos)} · ${esc(t.code)}</span>${q.c!=null?` <span class="text-slate-400">${q.c} mm</span>`:''}`,trBadge(q.k))));
-  return L.filter(x=>(x.k!=='pm'||permVe('pm'))&&((x.k!=='gr'&&x.k!=='tr')||permVe('gr'))).map((x,i)=>({...x,i})).sort((a,b)=>a.sev-b.sev||a.i-b.i);
+  return L.filter(x=>(x.k!=='pm'||permVe('pm'))&&(x.k!=='gr'||permVe('gr'))&&(x.k!=='tr'||permVe('tr'))).map((x,i)=>({...x,i})).sort((a,b)=>a.sev-b.sev||a.i-b.i);
 }
 function dashPend(tt){
   const all=pendItems(),cnt={all:all.length};all.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);
@@ -1056,7 +1055,7 @@ function dashQuick(){
   const big=(ic,l,f,c,bg)=>`<button onclick="${f}" style="display:flex;align-items:center;gap:.6rem;text-align:left;background:${bg};border:1px solid ${c}66;border-radius:.9rem;padding:.8rem .9rem;color:#f8fafc;min-height:56px"><span style="font-size:24px">${ic}</span><span style="font-size:14px;font-weight:700;line-height:1.2">${l}</span></button>`;
   const sm=(ic,l,f)=>`<button onclick="${f}" style="background:#1e293b;border:1px solid #334155;border-radius:.8rem;padding:.55rem .2rem;text-align:center;color:#e2e8f0;min-height:62px"><span style="display:block;font-size:20px;line-height:1.3">${ic}</span><span style="display:block;font-size:11px;line-height:1.2">${l}</span></button>`;
   return `<div class="space-y-2"><div style="display:grid;gap:.5rem;grid-template-columns:1fr">${big('📝','Registrar intervención',"openStop('','full')",'#2dd4bf','rgba(45,212,191,.12)')}</div>
-  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${permVe('gr')?3:1},1fr)">${sm('🔧','Backlog',"qaBack()")}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')")+sm('📏','Neumáticos',"qaPick('tr')"):''}</div></div>`}
+  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${1+(permVe('gr')?1:0)+(permVe('tr')?1:0)},1fr)">${sm('🔧','Backlog',"qaBack()")}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')"):''}${permVe('tr')?sm('📏','Neumáticos',"qaPick('tr')"):''}</div></div>`}
 function dashValidar(){
   if(!isSup())return '';
   const l=[...backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).map(b=>({t:'Backlog '+bkNo(b),e:eqOf(b.fleetId),x:b.component,f:`openValidate('${b.id}')`})),...pms.filter(p=>p.status==='PENDIENTE_VALIDACION').map(p=>({t:'Preventivo',e:eqOf(p.fleetId),x:p.plan,f:`openValidatePm('${p.id}')`}))];
@@ -1153,7 +1152,7 @@ function eqInsight(e,bks,pmx){
 let eqTab='res';
 const EQ_TABS=[['res','Resumen'],['bk','Backlogs'],['pm','Preventivos'],['gr','Engrase'],['tr','Neumáticos'],['his','Historial']];
 function openEquip(id,t){
-  const e=fleet.find(x=>x.id===id);if(!e)return;eqTab=t||'res';if((eqTab==='pm'&&!permVe('pm'))||((eqTab==='gr'||eqTab==='tr')&&!permVe('gr')))eqTab='res';
+  const e=fleet.find(x=>x.id===id);if(!e)return;eqTab=t||'res';if((eqTab==='pm'&&!permVe('pm'))||(eqTab==='gr'&&!permVe('gr'))||(eqTab==='tr'&&!permVe('tr')))eqTab='res';
   const bks=backlogs.filter(b=>b.fleetId===id),pmx=pms.filter(q=>q.fleetId===id),op=bks.filter(bkOpen),sc={OPERATIVO:'text-emerald-400',INOPERATIVO:'text-red-400',EN_MANTENIMIENTO:'text-amber-400'};
   const g=grStatus(e),mt=trMounted(id),poss=eqnPos(e),box='bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm';
   let body='';
@@ -1164,7 +1163,7 @@ function openEquip(id,t){
      ${c('Backlogs abiertos','<b class="text-xl text-amber-400">'+op.length+'</b>',op.filter(b=>b.criticality==='P1').length+' de prioridad P1')}
      ${!permVe('pm')?'':c('Próximo preventivo',nx?`<b class="text-blue-400">${fmtD(nx.scheduledDate)}</b>`:'<span class="text-slate-500">Sin programar</span>',nx?esc(nx.plan)+' · '+pmWhen(nx):'')}
      ${!permVe('gr')?'':c('Engrase',grBadge(g.k),grLines(g)[0]||'')}
-     ${!permVe('gr')?'':c('Neumáticos','<b class="text-xl">'+mt.length+'/'+poss.length+'</b> <span class="text-xs text-slate-400">montados</span>',(cnt.CAMBIO?cnt.CAMBIO+' para cambiar · ':'')+(cnt.ALERTA?cnt.ALERTA+' en alerta · ':'')+(cnt.SINMED?cnt.SINMED+' por medir':''))}
+     ${!permVe('tr')?'':c('Neumáticos','<b class="text-xl">'+mt.length+'/'+poss.length+'</b> <span class="text-xs text-slate-400">montados</span>',(cnt.CAMBIO?cnt.CAMBIO+' para cambiar · ':'')+(cnt.ALERTA?cnt.ALERTA+' en alerta · ':'')+(cnt.SINMED?cnt.SINMED+' por medir':''))}
      ${(()=>{const r=relMet([id],addDays(today(),-89),today(),false),f=relMet([id],addDays(today(),-89),today(),true);return c('Confiabilidad (90 días)','<b class="text-xl '+(r.disp==null?'':r.disp>=90?'text-emerald-400':r.disp>=80?'text-amber-400':'text-red-400')+'">'+(r.disp==null?'—':r.disp+'%')+'</b> <span class="text-xs text-slate-400">disponible</span>',`MTBF ${f.mtbf==null?'—':f.mtbf+' h'} · MTTR ${f.mttr==null?'—':f.mttr+' h'} · ${r.n} parada(s)`)})()}
      ${(()=>{const s=eqnSumOf('gr',e)||{},d0=addDays(today(),-365),bc=bks.filter(b=>b.status!=='ANULADO'&&(b.observationDate||'')>=d0).reduce((t,b)=>t+(Number(b.cost)||0),0),m=x=>Number(x||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});return c('Costos (12 meses)','<span class="text-sm">Backlogs <b>$ '+m(bc)+'</b></span>',`Engrase ${esc(s.mon||'S/')} ${m(s.cost12)} (${s.n12||0} reg.) · Neumáticos ${esc(s.neuMon||'S/')} ${m(s.neuCost12)}`)})()}</div>
      <div class="flex gap-2 flex-wrap mt-3"><button onclick="hide();openBack();setTimeout(()=>{const s=document.querySelector('#modal select[name=fleetId]');if(s){s.value='${id}';s.onchange&&s.onchange()}},30)" class="btn bg-amber-500/20 text-amber-400">🔧 Nuevo backlog</button><button onclick="openHours('${id}')" class="btn bg-slate-700">⏱️ Horómetro</button>${permVe('gr')?`<button onclick="hide();eqnOpen('engrase','${esc(e.code)}')" class="btn bg-slate-700">🛢️ Engrase</button><button onclick="hide();eqnOpen('neumaticos','${esc(e.code)}')" class="btn bg-slate-700">📏 Medir</button>`:''}</div>`;
@@ -1184,7 +1183,7 @@ function openEquip(id,t){
     body=ev.map(x=>`<div class="${box}"><span class="text-xs text-slate-400">${fmtD(x.d)}</span><p>${x.t}</p></div>`).join('<div style="height:.4rem"></div>')||dEmpty('Aún no hay actividad registrada.');
   }
   show(`<div class="flex justify-between items-start gap-2"><div class="min-w-0"><h3 class="font-bold text-lg"><span class="text-amber-400">${esc(e.code)}</span> · ${esc(e.brand)} ${esc(e.model)}</h3><p class="text-xs text-slate-400">${esc(e.category)} · S/N ${esc(e.serialNumber)} · ${fmtH(e.hours)} h · ${esc(e.location||'-')} · ${stOpen(id).length?'<b class="text-red-400">EN PARADA (mantenimiento)</b>':`<b class="${sc[e.status]||''}">${esc(String(e.status).replace('_',' '))}</b>`}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
-  <div style="display:flex;gap:.3rem;overflow-x:auto;margin:.75rem 0;padding-bottom:.25rem">${EQ_TABS.filter(([k])=>(k!=='pm'||permVe('pm'))&&((k!=='gr'&&k!=='tr')||permVe('gr'))).filter(([k])=>!MODS.some(m=>m[0]===k)||inMod(e,k)).map(([k,l])=>`<button onclick="openEquip('${id}','${k}')" class="btn ${k===eqTab?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="flex:0 0 auto">${l}</button>`).join('')}</div>${body}`,'38rem');
+  <div style="display:flex;gap:.3rem;overflow-x:auto;margin:.75rem 0;padding-bottom:.25rem">${EQ_TABS.filter(([k])=>(k!=='pm'||permVe('pm'))&&(k!=='gr'||permVe('gr'))&&(k!=='tr'||permVe('tr'))).filter(([k])=>!MODS.some(m=>m[0]===k)||inMod(e,k)).map(([k,l])=>`<button onclick="openEquip('${id}','${k}')" class="btn ${k===eqTab?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="flex:0 0 auto">${l}</button>`).join('')}</div>${body}`,'38rem');
 }
 function openEquipHash(n){const m=/eq=([^&]+)/.exec(location.hash||'');if(!m)return;const id=decodeURIComponent(m[1]);if(fleet.some(x=>x.id===id||x.code===id.toUpperCase())){openEquip((fleet.find(x=>x.id===id||x.code===id.toUpperCase())).id);history.replaceState(null,'',location.pathname)}else if((n||0)<10)setTimeout(()=>openEquipHash((n||0)+1),600)}
 
@@ -1552,6 +1551,7 @@ function applyRole(){
   $('t-plan').style.display=permVe('plan')?'':'none';
   $('t-pm').style.display=permVe('pm')?'':'none';
   $('t-gr').style.display=permVe('gr')?'':'none';
+  $('t-tr').style.display=permVe('tr')?'':'none';
   $('t-est').style.display=permVe('est')?'':'none';
   $('bt-fleet').style.display=isAdmin()?'':'none';
   if($('bt-fimp'))$('bt-fimp').style.display=isAdmin()?'':'none';

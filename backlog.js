@@ -58,7 +58,7 @@ const monEnd=m=>{const [y,mo]=m.split('-').map(Number);return fmtISO(new Date(y,
 
 /* ---------- Menú lateral (laptop) y buscador ---------- */
 const SIDE=[['General',[['dash','📊','Dashboard']]],
-  ['Mantenimiento',[['back:list','🔧','Backlogs'],['ped','🚚','Requerimientos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
+  ['Mantenimiento',[['back:list','🔧','Backlogs'],['ped','🚚','Requerimientos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase'],['tr','🛞','Neumáticos'],['rep','📝','Registro de intervenciones']]],
   ['Gestión',[['est','📋','Estatus de equipos'],['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;
@@ -70,7 +70,7 @@ function renderSide(){
   <nav class="side-nav">${SIDE.map(([g,items])=>{const it=items.filter(([k])=>vis(k));return it.length?`<p class="side-g">${g}</p>`+it.map(([k,ic,l])=>`<button type="button" class="side-i${act(k)?' on':''}" onclick="sideGo('${k}')"><span class="side-ic">${ic}</span><span class="side-l">${l}</span>${bd(k)}</button>`).join(''):''}).join('')}</nav>
   <div class="side-foot"><button type="button" class="side-i" onclick="themeToggle()" style="margin-bottom:.4rem"><span class="side-ic">${isLight()?'🌙':'☀️'}</span><span class="side-l">${isLight()?'Fondo oscuro':'Fondo blanco'}</span></button>${$('sync')?$('sync').innerHTML:''}</div>`;
 }
-function sideGo(k){const [a,b]=k.split(':');if(a==='back'){bkGo(b)}else{if(a==='gr')eqnRoute='engrase';tab(a)}}
+function sideGo(k){const [a,b]=k.split(':');if(a==='back'){bkGo(b)}else{if(a==='gr')eqnRoute='engrase';if(a==='tr')eqnRoute='neumaticos';tab(a)}}
 /* menú "Más" en el teléfono: el mismo menú lateral, como cajón deslizable */
 function sideOpen(){document.body.classList.add('side-open');const t=$('t-more');if(t)t.setAttribute('aria-expanded','true')}
 function sideClose(){document.body.classList.remove('side-open');const t=$('t-more');if(t)t.setAttribute('aria-expanded','false')}
@@ -545,40 +545,57 @@ function dashRel(){
   return `<div class="flex justify-between items-center gap-2" style="margin-top:.75rem"><h3 class="font-semibold text-slate-300">⚙️ Confiabilidad del mes</h3>${permVe('fal')?`<button type="button" onclick="bkGo('fal')" class="btn bg-slate-700 !py-1 text-xs">Ver fallas recurrentes ›</button>`:''}</div>
   <div class="kgrid">${kpi('Disponibilidad',a.disp==null?'—':a.disp+'%',`${v(a.hrs)} h fuera de servicio · ${fleet.length} equipos`,dc,'✅',permVe('fal')?"bkGo('fal')":'')}${kpi('MTBF',f.mtbf==null?'—':v(f.mtbf)+' h','Tiempo medio entre fallas (MCI/MCP)','#38bdf8','📈',permVe('fal')?"bkGo('fal')":'')}${kpi('MTTR',f.mttr==null?'—':v(f.mttr)+' h','Tiempo medio de reparación','#fb923c','🛠️',permVe('fal')?"bkGo('fal')":'')}${kpi('Paradas cerradas',a.n,`${f.n} por falla (MCI/MCP)`,'#e2e8f0','🛑',"tab('rep')")}</div>`;
 }
-/* ---------- Engrase y Neumáticos: lo esencial del módulo eqn/ en el Dashboard principal ---------- */
-function dashEqn(){
-  if(!permVe('gr'))return '';
+/* ---------- Engrase y Neumáticos: dos módulos separados; cada uno con su tarjeta en el Dashboard principal ---------- */
+function dashEqnSum(){
   const S=window.EQN_SUM,K=S&&S.kpi,R=S&&S.rap,n=v=>v==null||isNaN(v)?'—':Math.round(v).toLocaleString('es-PE'),p=v=>v==null||isNaN(v)?'—':(Math.round(v*10)/10)+'%';
-  const head=`<div class="flex justify-between items-center gap-2" style="margin-top:.75rem"><h3 class="font-semibold text-slate-300">🛢️ Engrase y Neumáticos</h3><button type="button" onclick="eqnOpen('engrase')" class="btn bg-slate-700 !py-1 text-xs">Abrir módulo ›</button></div>`;
-  if(!K)return head+`<div class="bg-slate-800 border border-slate-700 rounded-xl p-4 text-sm text-slate-400">${typeof eqnErr!=='undefined'&&eqnErr?'⚠️ '+esc(eqnErr):'Cargando indicadores de engrase y neumáticos…'}</div>`;
+  return {K,R,n,p};
+}
+const dashEqnHead=(ic,t,open,mod)=>`<div class="flex justify-between items-center gap-2" style="margin-top:.75rem"><h3 class="font-semibold text-slate-300">${ic} ${t}</h3><button type="button" onclick="eqnOpen('${open}',null,'${mod}')" class="btn bg-slate-700 !py-1 text-xs">Abrir módulo ›</button></div>`;
+const dashEqnWait=t=>`<div class="bg-slate-800 border border-slate-700 rounded-xl p-4 text-sm text-slate-400">${typeof eqnErr!=='undefined'&&eqnErr?'⚠️ '+esc(eqnErr):'Cargando indicadores de '+t+'…'}</div>`;
+const dashEqnRap=(qa,mod)=>qa.length?`<div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">⚡ Respuestas rápidas para el planner</p><div class="grid sm:grid-cols-2 gap-2">${qa.map(([q,r,w,v])=>`<button type="button" class="eqa${w?' eqa-w':''}" onclick="eqnOpen('${v}',null,'${mod}')"><small>${q}</small><b>${esc(r)}</b></button>`).join('')}</div></div>`:'';
+function dashEng(){
+  if(!permVe('gr'))return '';
+  const {K,R,n,p}=dashEqnSum(),head=dashEqnHead('🛢️','Engrase','engrase','engrase');
+  if(!K)return head+dashEqnWait('engrase');
   const cp=K.cumplimientoProg,cc=cp==null?'#94a3b8':cp>=90?'#34d399':cp>=75?'#fbbf24':'#f87171';
-  // [pregunta, respuesta, ¿requiere atención?, vista del módulo]
   const qa=R?[
     ['Equipos con engrases pendientes',R.pend||'Ninguno',R.nPend>0,'engrase:prioridad'],
     ['Engrases vencidos (mes)',R.venc,R.nVenc>0,'engrase:cumplimiento'],
     ['Consumo de lubricante (30 días)',R.cons,false,'engrase:consumo'],
-    ['Neumáticos con desgaste anormal',R.irr||'Ninguno detectado',R.nIrr>0,'neumaticos:analisis'],
-    ['Próximo reemplazo de neumático',R.prox||'Sin proyección (faltan mediciones)',false,'neumaticos:analisis'],
-    ['Costo de neumáticos (acumulado / mes)',R.costo,false,'neumaticos:costos'],
-    ['Actividades a programar (7 días)',R.prog7,false,'programacion'],
-    ['Equipos con atención prioritaria',R.prio||'Ninguno',!!R.prio,'alertas']
+    ['Engrases a programar (7 días)',R.prog7Eng||R.prog7,false,'programacion'],
+    ['Equipos con atención prioritaria',R.prioEng||'Ninguno',!!R.prioEng,'alertas']
   ]:[];
-  const rap=qa.length?`<div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">⚡ Respuestas rápidas para el planner</p><div class="grid sm:grid-cols-2 gap-2">${qa.map(([q,r,w,v])=>`<button type="button" class="eqa${w?' eqa-w':''}" onclick="eqnOpen('${v}')"><small>${q}</small><b>${esc(r)}</b></button>`).join('')}</div></div>`:'';
-  return head+rap+`<div class="kgrid" style="margin-top:.75rem">
+  return head+dashEqnRap(qa,'engrase')+`<div class="kgrid" style="margin-top:.75rem">
     ${kpi('Cumplimiento del programa',p(cp),`${n(K.ejecMes)} de ${n(K.progMes)} engrases del mes`,cc,'📅',"eqnOpen('engrase:cumplimiento')")}
     ${kpi('Engrases pendientes hoy',n(K.pendHoy),`de ${n(K.progHoy)} programados hoy`,'#fbbf24','🛢️',"eqnOpen('engrase:control')")}
     ${kpi('Programados no ejecutados',n(K.noEjMes),'engrases del mes sin registrar','#ef4444','📌',"eqnOpen('engrase:cumplimiento')")}
     ${kpi(`Equipos > ${n(K.lim)} días sin engrase`,n(K.excedidos),`de ${n(K.equiposPrograma)} equipos en programa`,'#f87171','⏱️',"eqnOpen('engrase:prioridad')")}
+    ${kpi('Alertas de engrase',n(K.alertasEng!=null?K.alertasEng:K.alertas),`${n(K.alertasCritEng!=null?K.alertasCritEng:K.alertasCriticas)} críticas`,'#ef4444','⚠️',"eqnOpen('alertas',null,'engrase')")}
+  </div>`;
+}
+function dashNeu(){
+  if(!permVe('tr'))return '';
+  const {K,R,n,p}=dashEqnSum(),head=dashEqnHead('🛞','Neumáticos','neumaticos','neum');
+  if(!K)return head+dashEqnWait('neumáticos');
+  const qa=R?[
+    ['Neumáticos con desgaste anormal',R.irr||'Ninguno detectado',R.nIrr>0,'neumaticos:analisis'],
+    ['Próximo reemplazo de neumático',R.prox||'Sin proyección (faltan mediciones)',false,'neumaticos:analisis'],
+    ['Costo de neumáticos (acumulado / mes)',R.costo,false,'neumaticos:costos'],
+    ['Inspecciones a programar (7 días)',R.prog7Neu||'—',false,'programacion'],
+    ['Equipos con atención prioritaria',R.prioNeu||'Ninguno',!!R.prioNeu,'alertas']
+  ]:[];
+  return head+dashEqnRap(qa,'neum')+`<div class="kgrid" style="margin-top:.75rem">
     ${kpi('Neumáticos críticos',n(K.neumCriticos),`${n(K.neumObservacion)} en observación · ${n(K.neumInstalados)} instalados`,'#fb923c','🛞',"eqnOpen('neumaticos:analisis')")}
     ${kpi('Próximos a reemplazo',n(K.proxReemplazo),`desgaste promedio ${p(K.desgProm)}`,'#f472b6','🔄',"eqnOpen('neumaticos:analisis')")}
     ${kpi('Presión fuera de rango',n(K.presionFuera),'neumáticos en la última medición','#a78bfa','🎯',"eqnOpen('neumaticos:presiones')")}
-    ${kpi('Equipos críticos',n(K.equiposCriticos),`${n(K.alertas)} alertas abiertas · ${n(K.alertasCriticas)} críticas`,'#ef4444','⚠️',"eqnOpen('alertas')")}
+    ${kpi('Alertas de neumáticos',n(K.alertasNeu!=null?K.alertasNeu:K.alertas),`${n(K.alertasCritNeu!=null?K.alertasCritNeu:K.alertasCriticas)} críticas`,'#ef4444','⚠️',"eqnOpen('alertas',null,'neum')")}
   </div>`;
 }
+const dashEqn=()=>dashEng()+dashNeu();
 function dashOther(){
   return `<h3 class="font-semibold text-slate-300" style="margin-top:.75rem">🧰 Otros controles</h3>
   <div class="kgrid">${permVe('pm')?kpi('Preventivos vencidos',pms.filter(pmOver).length,pms.filter(p=>p.status==='PROGRAMADO'&&!pmOver(p)).length+' programados','#ef4444','🗓️',"tab('pm')"):''}${kpi('Por validar',backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length,'Backlogs y preventivos','#c084fc','🛡️',"tab('sup')")}</div>${dashRel()}${dashEqn()}
-  <div class="dgrid3">${permVe('pm')?pmUpcomingHtml():''}${permVe('gr')?grDueHtml()+trDueHtml():''}</div><div class="dgrid2">${dashRep()}${dashValidar()}</div>`;
+  <div class="dgrid3">${permVe('pm')?pmUpcomingHtml():''}${permVe('gr')?grDueHtml():''}${permVe('tr')?trDueHtml():''}</div><div class="dgrid2">${dashRep()}${dashValidar()}</div>`;
 }
 
 /* ---------- PDF: backlogs abiertos para la reunión de planeamiento ---------- */

@@ -108,6 +108,8 @@
 
   V.render = root => {
     const st = EQ.App.state.rep || (EQ.App.state.rep = { tipo: 'periodo', ref: '', desde: U.addDays(U.today(), -30), hasta: U.today() });
+    const tiposMod = TIPOS.filter(t => EQ.App.mod === 'neum' ? t[0] !== 'componente' : !['neumatico', 'posicion'].includes(t[0]));
+    if (!tiposMod.some(t => t[0] === st.tipo)) { st.tipo = 'periodo'; st.ref = ''; }
     const comps = [...new Set(S.puntos.map(p => p.componente).filter(Boolean))].sort();
     const posis = [...new Set(S.inspecciones.map(i => i.posicion).concat(S.neumaticos.map(n => n.posicion)).filter(Boolean))].sort();
     let refSel = '';
@@ -115,7 +117,7 @@
     if (st.tipo === 'neumatico') { if (!S.neumaticos.find(n => n.id === st.ref)) st.ref = (S.neumaticos[0] || {}).id || ''; refSel = `<select id="rRef">${U.opts(S.neumaticos.map(n => ({ v: n.id, t: `${n.codigo} · ${n.serie}` })), st.ref)}</select>`; }
     if (st.tipo === 'componente') refSel = `<input id="rRef" list="dlComp" placeholder="Componente o tipo (vacío = todos)" value="${U.esc(st.ref)}"><datalist id="dlComp">${comps.concat(C.cfg().tiposComponente).map(c => `<option value="${U.esc(c)}">`).join('')}</datalist>`;
     if (st.tipo === 'posicion') { if (!posis.includes(st.ref)) st.ref = posis[0] || ''; refSel = `<select id="rRef">${U.opts(posis, st.ref)}</select>`; }
-    root.innerHTML = `<div class="selector-bar"><b>Reporte:</b><select id="rT">${U.opts(TIPOS.map(([v, t]) => ({ v, t })), st.tipo)}</select>${refSel}
+    root.innerHTML = `<div class="selector-bar"><b>Reporte:</b><select id="rT">${U.opts(tiposMod.map(([v, t]) => ({ v, t })), st.tipo)}</select>${refSel}
       ${st.tipo !== 'alertas' ? `<span>Desde</span><input type="date" id="rD" value="${st.desde}"><span>Hasta</span><input type="date" id="rH" value="${st.hasta}">` : ''}
       <span class="spacer"></span><button class="btn btn-orange btn-sm" id="rXl">⭳ Excel</button><button class="btn btn-sm" id="rPdf">⭳ PDF</button><button class="btn btn-outline btn-sm" id="rCsv">⭳ CSV</button></div><div id="rBody"></div>`;
     const set = (k, v) => { st[k] = v; EQ.App.refresh(); };

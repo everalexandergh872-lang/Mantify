@@ -9,8 +9,11 @@
   const save = async (cfg, msg = 'Configuración guardada') => { await EQ.DB.put('config', cfg, { motivo: 'Configuración' }); U.toast(msg, 'ok'); EQ.App.refresh(); };
 
   V.render = root => {
-    const tab = EQ.App.tab('configuracion', 'programa');
-    root.innerHTML = EQ.App.tabsHtml('configuracion', TABS, tab) + '<div id="cfgBody"></div>';
+    const TABS_MOD = EQ.App.mod === 'neum' ? ['tecnicos', 'listas', 'tiposneum', 'umbrales', 'layouts', 'datos'] : ['programa', 'tecnicos', 'grasas', 'listas', 'umbrales', 'plantillas', 'datos'];
+    const tabs = TABS.filter(t => TABS_MOD.includes(t[0]));
+    let tab = EQ.App.tab('configuracion', tabs[0][0]);
+    if (!TABS_MOD.includes(tab)) { tab = tabs[0][0]; EQ.App.state.tab.configuracion = tab; }
+    root.innerHTML = EQ.App.tabsHtml('configuracion', tabs, tab) + '<div id="cfgBody"></div>';
     EQ.App.wireTabs(root, 'configuracion');
     const b = root.querySelector('#cfgBody');
     ({ programa, tecnicos, listas, grasas, tiposneum, umbrales, plantillas, layouts, datos })[tab](b);

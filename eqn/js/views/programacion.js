@@ -14,6 +14,7 @@
 
   V.render = root => {
     const st = EQ.App.state.prog || (EQ.App.state.prog = { modo: 'semana', fecha: U.today(), tipo: '', equipoId: '' });
+    st.tipo = EQ.App.mod === 'neum' ? 'inspeccion' : 'engrase';
     const [ini, fin] = rango(st);
     const desde = ini < U.today() ? U.today() : ini;
     const pr = C.programacion(U.today(), fin);
@@ -24,7 +25,6 @@
       <div class="selector-bar">
         <div class="tabs" style="margin:0;border:none">${[['dia', 'Diaria'], ['semana', 'Semanal'], ['mes', 'Mensual']].map(([k, t]) => `<button data-m="${k}" class="${st.modo === k ? 'active' : ''}">${t}</button>`).join('')}</div>
         <button class="btn btn-outline btn-sm" id="pPrev">◀</button><input type="date" id="pF" value="${st.fecha}"><button class="btn btn-outline btn-sm" id="pNext">▶</button><button class="btn btn-outline btn-sm" id="pHoy">Hoy</button>
-        <select id="pT">${U.opts([{ v: 'engrase', t: 'Solo engrases' }, { v: 'inspeccion', t: 'Solo inspecciones de neumáticos' }], st.tipo, 'Engrases e inspecciones')}</select>
         <select id="pE">${U.opts(C.equiposActivos().map(e => ({ v: e.id, t: C.eqLabel(e) })), st.equipoId, 'Todos los equipos')}</select>
         <span class="spacer"></span><button class="btn btn-sm btn-outline" id="pX">Excel</button><button class="btn btn-sm btn-outline" id="pC">CSV</button><button class="btn btn-sm btn-outline" id="pP">PDF</button>
       </div>
@@ -45,7 +45,6 @@
     root.querySelector('#pPrev').onclick = () => set('fecha', st.modo === 'mes' ? shiftMonth(st.fecha, -1) : U.addDays(st.fecha, -step));
     root.querySelector('#pNext').onclick = () => set('fecha', st.modo === 'mes' ? shiftMonth(st.fecha, 1) : U.addDays(st.fecha, step));
     root.querySelector('#pHoy').onclick = () => set('fecha', U.today());
-    root.querySelector('#pT').onchange = e => set('tipo', e.target.value);
     root.querySelector('#pE').onchange = e => set('equipoId', e.target.value);
     root.querySelectorAll('.cal .day[data-d]').forEach(d => d.onclick = () => { st.modo = 'dia'; st.fecha = d.dataset.d; EQ.App.refresh(); });
     // Agrupado por día y equipo

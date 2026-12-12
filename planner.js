@@ -66,8 +66,8 @@ function plOpen(k,id){
   if(k==='eg'||k==='in'){const S=window.EQN_SUM,a=(S&&S.agenda||[])[Number(id.slice(1))];if(!a)return;
     show(`<div class="flex justify-between items-start"><h3 class="font-bold">${a.k==='engrase'?'🛢️ Engrase '+esc(a.t):'🛞 Medición de neumáticos'} · ${esc(a.code)}</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
     <p class="text-sm text-slate-300 mt-2">${fmtD(a.d)} · ${a.done?'✓ Ejecutado':a.venc?'Atrasado':'Programado'}${a.h?' · '+a.h+' h estimadas':''}</p>
-    <p class="text-xs text-slate-400 mt-2">El programa de engrase y las mediciones se ajustan en el apartado Engrase y Neumáticos.</p>
-    <div class="flex gap-2 justify-end mt-4"${permVe('gr')?'':' style="display:none"'}><button type="button" onclick="hide();eqnOpen('${a.k==='engrase'?'engrase':'neumaticos'}','${esc(a.code)}')" class="btn bg-amber-500 text-slate-950">Abrir en Engrase y Neumáticos</button></div>`,'28rem');return}
+    <p class="text-xs text-slate-400 mt-2">El programa de engrase y las mediciones se ajustan en su apartado (Engrase o Neumáticos).</p>
+    <div class="flex gap-2 justify-end mt-4"${permVe(a.k==='engrase'?'gr':'tr')?'':' style="display:none"'}><button type="button" onclick="hide();eqnOpen('${a.k==='engrase'?'engrase':'neumaticos'}','${esc(a.code)}')" class="btn bg-amber-500 text-slate-950">Abrir en ${a.k==='engrase'?'Engrase':'Neumáticos'}</button></div>`,'28rem');return}
   const p=k==='pm'?pms.find(x=>x.id===id):null,b=k==='bk'?backlogs.find(x=>x.id===id):null,o=p||b;if(!o)return;plSel=p?p.id:'';
   const e=eqOf(o.fleetId),d=o.scheduledDate||today(),can=isSup()&&(p?p.status==='PROGRAMADO':bkOpen(b));
   const ver=p?`openDetailPm('${p.id}')`:`bkDetail('${b.id}')`,hr=p?pmHrs(p):null;

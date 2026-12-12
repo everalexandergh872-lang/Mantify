@@ -31,26 +31,29 @@ function eqnTab(t){
   const on=t==='gr'||t==='tr',h=document.getElementById('eqn-host');if(!h)return;
   h.classList.toggle('hidden',!on);document.querySelector('main').classList.toggle('eqn-wide',on);
   if(!on)return;
-  const route=eqnRoute||'engrase';
-  eqnShow(route);
+  const route=eqnRoute||(t==='tr'?'neumaticos':'engrase');
+  eqnShow(route,undefined,t==='tr'?'neum':'engrase');
 }
-function eqnShow(route,code){
-  eqnRoute=route;const f=eqnFrame();
+// módulo al que pertenece una vista: neumaticos → Neumáticos; engrase / programacion → Engrase; las compartidas (alertas, historial…) siguen en el módulo abierto
+const eqnModOf=r=>{r=String(r||'').split(':')[0];return r==='neumaticos'?'neum':r==='engrase'||r==='programacion'?'engrase':(cur==='tr'?'neum':'engrase')};
+function eqnShow(route,code,mod){
+  eqnRoute=route;mod=mod||eqnModOf(route);const f=eqnFrame();
   if(!f.getAttribute('src'))eqnBoot();
   const w=eqnWin();
-  if(w){try{w.EQ.Bridge.open(route,code)}catch(e){console.warn(e)}}
+  if(w){try{w.EQ.Bridge.open(route,code,mod)}catch(e){console.warn(e)}}
   else if(f.getAttribute('src')){ // aún cargando: se abre la vista cuando esté listo
-    let n=0;const iv=setInterval(()=>{const x=eqnWin();if(x){clearInterval(iv);try{x.EQ.Bridge.open(eqnRoute,code)}catch(_){}}else if(++n>80)clearInterval(iv)},250);
+    let n=0;const iv=setInterval(()=>{const x=eqnWin();if(x){clearInterval(iv);try{x.EQ.Bridge.open(eqnRoute,code,mod)}catch(_){}}else if(++n>80)clearInterval(iv)},250);
   }
   $('eqn-err').classList.toggle('hidden',!eqnErr);$('eqn-err').textContent=eqnErr?'⚠️ '+eqnErr:'';
   setTimeout(eqnSize,30);
 }
 // abre una vista del módulo (opcionalmente con un equipo) desde cualquier parte de Mantify
-function eqnOpen(route,code){
-  if(!permVe('gr')){note('El planner no ha habilitado Engrase y Neumáticos para tu perfil.');return}
-  const t='gr';eqnRoute=route;
+function eqnOpen(route,code,mod){
+  mod=mod||eqnModOf(route);const t=mod==='neum'?'tr':'gr';
+  if(!permVe(t)){note('El planner no ha habilitado '+(t==='tr'?'Neumáticos':'Engrase')+' para tu perfil.');return}
+  eqnRoute=route;
   if(cur!==t)tab(t);
-  eqnShow(route,code);
+  eqnShow(route,code,mod);
 }
 function renderGr(){eqnSize()}
 function renderTr(){eqnSize()}

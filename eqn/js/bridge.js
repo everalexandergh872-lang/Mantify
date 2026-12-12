@@ -253,7 +253,9 @@
         consumoMesKg: k.consumoMesKg, puntos: k.puntos, rojo: k.rojo, amarillo: k.amarillo,
         neumInstalados: k.neumInstalados, neumOperativos: k.neumOperativos, neumObservacion: k.neumObservacion, neumCriticos: k.neumCriticos,
         presionFuera: k.presionFuera, desgProm: k.desgProm, proxReemplazo: k.proxReemplazo, neumTotal: k.neumTotal, costoNeum: k.costoNeum,
-        equiposCriticos: k.equiposCriticos, alertas: al.length, alertasCriticas: al.filter(a => a.prioridad === 'critica').length, moneda: C.cfg().monedaNeum || 'S/'
+        equiposCriticos: k.equiposCriticos, alertas: al.length, alertasCriticas: al.filter(a => a.prioridad === 'critica').length,
+        alertasEng: al.filter(a => a.modulo === 'Engrase').length, alertasCritEng: al.filter(a => a.modulo === 'Engrase' && a.prioridad === 'critica').length,
+        alertasNeu: al.filter(a => a.modulo === 'Neumáticos').length, alertasCritNeu: al.filter(a => a.modulo === 'Neumáticos' && a.prioridad === 'critica').length, moneda: C.cfg().monedaNeum || 'S/'
       };
       // Agenda para la planificación de Mantify: engrases EG/EP del programa e inspecciones de neumáticos
       const ag = C.programacion(U.addDays(U.today(), -45), U.addDays(U.today(), 56)).eventos;
@@ -281,7 +283,11 @@
         prox: proxR.length ? `${proxR[0].n.codigo} (${proxR[0].eq.codigo}) · ${U.fdate(proxR[0].fechaReemplazo)}` : '',
         costo: `${U.moneyN(k.costoNeum)} / ${U.moneyN(neumMes)}`,
         prog7: `${prog7.filter(e => e.tipo === 'engrase').length} engrases (EG ${prog7.filter(e => e.tipoEng === 'EG').length} / EP ${prog7.filter(e => e.tipoEng === 'EP').length}) · ${prog7.filter(e => e.tipo === 'inspeccion').length} inspecciones`,
-        prio: lista(C.prioridadEquipos(al).map(p => p.eq.codigo), 5)
+        prio: lista(C.prioridadEquipos(al).map(p => p.eq.codigo), 5),
+        prog7Eng: `${prog7.filter(e => e.tipo === 'engrase').length} engrases (EG ${prog7.filter(e => e.tipoEng === 'EG').length} / EP ${prog7.filter(e => e.tipoEng === 'EP').length})`,
+        prog7Neu: `${prog7.filter(e => e.tipo === 'inspeccion').length} inspecciones`,
+        prioEng: lista(C.prioridadEquipos(al.filter(a => a.modulo === 'Engrase')).map(p => p.eq.codigo), 5),
+        prioNeu: lista(C.prioridadEquipos(al.filter(a => a.modulo === 'Neumáticos')).map(p => p.eq.codigo), 5)
       };
     } catch (e) { console.warn(e); }
     return out;
@@ -308,10 +314,11 @@
     const st = document.getElementById('dbStatus'); if (st) st.textContent = 'Nube de Mantify · ' + ((B.me() || {}).name || '');
   };
   // Abre un equipo en una vista (lo usa Mantify desde la ficha, el inicio y los pendientes)
-  B.open = (route, code) => {
+  B.open = (route, code, mod) => {
     if (code) { const eq = C.eqByCode(code); if (eq) EQ.App.state.eqId = eq.id; }
     let [r, t] = String(route || 'engrase').split(':');
-    if (!EQ.Views[r] || !EQ.Views[r].render) r = 'engrase';
+    if (mod) EQ.App.mod = mod;
+    if (!EQ.Views[r] || !EQ.Views[r].render) r = EQ.App.mod === 'neum' ? 'neumaticos' : 'engrase';
     if (t) EQ.App.state.tab[r] = t;
     EQ.App.go(r);
   };
@@ -327,7 +334,7 @@
     // cada vez que se dibuja una vista, Mantify recibe el resumen actualizado
     const r0 = EQ.App.render;
     EQ.App.render = () => {
-      if (EQ.App.route === 'configuracion' && !B.isSup()) { EQ.App.route = 'engrase'; location.hash = '#/engrase'; }
+      if (EQ.App.route === 'configuracion' && !B.isSup()) { const h = EQ.App.mod === 'neum' ? 'neumaticos' : 'engrase'; EQ.App.route = h; location.hash = '#/' + h; }
       r0(); B.publish();
     };
     B.publish();
