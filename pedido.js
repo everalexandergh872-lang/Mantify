@@ -69,8 +69,8 @@ function pedSigs(K,cols){
   const {doc,M,CW,t,S}=K,n=cols.length,gap=6,w=(CW-gap*(n-1))/n,hH=7*S,rH=6.5*S,sH=26*Math.max(S,.8),lw=w*.26,fill=[184,204,228],bd=[30,40,60];
   K.need(hH+3*rH+sH+2);let y=K.y();
   cols.forEach((c,i)=>{const x=M+i*(w+gap);let yy=y;
-    doc.setDrawColor(...bd);doc.setLineWidth(.25);doc.setFillColor(...PDFC.sec);doc.rect(x,yy,w,hH,'FD');
-    doc.setFont('helvetica','bold');doc.setFontSize(7.4*S);doc.setTextColor(255,255,255);doc.text(t(c.h),x+w/2,yy+hH/2+1.2*S,{align:'center'});yy+=hH;
+    doc.setDrawColor(...bd);doc.setLineWidth(.25);doc.setFillColor(...PDFC.lab);doc.rect(x,yy,w,hH,'FD');
+    doc.setFont('helvetica','bold');doc.setFontSize(7.4*S);doc.setTextColor(...PDFC.tx);doc.text(t(c.h),x+w/2,yy+hH/2+1.2*S,{align:'center'});yy+=hH;
     [['NOMBRE :',c.name,rH],['CARGO :',c.pos,rH],['FIRMA :','',sH],['FECHA :',c.date?fmtD(c.date):'',rH]].forEach(([l,v,h])=>{
       doc.setFillColor(...fill);doc.rect(x,yy,lw,h,'FD');doc.rect(x+lw,yy,w-lw,h);
       doc.setFont('helvetica','bold');doc.setFontSize(7*S);doc.setTextColor(...PDFC.tx);doc.text(l,x+1.5,yy+h/2+1,{baseline:'alphabetic'});
