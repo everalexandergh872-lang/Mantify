@@ -42,7 +42,7 @@ function hpFiltered(){
   const q=nk(hpF.q),eq=nk(hpF.eq),cod=nk(hpF.cod);
   return hojas.filter(hpCanSee).filter(h=>{const e=hpEq(h);
     if(h.status==='BORRADOR'&&!hpMine(h))return false; // el borrador de otra persona aún no es una hoja
-    if(hpF.st&&h.status!==hpF.st)return false;if(hpF.pr&&h.prioridad!==hpF.pr)return false;if(hpF.turno&&hpTurnoL(h)!==hpF.turno)return false;
+    if(hpF.st==='PEND'){if(!hpOpenSt(h)||h.status==='BORRADOR')return false}else if(hpF.st&&h.status!==hpF.st)return false;if(hpF.pr&&h.prioridad!==hpF.pr)return false;if(hpF.turno&&hpTurnoL(h)!==hpF.turno)return false;
     if(hpF.sup&&h.supUid!==hpF.sup)return false;if(hpF.tec&&(h.tecs||[]).every(t=>t.uid!==hpF.tec))return false;
     if(hpF.d1&&(h.fecha||'')<hpF.d1)return false;if(hpF.d2&&(h.fecha||'')>hpF.d2)return false;
     if(eq&&![e.category,e.brand,e.model,h.flota,(e.brand||'')+(e.model||''),h.equipoCod,e.code].some(v=>nk(v).includes(eq)))return false;
@@ -65,28 +65,27 @@ function renderHp(){
   const v=hpF.v;
   el.innerHTML=bar+head+(v==='mi'?hpMiView():v==='bandeja'&&sup?hpBandejaView():v==='relevos'?hpRelevosView():v==='cfg'&&jefe?hpCfgView():hpPanelView());
 }
-function hpRenderRes(){const r=$('hp-res');if(r)r.innerHTML=hpResHtml()}
+const hpNF=()=>{const n=['q','eq','cod','sup','tec','turno','st','pr','d1','d2'].filter(k=>hpF[k]).length;return n?n+' activo'+(n>1?'s':''):''};
+function hpRenderRes(){const r=$('hp-res');if(r)r.innerHTML=hpResHtml();const f=$('hp-nf');if(f)f.textContent=hpNF()}
 
 /* ======================== Panel: indicadores, filtros y tabla ======================== */
 function hpPanelView(){
   if(hpRole()==='tecnico')return `<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><input class="inp" placeholder="Buscar por equipo (código, marca o modelo)" value="${esc(hpF.eq)}" oninput="hpSet('eq',this.value,1)" aria-label="Buscar por equipo"></div><p class="text-xs text-slate-400 mt-2">Todas las hojas de parada, en cualquier estado: puedes verlas y descargar el PDF. Solo se modifican mientras no estén asignadas.</p><div id="hp-res" class="mt-2">${hpResHtml()}</div>`;
-  const all=hojas.filter(hpCanSee),c=k=>all.filter(h=>h.status===k).length,o=(v,t,cu)=>`<option value="${esc(v)}" ${cu===v?'selected':''}>${esc(t)}</option>`;
-  const k=(l,v,c,ic,st)=>kpi(l,v,hpF.st===st?'Filtro activo':'Ver',c,ic,`hpSet('st','${st}')`);
+  const all=hojas.filter(hpCanSee).filter(h=>h.status!=='BORRADOR'||hpMine(h)),c=k=>all.filter(h=>h.status===k).length,o=(v,t,cu)=>`<option value="${esc(v)}" ${cu===v?'selected':''}>${esc(t)}</option>`;
+  const pend=all.filter(h=>hpOpenSt(h)&&h.status!=='BORRADOR').length,sin=c('PENDIENTE_ASIGNACION'),cer=c('CERRADA');
+  const k=(l,v,sub,col,ic,st)=>kpi(l,v,hpF.st===st?'✔ Filtro activo':sub,col,ic,`hpSet('st','${st}')`);
   const sups=techList().filter(u=>u.role==='supervisor'||u.role==='admin'),tecs=techList().filter(u=>u.role!=='admin');
-  return `<div class="kgrid" style="margin-top:.75rem">${k('Total',all.length,'#e2e8f0','🛑','')}${k('Pend. de asignación',c('PENDIENTE_ASIGNACION'),'#f59e0b','⏳','PENDIENTE_ASIGNACION')}${k('Pend. de programación',c('PENDIENTE_PROGRAMACION'),'#fb923c','🗓️','PENDIENTE_PROGRAMACION')}${k('En ejecución',c('EN_EJECUCION'),'#10b981','🛠️','EN_EJECUCION')}</div>
-  <div class="kgrid" style="margin-top:.75rem">${k('En relevo',c('EN_RELEVO'),'#a78bfa','🔄','EN_RELEVO')}${k('Pend. de verificación',c('PENDIENTE_VERIFICACION'),'#c084fc','🔍','PENDIENTE_VERIFICACION')}${k('Cerradas',c('CERRADA'),'#22c55e','✅','CERRADA')}${k('Finalizadas',c('FINALIZADA'),'#2dd4bf','🏁','FINALIZADA')}</div>
-  <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-filt">
-    <input class="inp" placeholder="Buscar código, descripción, área…" value="${esc(hpF.q)}" oninput="hpSet('q',this.value,1)" aria-label="Buscar">
-    <input class="inp" type="date" value="${esc(hpF.d1)}" onchange="hpSet('d1',this.value)" aria-label="Fecha desde" title="Fecha desde">
-    <input class="inp" type="date" value="${esc(hpF.d2)}" onchange="hpSet('d2',this.value)" aria-label="Fecha hasta" title="Fecha hasta">
-    <input class="inp" placeholder="Equipo (flota, marca, modelo)" value="${esc(hpF.eq)}" oninput="hpSet('eq',this.value,1)" aria-label="Equipo">
-    <input class="inp" placeholder="Código de equipo" value="${esc(hpF.cod)}" oninput="hpSet('cod',this.value,1)" aria-label="Código de equipo">
-    <select class="inp" onchange="hpSet('sup',this.value)" aria-label="Supervisor">${o('','Supervisor (todos)',hpF.sup)}${sups.map(u=>o(u.uid,u.name,hpF.sup)).join('')}</select>
-    <select class="inp" onchange="hpSet('tec',this.value)" aria-label="Técnico">${o('','Técnico (todos)',hpF.tec)}${tecs.map(u=>o(u.uid,u.name,hpF.tec)).join('')}</select>
-    <select class="inp" onchange="hpSet('turno',this.value)" aria-label="Turno">${o('','Turno (todos)',hpF.turno)}${o('DIA','Día',hpF.turno)}${o('NOCHE','Noche',hpF.turno)}</select>
-    <select class="inp" onchange="hpSet('st',this.value)" aria-label="Estado">${o('','Estado (todos)',hpF.st)}${HP_ST_K.map(s=>o(s,HP_ST[s].l,hpF.st)).join('')}</select>
-    <select class="inp" onchange="hpSet('pr',this.value)" aria-label="Prioridad">${o('','Prioridad (todas)',hpF.pr)}${HP_PR.map(s=>o(s,s,hpF.pr)).join('')}</select>
-    <button type="button" class="btn bg-slate-700" onclick="hpClear()">Limpiar filtros</button></div></div>
+  const chips=['PENDIENTE_ASIGNACION','PENDIENTE_PROGRAMACION','ASIGNADA','PENDIENTE_INICIO','EN_EJECUCION','EN_RELEVO','PENDIENTE_VERIFICACION','FINALIZADA'].map(s=>{const n=c(s),S=HP_ST[s];return `<button type="button" class="hp-chip${hpF.st===s?' on':''}${n?'':' zero'}" style="--hc:${S.c}" onclick="hpSet('st','${hpF.st===s?'':s}')" title="${esc(S.d)}">${S.i} ${esc(S.l)} <b>${n}</b></button>`}).join('');
+  const fl=(t,x)=>`<label class="hp-fl"><span>${t}</span>${x}</label>`;
+  return `<div class="kgrid" style="margin-top:.75rem">${k('Total de hojas',all.length,all.filter(h=>h.status==='ANULADA').length+' anuladas · clic para ver todas','#e2e8f0','🛑','')}${k('Cerradas',cer,c('FINALIZADA')+' finalizadas por cerrar','#22c55e','✅','CERRADA')}${k('Pendientes',pend,'Abiertas, sin cerrar','#fb923c','⏳','PEND')}${k('Sin asignar',sin,'Libres, por asumir','#f59e0b','🙋','PENDIENTE_ASIGNACION')}</div>
+  <div class="hp-chips"><span class="hp-chips-t">Detalle de pendientes</span>${chips}</div>
+  <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="flex justify-between items-center gap-2 flex-wrap" style="margin-bottom:.6rem"><p class="font-semibold text-sm">🔎 Filtros <span id="hp-nf" class="hp-nf">${hpNF()}</span></p><button type="button" class="btn bg-slate-700 !py-1" onclick="hpClear()">✖ Limpiar filtros</button></div>
+   <div class="hp-fg">
+    <div class="hp-fgrp"><p class="hp-fgt">Búsqueda</p>${fl('Texto',`<input class="inp" placeholder="N°, descripción, área, componente…" value="${esc(hpF.q)}" oninput="hpSet('q',this.value,1)" aria-label="Buscar">`)}<div class="hp-f2">${fl('Estado',`<select class="inp" onchange="hpSet('st',this.value)" aria-label="Estado">${o('','Todos',hpF.st)}${o('PEND','Pendientes (abiertas)',hpF.st)}${HP_ST_K.map(s=>o(s,HP_ST[s].l,hpF.st)).join('')}</select>`)}${fl('Prioridad',`<select class="inp" onchange="hpSet('pr',this.value)" aria-label="Prioridad">${o('','Todas',hpF.pr)}${HP_PR.map(s=>o(s,s,hpF.pr)).join('')}</select>`)}</div></div>
+    <div class="hp-fgrp"><p class="hp-fgt">Fecha y turno</p><div class="hp-f2">${fl('Desde',`<input class="inp" type="date" value="${esc(hpF.d1)}" onchange="hpSet('d1',this.value)" aria-label="Fecha desde">`)}${fl('Hasta',`<input class="inp" type="date" value="${esc(hpF.d2)}" onchange="hpSet('d2',this.value)" aria-label="Fecha hasta">`)}</div>${fl('Turno',`<select class="inp" onchange="hpSet('turno',this.value)" aria-label="Turno">${o('','Todos',hpF.turno)}${o('DIA','Día',hpF.turno)}${o('NOCHE','Noche',hpF.turno)}</select>`)}</div>
+    <div class="hp-fgrp"><p class="hp-fgt">Equipo</p>${fl('Flota, marca o modelo',`<input class="inp" placeholder="Ej. Excavadora, Caterpillar" value="${esc(hpF.eq)}" oninput="hpSet('eq',this.value,1)" aria-label="Equipo">`)}${fl('Código de equipo',`<input class="inp" placeholder="Ej. EX-IF-02" value="${esc(hpF.cod)}" oninput="hpSet('cod',this.value,1)" aria-label="Código de equipo">`)}</div>
+    <div class="hp-fgrp"><p class="hp-fgt">Personal</p>${fl('Supervisor',`<select class="inp" onchange="hpSet('sup',this.value)" aria-label="Supervisor">${o('','Todos',hpF.sup)}${sups.map(u=>o(u.uid,u.name,hpF.sup)).join('')}</select>`)}${fl('Técnico',`<select class="inp" onchange="hpSet('tec',this.value)" aria-label="Técnico">${o('','Todos',hpF.tec)}${tecs.map(u=>o(u.uid,u.name,hpF.tec)).join('')}</select>`)}</div>
+   </div></div>
   <div id="hp-res" class="mt-3">${hpResHtml()}</div>`;
 }
 function hpActsRow(h){ // botones de acción según permisos y estado
