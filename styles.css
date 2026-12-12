@@ -809,3 +809,14 @@ html.light #v-hr table.hr-scroll td:first-child,html.light #v-hr table.hr-scroll
  #v-hr .hr-ti{font-size:1.45rem}
  #v-hr .hr-lg{display:none}#v-hr .hr-sh{display:block;font-size:10.5px;font-weight:700;line-height:1.1;letter-spacing:-.01em}
 }
+/* Control de horas · móvil: fechas y botón guardar */
+@media(max-width:639px){
+ #v-hr input[type=date],#v-hr input[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;height:44px;line-height:1.2;text-align:left;margin:0}
+ #v-hr input[type=date]::-webkit-date-and-time-value,#v-hr input[type=month]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+ #v-hr .hp-fl{min-width:0}
+ #v-hr .bg-slate-800{overflow:hidden}
+ /* el botón + flotante tapa el de guardar: se oculta mientras se llena el registro diario */
+ body:has(#v-hr:not(.hidden) .hr-savebar) #fab{display:none!important}
+ #v-hr .hr-savebar{bottom:calc(68px + env(safe-area-inset-bottom));left:0;right:0}
+ #v-hr .hr-savebar .btn{border-radius:.7rem}
+}
