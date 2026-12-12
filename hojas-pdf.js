@@ -67,7 +67,7 @@ function hpPdfBody(K,h,D,logo){
   K.gap(2);
   // Tareas adicionales a ejecutar (con su estado)
   const acts=hpActs(h);
-  K.row([th('ITEM',.07),th('TAREAS ADICIONALES A EJECUTAR',.73),th('ESTADO',.2)],5);
+  K.row([th('ITEM',.07),th('TAREAS PROGRAMADAS A EJECUTAR',.73),th('ESTADO',.2)],5);
   const nA=Math.max(12,acts.length);
   for(let i=0;i<nA;i++){const a=acts[i],st=a?(a.estado||'PENDIENTE'):'';
     K.row([val(i+1,.07,'center'),val(a?(a.extra?'(Adicional) ':'')+a.desc:'',.73),{v:a?HP_AE[st].l:'',w:.2,al:'center',sz:6.6,fill:a?HP_AE_FILL[st]:null}],4.6)}
