@@ -252,8 +252,8 @@ function openBack(id){
      <label class="block text-xs text-slate-400 font-semibold">Reporte original (campo) *<textarea maxlength="5000" name="description" required rows="3" class="inp mt-1 font-normal" placeholder="Lo que se reportó en campo">${esc(b.description)}</textarea></label>
      <label class="block text-xs text-slate-400 font-semibold">Trabajo realizado por el técnico<textarea maxlength="5000" name="actividad" rows="3" class="inp mt-1 font-normal" placeholder="Descripción técnica realizada por el técnico">${esc(b.actividad||'')}</textarea></label>
      <label class="block text-xs text-slate-400 font-semibold">Observaciones / recomendaciones<textarea maxlength="5000" name="obsRec" rows="2" class="inp mt-1 font-normal">${esc(b.obsRec||'')}</textarea></label>`)}
-   ${fsec(4,'Datos de los recursos',`<div class="g3">${field('durH','Duración tarea (h)',b.durH??'','min="0" step="0.5" inputmode="decimal"','number')}${field('hh','HH total',b.hh??'','min="0" step="0.5" inputmode="decimal"','number')}<div><p class="text-xs text-slate-400 font-semibold mb-1">Lugar</p>${fxOpts('lugarEj',['Site','Externo'],b.lugarEj||'Site','radio')}</div></div>
-     <p class="text-xs text-slate-400 font-semibold">Recursos humanos (cantidad)</p><div class="g3">${BK_HR.map(k=>field('rh_'+k,k,rh[k]??'','min="0" step="1" inputmode="numeric"','number')).join('')}</div>
+   ${fsec(4,'Datos de los recursos',`<div class="g3">${field('durH','Duración tarea (h)',b.durH??'','min="0" step="0.5" inputmode="decimal" oninput="bkCalcHH()"','number')}${field('hh','HH total (duración × recursos)',b.hh??'','min="0" step="0.5" inputmode="decimal" readonly tabindex="-1" style="background:rgba(148,163,184,.12)"','number')}<div><p class="text-xs text-slate-400 font-semibold mb-1">Lugar</p>${fxOpts('lugarEj',['Site','Externo'],b.lugarEj||'Site','radio')}</div></div>
+     <p class="text-xs text-slate-400 font-semibold">Recursos humanos (cantidad)</p><div class="g3">${BK_HR.map(k=>field('rh_'+k,k,rh[k]??'','min="0" step="1" inputmode="numeric" oninput="bkCalcHH()"','number')).join('')}</div>
      <p class="text-xs text-slate-400 font-semibold">Equipos de soporte</p>${fxOpts('eqSop',BK_EQS,eqS,'checkbox')}${field('eqOtros','Otros equipos de soporte',b.eqOtros||'')}`)}
    ${fsec(5,'Pedido de materiales / repuestos · SGIF-FOR-MTTO-03',`<div id="rw-bkparts"></div>
      <datalist id="dl-um">${['PZA','UND','GLN','LT','KG','M','JGO','CJA','PAR','SERV'].map(x=>`<option value="${x}">`).join('')}</datalist>
@@ -292,6 +292,7 @@ function bkReqRender(){
     <div class="g3"><label class="block text-[11px] text-slate-400">Solicitado<input class="inp" type="date" value="${esc(r.reqDate)}" onchange="bkReqT[${i}].reqDate=this.value"></label><label class="block text-[11px] text-slate-400">Llegada estimada<input class="inp" type="date" value="${esc(r.estDate)}" onchange="bkReqT[${i}].estDate=this.value"></label><label class="block text-[11px] text-slate-400">Estado<select class="inp" onchange="bkReqT[${i}].st=this.value">${Object.keys(RQ_ST).map(k=>`<option value="${k}" ${k===r.st?'selected':''}>${RQ_ST[k].l}</option>`).join('')}</select></label></div></div>`).join('')
    :'<p class="text-xs text-slate-500">Sin requerimientos. Agrega uno si el trabajo necesita repuestos o un servicio de terceros.</p>';
 }
+function bkCalcHH(F){F=F||document.querySelector('form [name=durH]')?.form;if(!F)return;const d=F.elements.durH.value,h=F.elements.hh;let t=0;BK_HR.forEach(k=>{t+=Number(F.elements['rh_'+k]?.value)||0});h.value=d===''?'':String(Math.round(Number(d)*t*100)/100)}
 async function saveBack(ev,id){
   ev.preventDefault();const F=ev.target,f=Object.fromEntries(new FormData(F)),er=$('bk-err'),old=backlogs.find(x=>x.id===id)||{};
   const bad=m=>{er.textContent=m;er.classList.remove('hidden');er.scrollIntoView({block:'center'})};
@@ -306,7 +307,7 @@ async function saveBack(ev,id){
     system:f.system,subsystem:(f.subsystem||'').trim(),component:f.component.trim(),sintoma:(f.sintoma||'').trim(),causa:(f.causa||'').trim(),tipoRep:(f.tipoRep||'').trim(),
     description:f.description.trim(),actividad:(f.actividad||'').trim(),obsRec:(f.obsRec||'').trim(),
     criticality:f.criticality||'P2',workType:f.workType||BK_TYPE[0],evento:f.evento||'',condicion:f.condicion||'',needsStop:/parada|detenido|taller/i.test(f.condicion||''),
-    durH:f.durH===''?'':Number(f.durH),hh:f.hh===''?'':Number(f.hh),lugarEj:f.lugarEj||'Site',rrhh,eqSop:F.querySelectorAll('input[name=eqSop]:checked').length?[...F.querySelectorAll('input[name=eqSop]:checked')].map(x=>x.value):[],eqOtros:(f.eqOtros||'').trim(),
+    durH:f.durH===''?'':Number(f.durH),hh:f.durH===''?'':Math.round(Number(f.durH)*Object.values(rrhh).reduce((x,y)=>x+y,0)*100)/100,lugarEj:f.lugarEj||'Site',rrhh,eqSop:F.querySelectorAll('input[name=eqSop]:checked').length?[...F.querySelectorAll('input[name=eqSop]:checked')].map(x=>x.value):[],eqOtros:(f.eqOtros||'').trim(),
     parts:[],ped:{...(old.ped||{}),area:f.pedArea||'',prio:Number(f.pedPrio)||0,obs:(f.pedObs||'').trim(),items:rwGet('bkparts').filter(x=>x.m||x.np)},rqMain:old.rqMain||(reqs[0]||{}).num||'',scheduledDate:old.scheduledDate||'',cost:Number(old.cost||0),reqs,conFotos:fotOn,photosBefore:fotos,photosBeforeDesc:fotosD,
     status:old.status||'REGISTRADO'};
   const a0=bkApr(old),need=!id||a0==='OBSERVADO';
