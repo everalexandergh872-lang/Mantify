@@ -680,8 +680,8 @@ function pdfBkBody(K,b,logo){
   const e=eqOf(b.fleetId),{lab,val,chk}=K;
   pdfCajetin(K,logo,BK_CAJ);
   K.row([lab('N° Backlog',.14),val(bkNo(b),.36,'center'),lab('Estado',.14),val((BK_ST[b.status]||{}).l||b.status,.36,'center')]);
-  K.row([lab('Fecha detección',.14),val(fmtD(b.observationDate),.19,'center'),lab('Ubicación',.11),val(b.ubic||'',.22,'center'),lab('Proyecto',.11),val(b.proyecto||'',.23,'center')]);
-  K.row([lab('Responsabilidad',.14),chk(b.respons!=='PROVEEDOR',.04),val('EMPRESA',.15),chk(b.respons==='PROVEEDOR',.04),val('PROVEEDOR',.15),{v:'',w:.48,nb:true}]);
+  K.row([lab('Fecha detección',.14),val(fmtD(b.observationDate),.36,'center'),lab('Proyecto',.14),val(b.proyecto||'',.36,'center')]);
+  K.row([lab('Ubicación',.14),val(b.ubic||'',.36,'center'),lab('Responsabilidad',.14),chk(b.respons!=='PROVEEDOR',.04),val('EMPRESA',.12),chk(b.respons==='PROVEEDOR',.04),val('PROVEEDOR',.16)]);
   K.gap();K.sec('DATOS GENERALES');
   K.row([lab('EQUIPO',.2,'center'),lab('FLOTA',.2,'center'),lab('MODELO',.2,'center'),lab('HORÓMETRO',.2,'center'),lab('LUGAR DE INSPECCIÓN',.2,'center')]);
   K.row([val(e.code,.2,'center'),val(e.category||'',.2,'center'),val(((e.brand||'')+' '+(e.model||'')).trim(),.2,'center'),val(b.hoursAt!==''&&b.hoursAt!=null?fmtH(b.hoursAt):'',.2,'center'),val(b.lugarInsp||'',.2,'center')]);
