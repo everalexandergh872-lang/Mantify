@@ -12,7 +12,7 @@
    ===================================================================== */
 var hrRegs=[],hrCfg=[],hrRulesErr=false;
 let hrF={tab:'dia',fecha:'',fl:'',pend:false,d1:'',d2:'',eq:'',mes:'',q:'',lim:150,per:'mes'};
-const HR_TABS=[['dia','📅','Registro diario','Diario'],['pan','📈','Panel','Panel'],['bd','🗂️','Registros','Registros'],['res','📊','Resumen','Resumen'],['mae','🚜','Maestro','Maestro']];
+const HR_TABS=[['dia','📅','Registro diario','Diario'],['pan','📈','Panel','Panel'],['bd','🗂️','Registros','Registros'],['mae','🚜','Maestro','Maestro']];
 // Los técnicos solo ven el registro diario
 const hrSoloDia=()=>!!me&&me.role==='tecnico';
 const HR_KM=/camioneta|minib|pickup/i;
@@ -76,7 +76,7 @@ function renderHr(){
   const head=`<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">⏱️</span><div><h2 class="text-xl font-bold">Control de horas</h2></div></div></div>`;
   const warn=hrRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore del control de horas.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden guardar ni ver registros.</p></div>`:'';
   const v=hrF.tab;
-  el.innerHTML=bar+head+warn+(v==='bd'?hrBdView():v==='pan'?hrPanView():v==='res'?hrResView():v==='mae'?hrMaeView():hrDiaView());
+  el.innerHTML=bar+head+warn+(v==='bd'?hrBdView():v==='pan'?hrPanView():v==='res'?hrPanView():v==='mae'?hrMaeView():hrDiaView());
   hrMobile(el);document.body.classList.toggle('hr-day',!!el.querySelector('.hr-savebar'));
 }
 const hrFlSel=(fn,cur,all='Todas las flotas')=>`<select class="inp" onchange="${fn}(this.value)" aria-label="Flota"><option value="">${all}</option>${hrFlotas().map(f=>`<option value="${esc(f)}" ${f===cur?'selected':''}>${esc(f)}</option>`).join('')}</select>`;
@@ -198,24 +198,6 @@ function hrExport(){
 }
 
 /* ---- Resumen mensual por equipo y semana ---- */
-function hrResView(){
-  const mes=hrF.mes,regs=hrRegs.filter(r=>hrMes(r.fecha)===mes);
-  const L=hrEqsFl(hrF.fl).map(e=>{
-    const rs=regs.filter(r=>r.fleetId===e.id),sem=[0,0,0,0,0];rs.forEach(r=>{sem[hrSem(r.fecha)-1]+=Number(r.total)||0});
-    const tot=sem.reduce((a,b)=>a+b,0),dias=rs.length,prog=hrHDia(e)*dias;
-    return {e,sem,tot:Math.round(tot*10)/10,dias,prog,uso:prog?Math.round(tot/prog*1000)/10:null,u:hrUni(e)};
-  }).filter(x=>x.dias).sort((a,b)=>b.tot-a.tot);
-  const hs=L.filter(x=>x.u!=='KM').reduce((t,x)=>t+x.tot,0),km=L.filter(x=>x.u==='KM').reduce((t,x)=>t+x.tot,0);
-  const usoL=L.filter(x=>x.uso!=null),usoP=usoL.length?Math.round(usoL.reduce((t,x)=>t+x.uso,0)/usoL.length*10)/10:null;
-  const cu=v=>v==null?'#94a3b8':v>=80?'#34d399':v>=50?'#fbbf24':'#f87171';
-  const kpis=`<div class="kgrid" style="margin-top:.75rem">${kpi('Horas trabajadas',hrFmt(hs),'equipos en HRS · '+monL(mes),'#60a5fa','⏱️')}${km?kpi('Kilómetros',hrFmt(km),'equipos en KM','#a78bfa','🛣️'):''}${kpi('Equipos con registro',L.length,'de '+hrEqsFl(hrF.fl).length+' en control','#22c55e','✅')}${kpi('Utilización promedio',usoP==null?'—':usoP+' %','horas reales / programadas por día','#f59e0b','📈')}</div>`;
-  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:34rem"><label class="hp-fl"><span>Mes</span><input class="inp" type="month" value="${mes}" max="${today().slice(0,7)}" onchange="hrSet('mes',this.value||today().slice(0,7))"></label><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label></div></div>`;
-  if(!L.length)return kpis+filt+`<div class="dcard" style="margin-top:.75rem"><p class="text-sm text-slate-500">Sin registros en ${esc(monL(mes))}.</p></div>`;
-  const tbl=`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Equipo</th><th>Unid.</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>Total</th><th>Días</th><th>Programadas</th><th>Utilización</th></tr></thead><tbody>${L.map(x=>`<tr><td class="nw"><b class="text-amber-400">${esc(x.e.code)}</b><span class="lsub">${esc(x.e.category||'')} · ${esc(x.e.model||'')}</span></td><td>${x.u}</td>${x.sem.map(v=>`<td class="num">${v?hrFmt(Math.round(v*10)/10):'·'}</td>`).join('')}<td class="num"><b>${hrFmt(x.tot)}</b></td><td class="num">${x.dias}</td><td class="num">${hrFmt(x.prog)}</td><td class="num"><b style="color:${cu(x.uso)}">${x.uso==null?'—':x.uso+' %'}</b></td></tr>`).join('')}</tbody></table></div>`;
-  const top=L.filter(x=>x.u!=='KM').slice(0,10).map(x=>({l:x.e.code,v:x.tot}));
-  return kpis+filt+`<div class="dgrid2" style="margin-top:.75rem"><div class="dcard"><p class="font-semibold mb-2">Horas por equipo</p><p class="text-xs text-slate-400 mb-2">S1 = días 1-7 · S2 = 8-14 · S3 = 15-21 · S4 = 22-28 · S5 = 29 en adelante. Utilización = total / (H. programadas por día × días registrados).</p>${tbl}</div>
-   <div class="dcard"><p class="font-semibold mb-2">Top equipos por horas</p>${top.length?hbars(top,'#60a5fa',' h'):'<p class="text-sm text-slate-500">Sin equipos en HRS.</p>'}</div></div>`;
-}
 
 
 
@@ -231,14 +213,22 @@ function hrMobile(el){
 }
 
 /* ---- Panel: top 10 equipos, estatus por familia y horas por equipo ---- */
+function hrSvgSerie(items,col){ // columnas por día o mes + línea de promedio
+  const W=640,H=230,pl=34,pr=8,pt=14,pb=34,n=items.length,mx=Math.max(1,...items.map(x=>x.v)),gw=(W-pl-pr)/n,Y=v=>pt+(1-v/mx)*(H-pt-pb);
+  const prom=items.reduce((t,x)=>t+x.v,0)/n,every=n>16?Math.ceil(n/12):1,lab=n<=12;
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart">${[0,.5,1].map(f=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(mx*f)}" y2="${Y(mx*f)}" class="gl"/><text x="${pl-5}" y="${Y(mx*f)+3}" class="ax" text-anchor="end">${hrFmt(Math.round(mx*f))}</text>`).join('')}
+   ${items.map((x,i)=>`<rect x="${pl+gw*i+gw*.15}" y="${Y(x.v)}" width="${gw*.7}" height="${Math.max(0,H-pb-Y(x.v))}" rx="2" fill="${col}"><title>${esc(x.t)}: ${hrFmt(x.v)} h</title></rect>${lab&&x.v?`<text x="${pl+gw*i+gw/2}" y="${Y(x.v)-4}" class="ax" text-anchor="middle">${hrFmt(x.v)}</text>`:''}${i%every===0?`<text x="${pl+gw*i+gw/2}" y="${H-pb+14}" class="ax" text-anchor="middle">${esc(x.l)}</text>`:''}`).join('')}
+   <line x1="${pl}" x2="${W-pr}" y1="${Y(prom)}" y2="${Y(prom)}" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${W-pr}" y="${Y(prom)-4}" class="ax" text-anchor="end" style="fill:#f59e0b">prom. ${hrFmt(Math.round(prom*10)/10)} h</text></svg>`;
+}
 function hrPanView(){
   const mes=hrF.mes,per=hrF.per||'mes',anio=mes.slice(0,4);
   const inP=r=>per==='todo'||(per==='anio'?String(r.fecha).slice(0,4)===anio:hrMes(r.fecha)===mes);
   const pl=per==='todo'?'todo el historial':per==='anio'?'año '+anio:monL(mes);
   const regs=hrRegs.filter(inP);
   const L=hrEqsFl(hrF.fl).map(e=>{
-    const rs=regs.filter(r=>r.fleetId===e.id),tot=Math.round(rs.reduce((t,r)=>t+(Number(r.total)||0),0)*10)/10,dias=rs.length,prog=hrHDia(e)*dias;
-    return {e,tot,dias,prog,uso:prog?Math.round(tot/prog*1000)/10:null,u:hrUni(e),fam:String(e.category||'').trim()||'Sin familia'};
+    const rs=regs.filter(r=>r.fleetId===e.id),tot=Math.round(rs.reduce((t,r)=>t+(Number(r.total)||0),0)*10)/10,dias=rs.length,prog=hrHDia(e)*dias,sem=[0,0,0,0,0];
+    if(per==='mes')rs.forEach(r=>{sem[hrSem(r.fecha)-1]+=Number(r.total)||0});
+    return {e,tot,dias,prog,sem,uso:prog?Math.round(tot/prog*1000)/10:null,u:hrUni(e),fam:String(e.category||'').trim()||'Sin familia'};
   });
   const act=L.filter(x=>x.dias),hrsL=act.filter(x=>x.u!=='KM');
   const top=[...hrsL].sort((a,b)=>b.tot-a.tot).slice(0,10);
@@ -251,15 +241,28 @@ function hrPanView(){
   const kpis=`<div class="kgrid" style="margin-top:.75rem">${kpi('Horas trabajadas',hrFmt(hs),'equipos en HRS · '+pl,'#60a5fa','⏱️')}${km?kpi('Kilómetros',hrFmt(km),'equipos en KM','#a78bfa','🛣️'):''}${kpi('Equipos con registro',act.length,'de '+L.length+' en control','#22c55e','✅')}${kpi('Utilización promedio',usoP==null?'—':usoP+' %','horas reales / programadas','#f59e0b','📈')}</div>`;
   const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:46rem"><label class="hp-fl"><span>Periodo</span><select class="inp" onchange="hrSet('per',this.value)"><option value="mes" ${per==='mes'?'selected':''}>Un mes</option><option value="anio" ${per==='anio'?'selected':''}>Año completo</option><option value="todo" ${per==='todo'?'selected':''}>Todo el historial</option></select></label>${per==='todo'?'':`<label class="hp-fl"><span>${per==='anio'?'Año (del mes elegido)':'Mes'}</span><input class="inp" type="month" value="${mes}" max="${today().slice(0,7)}" onchange="hrSet('mes',this.value||today().slice(0,7))"></label>`}<label class="hp-fl"><span>Familia</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl,'Todas las familias')}</label></div></div>`;
   if(!act.length)return kpis+filt+`<div class="dcard" style="margin-top:.75rem"><p class="text-sm text-slate-500">Sin registros en ${esc(pl)}.</p></div>`;
+  // evolución en el tiempo (solo equipos en HRS)
+  const ids=new Set(hrsL.map(x=>x.e.id)),hRegs=regs.filter(r=>ids.has(r.fleetId));
+  let serie=[];
+  if(per==='mes'){const [y,m]=mes.split('-').map(Number),nd=new Date(y,m,0).getDate();for(let d=1;d<=nd;d++){const f=mes+'-'+String(d).padStart(2,'0');serie.push({l:String(d),t:fmtD(f),v:Math.round(hRegs.filter(r=>r.fecha===f).reduce((t,r)=>t+(Number(r.total)||0),0)*10)/10})}}
+  else{let ms=[];if(per==='anio')for(let i=1;i<=12;i++)ms.push(anio+'-'+String(i).padStart(2,'0'));else{const all=[...new Set(hRegs.map(r=>hrMes(r.fecha)))].sort();ms=all.slice(-24)}
+    serie=ms.map(m=>({l:monL(m),t:monL(m),v:Math.round(hRegs.filter(r=>hrMes(r.fecha)===m).reduce((t,r)=>t+(Number(r.total)||0),0)*10)/10}))}
   const medal=i=>i<3?['🥇','🥈','🥉'][i]+' ':(i+1)+'. ';
   const topH=top.length?hbars(top.map((x,i)=>({l:medal(i)+x.e.code,v:x.tot})),'#60a5fa',' h'):'<p class="text-sm text-slate-500">Sin equipos en HRS.</p>';
-  const famBars=FL.filter(f=>f.tot>0).length?hbars(FL.filter(f=>f.tot>0).map(f=>({l:f.fam,v:f.tot})),'#34d399',' h'):'';
+  const pal=['#60a5fa','#34d399','#f59e0b','#a78bfa','#f87171','#22d3ee','#fb923c','#e879f9','#a3e635','#94a3b8'];
+  const fh=FL.filter(f=>f.tot>0),dn=fh.length?svgDonut(fh.slice(0,9).map((f,i)=>({l:f.fam,v:Math.round(f.tot),c:pal[i]})).concat(fh.length>9?[{l:'Otras',v:Math.round(fh.slice(9).reduce((t,f)=>t+f.tot,0)),c:pal[9]}]:[]),hrFmt(hs),'horas'):'<p class="text-sm text-slate-500">Sin horas.</p>';
+  const bk=[['< 50 %',usoL.filter(x=>x.uso<50).length,'#f87171'],['50 – 80 %',usoL.filter(x=>x.uso>=50&&x.uso<80).length,'#fbbf24'],['≥ 80 %',usoL.filter(x=>x.uso>=80).length,'#34d399']].map(([l,v,c])=>({l,v,c}));
+  const semT=[0,0,0,0,0];hrsL.forEach(x=>x.sem.forEach((v,i)=>semT[i]+=v));
+  const semC=per==='mes'?svgCols(semT.map((v,i)=>({l:'S'+(i+1),v:Math.round(v*10)/10,c:'#60a5fa'}))):'';
   const famTbl=`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Familia</th><th>Equipos</th><th>Con registro</th><th>Horas</th><th>Prom. por equipo</th><th>Programadas</th><th>Utilización</th></tr></thead><tbody>${FL.map(f=>`<tr><td class="nw"><b class="text-amber-400">${esc(f.fam)}</b>${f.nkm?`<span class="lsub">${hrFmt(f.km)} km en ${f.nkm} equipo(s)</span>`:''}</td><td class="num">${f.n}</td><td class="num">${f.con}</td><td class="num"><b>${hrFmt(f.tot)}</b></td><td class="num">${hrFmt(f.prom)}</td><td class="num">${hrFmt(f.prog)}</td><td class="num"><b style="color:${cu(f.uso)}">${f.uso==null?'—':f.uso+' %'}</b></td></tr>`).join('')}</tbody></table></div>`;
-  const all=[...L].sort((a,b)=>b.tot-a.tot||hrByCode(a.e,b.e));
-  const eqTbl=`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>#</th><th>Equipo</th><th>Familia</th><th>Unid.</th><th>Total</th><th>Días</th><th>Programadas</th><th>Utilización</th></tr></thead><tbody>${all.map((x,i)=>`<tr${x.dias?'':' style="opacity:.55"'}><td class="num">${i+1}</td><td class="nw"><b class="text-amber-400">${esc(x.e.code)}</b><span class="lsub">${esc(x.e.model||'')}</span></td><td>${esc(x.fam)}</td><td>${x.u}</td><td class="num"><b>${x.dias?hrFmt(x.tot):'—'}</b></td><td class="num">${x.dias||'·'}</td><td class="num">${x.dias?hrFmt(x.prog):'—'}</td><td class="num"><b style="color:${cu(x.uso)}">${x.uso==null?'—':x.uso+' %'}</b></td></tr>`).join('')}</tbody></table></div>`;
-  return kpis+filt+`<div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">🏆 Top 10 equipos con más horas trabajadas · ${esc(pl)}</p>${topH}</div>
-   <div class="dgrid2" style="margin-top:.75rem"><div class="dcard"><p class="font-semibold mb-2">Estatus de horas por familia</p><p class="text-xs text-slate-400 mb-2">Utilización = horas / (H. programadas por día × días registrados). Verde ≥ 80 %, ámbar ≥ 50 %, rojo &lt; 50 %.</p>${famTbl}</div>
-   <div class="dcard"><p class="font-semibold mb-2">Horas por familia</p>${famBars||'<p class="text-sm text-slate-500">Sin horas.</p>'}</div></div>
+  const all=[...L].sort((a,b)=>b.tot-a.tot||hrByCode(a.e,b.e)),wk=per==='mes';
+  const eqTbl=`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>#</th><th>Equipo</th><th>Familia</th><th>Unid.</th>${wk?[1,2,3,4,5].map(i=>`<th>Sem ${i}</th>`).join(''):''}<th>Total</th><th>Días</th><th>Programadas</th><th>Utilización</th></tr></thead><tbody>${all.map((x,i)=>`<tr${x.dias?'':' style="opacity:.55"'}><td class="num">${i+1}</td><td class="nw"><b class="text-amber-400">${esc(x.e.code)}</b><span class="lsub">${esc(x.e.model||'')}</span></td><td>${esc(x.fam)}</td><td>${x.u}</td>${wk?x.sem.map(v=>`<td class="num">${v?hrFmt(Math.round(v*10)/10):'·'}</td>`).join(''):''}<td class="num"><b>${x.dias?hrFmt(x.tot):'—'}</b></td><td class="num">${x.dias||'·'}</td><td class="num">${x.dias?hrFmt(x.prog):'—'}</td><td class="num"><b style="color:${cu(x.uso)}">${x.uso==null?'—':x.uso+' %'}</b></td></tr>`).join('')}</tbody></table></div>`;
+  return kpis+filt+`<div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">📊 Horas trabajadas ${per==='mes'?'por día':'por mes'} · ${esc(pl)}</p>${hrSvgSerie(serie,'#60a5fa')}</div>
+   <div class="dgrid2" style="margin-top:.75rem"><div class="dcard"><p class="font-semibold mb-2">🏆 Top 10 equipos con más horas</p>${topH}</div>
+   <div class="dcard"><p class="font-semibold mb-2">Horas por familia</p>${dn}</div></div>
+   <div class="dgrid2" style="margin-top:.75rem"><div class="dcard"><p class="font-semibold mb-2">Equipos por nivel de utilización</p><p class="text-xs text-slate-400 mb-2">Horas reales / horas programadas por día.</p>${svgCols(bk)}</div>
+   ${semC?`<div class="dcard"><p class="font-semibold mb-2">Horas por semana del mes</p><p class="text-xs text-slate-400 mb-2">S1 = días 1-7 · S2 = 8-14 · S3 = 15-21 · S4 = 22-28 · S5 = 29 en adelante.</p>${semC}</div>`:''}</div>
+   <div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">Estatus de horas por familia</p><p class="text-xs text-slate-400 mb-2">Utilización = horas / (H. programadas por día × días registrados). Verde ≥ 80 %, ámbar ≥ 50 %, rojo &lt; 50 %.</p>${famTbl}</div>
    <div class="dcard" style="margin-top:.75rem"><p class="font-semibold mb-2">Horas trabajadas por equipo (${all.length})</p><p class="text-xs text-slate-400 mb-2">Los equipos sin registro en el periodo aparecen atenuados al final.</p>${eqTbl}</div>`;
 }
 
