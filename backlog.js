@@ -58,13 +58,13 @@ const monEnd=m=>{const [y,mo]=m.split('-').map(Number);return fmtISO(new Date(y,
 
 /* ---------- Menú lateral (laptop) y buscador ---------- */
 const SIDE=[['General',[['dash','📊','Dashboard']]],
-  ['Mantenimiento',[['back:list','🔧','Backlogs'],['back:board','🗂️','Tablero'],['ped','🚚','Requerimientos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
+  ['Mantenimiento',[['back:list','🔧','Backlogs'],['ped','🚚','Requerimientos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase y Neumáticos'],['rep','📝','Registro de intervenciones']]],
   ['Gestión',[['est','📋','Estatus de equipos'],['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;
   const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
   const vis=k=>{const [a,b]=k.split(':');if(a==='back'&&b&&!bkCan(b))return false;const t=$('t-'+a);return !t||t.style.display!=='none'};
-  const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&!['board','fal'].includes(bkSub)))};
+  const act=k=>{const [a,b]=k.split(':');return cur===a&&(!b||bkSub===b||(b==='list'&&bkSub!=='fal'))};
   const bd=k=>k==='back:list'&&venc?`<span class="sbdg">${venc}</span>`:k==='sup'&&val?`<span class="sbdg" style="background:#7e22ce">${val}</span>`:k==='hp'&&hpBadge()?`<span class="sbdg" style="background:#d97706">${hpBadge()}</span>`:'';
   s.innerHTML=`<div class="side-brand">${SYM(34)}<div class="min-w-0"><b>mantify</b><span>Control de mantenimiento</span></div></div>
   <nav class="side-nav">${SIDE.map(([g,items])=>{const it=items.filter(([k])=>vis(k));return it.length?`<p class="side-g">${g}</p>`+it.map(([k,ic,l])=>`<button type="button" class="side-i${act(k)?' on':''}" onclick="sideGo('${k}')"><span class="side-ic">${ic}</span><span class="side-l">${l}</span>${bd(k)}</button>`).join(''):''}).join('')}</nav>
@@ -87,8 +87,8 @@ function gSearch(v){
 
 /* ---------- Vista Backlogs ---------- */
 let bkSub='list',bkF={q:'',st:'',pr:'',sy:'',fa:'',venc:false},bkDetId=null,bkView='list';
-const BK_PRIV=['board','fal'];const bkCan=k=>!BK_PRIV.includes(k)||permVe(k); // Tablero, Repuestos y Fallas: según lo que el planner marque en Admin (permisos.js)
-const BK_SUBS=[['list','🔧 Backlogs'],['board','🗂️ Tablero'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
+const BK_PRIV=['fal'];const bkCan=k=>!BK_PRIV.includes(k)||permVe(k); // Fallas: según lo que el planner marque en Admin (permisos.js)
+const BK_SUBS=[['list','🔧 Backlogs'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
 function bkSet(k,v){bkF[k]=k==='venc'?!bkF.venc:v;renderBack()}
 function bkFiltered(){
   const s=nk(bkF.q);
@@ -134,7 +134,7 @@ function renderBack(){
     <select class="inp" onchange="bkSet('sy',this.value)">${o('','Sistema',bkF.sy)}${systems.map(k=>o(k,k,bkF.sy)).join('')}</select>
     <select class="inp" onchange="bkSet('fa',this.value)">${o('','Familia',bkF.fa)}${fams.map(k=>o(k,k,bkF.fa)).join('')}</select>
     <button type="button" onclick="bkSet('venc')" class="btn ${bkF.venc?'bg-red-500 text-white':'bg-slate-700'}">⏰ Vencidos</button></div>`;
-  el.innerHTML=subBar+head+bkAprBanner()+filt+(bkSub==='board'?bkBoard(l):bkList(l));
+  el.innerHTML=subBar+head+bkAprBanner()+filt+bkList(l);
 }
 function renderBackKeep(){const a=document.activeElement,pos=a&&a.selectionStart;renderBack();const i=document.querySelector('.bkfilt input');if(i&&a&&a.tagName==='INPUT'){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
 function bkActs(b){
@@ -155,15 +155,6 @@ function bkList(l){
   return tbl+cards+more;
 }
 let bkLim=60;
-function bkBoard(l){
-  const cols=[...BK_OPEN,'PENDIENTE_VALIDACION'];
-  return `<div class="board">${cols.map(k=>{const it=l.filter(b=>b.status===k);
-    return `<div class="bcol"><div class="bcol-h"><span><i style="background:${BK_ST[k].c}"></i>${BK_ST[k].l}</span><b>${it.length}</b></div><p class="bcol-d">${BK_ST[k].d}</p>
-    ${it.map(b=>{const e=eqOf(b.fleetId),v=bkVenc(b);return `<button type="button" class="bcard${v?' late':''}" onclick="bkDetail('${b.id}')"><div class="flex justify-between gap-2"><span class="mono text-[11px] text-slate-400">${esc(bkNo(b))}</span>${bkPrBadge(b.criticality)}</div>
-      <p class="text-sm mt-1"><b>${esc(e.code)}</b> <span class="text-[11px] text-slate-400">${esc(e.category||'')}</span></p><p class="text-sm font-semibold">${esc(b.component)}</p><p class="text-xs text-slate-400 clamp2">${esc(b.description)}</p>
-      <div class="flex gap-1 flex-wrap items-center mt-2">${chipMono(b.rqMain||((b.reqs||[])[0]||{}).num)}${b.hpNum?chipMono(b.hpNum,'#60a5fa'):'<span class="chipm" style="color:#fbbf24;border-color:#fbbf2466">Sin hoja</span>'}<b class="text-xs ${v?'text-red-400':'text-slate-400'}" style="margin-left:auto">${bkAge(b)} d</b></div></button>`}).join('')||'<p class="text-xs text-slate-500" style="padding:.5rem">Sin backlogs</p>'}</div>`}).join('')}</div>`;
-}
-
 /* ---------- Hoja de parada generada desde el backlog ---------- */
 // Convierte un backlog en los datos de una hoja de parada (SGG-FOR-MTTO-41) en BORRADOR.
 // Lo que el backlog no puede responder (fecha/hora real de parada, firma de apertura, técnicos) queda libre para el usuario.
