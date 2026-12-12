@@ -3,11 +3,11 @@
    Muestra u oculta apartados a técnicos, supervisores y jefe de mantenimiento.
    El planner siempre ve todo. Solo controla lo que se ve en pantalla.
    ===================================================================== */
-const PERM_SEC=[['fal','⚠️','Fallas recurrentes'],['plan','📅','Planificación'],['ped','📦','Requerimientos'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase'],['tr','🛞','Neumáticos'],['est','📋','Estatus de equipos']];
+const PERM_SEC=[['fal','⚠️','Fallas recurrentes'],['plan','📅','Planificación'],['ped','📦','Requerimientos'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase'],['tr','🛞','Neumáticos'],['hr','⏱️','Control de horas'],['est','📋','Estatus de equipos']];
 const PERM_ROL=[['tecnico','Técnico'],['supervisor','Supervisor'],['jefe','Jefe de mantto.']];
 // valores iniciales = lo que cada perfil veía antes de existir este panel
 const PERM_DEF={fal:{tecnico:false,supervisor:false,jefe:true},
-  plan:{tecnico:false,supervisor:true,jefe:true},ped:{tecnico:false,supervisor:true,jefe:true},pm:{tecnico:true,supervisor:true,jefe:true},gr:{tecnico:true,supervisor:true,jefe:true},tr:{tecnico:true,supervisor:true,jefe:true},
+  plan:{tecnico:false,supervisor:true,jefe:true},ped:{tecnico:false,supervisor:true,jefe:true},pm:{tecnico:true,supervisor:true,jefe:true},gr:{tecnico:true,supervisor:true,jefe:true},tr:{tecnico:true,supervisor:true,jefe:true},hr:{tecnico:true,supervisor:true,jefe:true},
   est:{tecnico:true,supervisor:true,jefe:true}};
 let permCfg={};
 const permGrupo=()=>me.role==='tecnico'?'tecnico':/jefe/.test(String(me.position||'').toLowerCase())?'jefe':'supervisor';
@@ -24,7 +24,7 @@ function permListen(){
 }
 function permApply(){
   if(!me)return;applyRole();
-  if((cur==='plan'||cur==='pm'||cur==='gr'||cur==='tr'||cur==='est'||cur==='ped')&&!permVe(cur)){tab('dash');return}
+  if((cur==='plan'||cur==='pm'||cur==='gr'||cur==='tr'||cur==='hr'||cur==='est'||cur==='ped')&&!permVe(cur)){tab('dash');return}
   render();
 }
 function permSet(k,g,on){

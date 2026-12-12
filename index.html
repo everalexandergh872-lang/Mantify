@@ -46,6 +46,7 @@
       <button id="t-est" onclick="tab('est')" class="btn navb"><span class="ic">📋</span><span class="lbl">Estatus</span></button>
       <button id="t-gr" onclick="eqnRoute='engrase';tab('gr')" class="btn navb"><span class="ic">🛢️</span><span class="lbl">Engrase</span></button>
       <button id="t-tr" onclick="eqnRoute='neumaticos';tab('tr')" class="btn navb"><span class="ic">🛞</span><span class="lbl">Neumáticos</span></button>
+      <button id="t-hr" onclick="tab('hr')" class="btn navb" style="display:none"><span class="ic">⏱️</span><span class="lbl">Horas</span></button>
       <button id="t-ped" onclick="tab('ped')" class="btn navb" style="display:none"><span class="ic">📦</span><span class="lbl"><span class="m-hide">Requerimientos</span><span class="m-only">Requerim.</span></span></button>
       <button id="t-rep" onclick="tab('rep')" class="btn navb"><span class="ic">📝</span><span class="lbl">Reporte</span></button>
       <button id="t-fleet" onclick="tab('fleet')" class="btn navb"><span class="ic">🚜</span><span class="lbl">Equipos</span></button>
@@ -64,6 +65,7 @@
   <section id="v-hp" class="hidden space-y-3"></section>
   <section id="v-gr" class="hidden"></section>
   <section id="v-tr" class="hidden"></section>
+  <section id="v-hr" class="hidden space-y-3"></section>
   <div id="eqn-host" class="hidden">
     <p id="eqn-err" class="hidden text-sm text-amber-400 mb-2"></p>
     <iframe id="eqn-frame" title="Engrase / Neumáticos" style="width:100%;height:70vh;border:1px solid #334155;border-radius:.75rem;display:block;background:transparent" allow="camera"></iframe>
@@ -110,6 +112,7 @@
 <script src="hojas.js"></script>
 <script src="hojas-ui.js"></script>
 <script src="hojas-pdf.js"></script>
+<script src="horas.js"></script>
 <script src="planner.js"></script>
 <script src="eqn-host.js"></script>
 <script src="estatus-core.js"></script>

@@ -231,6 +231,18 @@ service cloud.firestore {
       allow delete: if isJefe(); // solo al eliminar la hoja completa
     }
     // Destinatarios autorizados para el envío del PDF: los define el jefe de mantenimiento o el planner.
+    // Control de horas (F-MT-12-TM): un registro por equipo y día; el maestro de ajustes lo define el supervisor.
+    match /hr_registros/{id} {
+      allow read: if isStaff();
+      allow create, update: if isWriter() && request.resource.data.id == id;
+      allow delete: if isSup();
+    }
+    match /hr_equipos/{id} {
+      allow read: if isStaff();
+      allow create, update: if isSup() && request.resource.data.id == id;
+      allow delete: if isAdmin();
+    }
+
     match /hp_config/{id} {
       allow read: if isStaff();
       allow create, update: if isJefe() && id == 'destinatarios';

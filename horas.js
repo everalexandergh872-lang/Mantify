@@ -1,0 +1,235 @@
+/* =====================================================================
+   CONTROL DE HORAS (F-MT-12-TM · Control operativo de horas)
+   Estructura de la hoja BD_REGISTRO del Excel, pero sobre los equipos que ya
+   están cargados en Mantify (la flota es el maestro):
+     Fecha · Mes · Semana del mes · Código · Equipo · Modelo ·
+     Lectura inicial · Lectura final · Total · Ubicación · Observaciones
+   Columnas del MAESTRO que no existen en la flota (H. programadas por día,
+   unidad de control HRS/KM y si el equipo participa) se guardan por equipo en
+   hr_equipos. Los registros viven en hr_registros (un registro por equipo y día).
+   La lectura inicial se toma sola de la última lectura final del equipo.
+   Al guardar, el horómetro del equipo en Mantify sube a la lectura final.
+   ===================================================================== */
+var hrRegs=[],hrCfg=[],hrRulesErr=false;
+let hrF={tab:'dia',fecha:'',fl:'',pend:false,d1:'',d2:'',eq:'',mes:'',q:'',lim:150};
+const HR_TABS=[['dia','📅 Registro diario'],['bd','🗂️ Registros'],['res','📊 Resumen'],['mae','🚜 Maestro']];
+const HR_KM=/camioneta|minib|pickup/i;
+
+/* ---------- Maestro: equipos de Mantify + ajustes por equipo ---------- */
+const hrCfgOf=fid=>hrCfg.find(x=>x.id===fid)||{};
+const hrUni=e=>hrCfgOf(e.id).unidad||(HR_KM.test(e.category||'')?'KM':'HRS');
+const hrHDia=e=>{const v=Number(hrCfgOf(e.id).hdia);return v>0?v:(hrUni(e)==='KM'?100:10)};
+const hrOn=e=>hrCfgOf(e.id).activo!==false;
+const hrByCode=(a,b)=>String(a.code).localeCompare(String(b.code),'es',{numeric:true});
+const hrEqs=()=>fleet.filter(hrOn).sort(hrByCode);
+const hrFlotas=()=>[...new Set(fleet.map(f=>String(f.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+const hrEqsFl=fl=>hrEqs().filter(e=>!fl||String(e.category||'').trim()===fl);
+
+/* ---------- Cálculos ---------- */
+const hrId=(fid,f)=>'HR_'+fid+'_'+f;
+const hrSem=f=>Math.min(5,Math.floor((Number(String(f).slice(8,10))-1)/7)+1); // misma fórmula del Excel
+const hrNum=v=>v===''||v==null||isNaN(Number(v))?null:Number(v);
+const hrFmt=v=>v==null||v===''?'—':Number(v).toLocaleString('es-PE',{maximumFractionDigits:1});
+const hrMes=f=>String(f).slice(0,7);
+const hrMonthStart=()=>today().slice(0,8)+'01';
+function hrPrevFinal(fid,fecha){let b=null;for(const r of hrRegs)if(r.fleetId===fid&&r.fecha<fecha&&r.final!=null&&(!b||r.fecha>b.fecha))b=r;return b?b.final:null}
+// lectura inicial = última lectura final registrada; si el equipo aún no tiene registros, la lectura actual de Mantify
+function hrIni(e,fecha){const p=hrPrevFinal(e.id,fecha);if(p!=null)return p;const h=Number(e.hours);return h>0?h:null}
+const hrReg=(fid,fecha)=>hrRegs.find(r=>r.id===hrId(fid,fecha));
+
+/* ---------- Guardado (colecciones hr_registros y hr_equipos) ---------- */
+function hrWrite(col,obj,arr,setArr){
+  obj=clean(obj);if(!safeDoc(obj))return Promise.resolve(note('Dato no válido, no se guardó.'));
+  const prev=arr.find(x=>x.id===obj.id);
+  if(me&&me.uid!=='local'){obj.updatedBy=me.name;obj.updatedAt=Date.now();if(!prev)obj.createdBy=me.name}
+  if(db)return db.collection(col).doc(obj.id).set(obj).catch(e=>{hrRulesErr=hrRulesErr||e.code==='permission-denied';note('No se pudo guardar: '+e.message)});
+  const a=arr.slice(),i=a.findIndex(x=>x.id===obj.id);i>=0?a[i]=obj:a.push(obj);setArr(a);lsSet(col,a);render();return Promise.resolve();
+}
+const hrPut=o=>hrWrite('hr_registros',o,hrRegs,a=>hrRegs=a);
+const hrPutCfg=o=>hrWrite('hr_equipos',o,hrCfg,a=>hrCfg=a);
+function hrDelDoc(id){
+  if(db)return db.collection('hr_registros').doc(id).delete().catch(e=>note('No se pudo eliminar: '+e.message));
+  hrRegs=hrRegs.filter(x=>x.id!==id);lsSet('hr_registros',hrRegs);render();return Promise.resolve();
+}
+function hrRecord(e,fecha,ini,fin,ubic,obs){
+  const i=hrNum(ini),f=hrNum(fin);
+  return {id:hrId(e.id,fecha),fleetId:e.id,code:e.code,fecha,inicial:i,final:f,total:i!=null&&f!=null?Math.round((f-i)*10)/10:0,unidad:hrUni(e),ubicacion:String(ubic||'').trim(),obs:String(obs||'').trim()};
+}
+// el horómetro del equipo en Mantify solo sube (las reglas solo permiten actualizar "hours")
+function hrSyncHours(list){
+  list.forEach(r=>{const e=fleet.find(x=>x.id===r.fleetId);if(e&&r.final!=null&&r.final>(Number(e.hours)||0)&&r.fecha>=hrLastDate(e.id))put('fleet',{...e,hours:r.final})});
+}
+const hrLastDate=fid=>hrRegs.filter(r=>r.fleetId===fid).reduce((m,r)=>r.fecha>m?r.fecha:m,'');
+
+/* ---------- Pantalla ---------- */
+function hrGo(t){hrF.tab=t;hrF.lim=150;renderHr()}
+function hrSet(k,v){hrF[k]=v;if(k==='fl')hrF.eq='';hrF.lim=150;renderHr()}
+function renderHr(){
+  const el=$('v-hr');if(!el||!me)return;
+  if(!hrF.fecha)hrF.fecha=today();if(!hrF.mes)hrF.mes=today().slice(0,7);if(!hrF.d1)hrF.d1=hrMonthStart();if(!hrF.d2)hrF.d2=today();
+  const a=document.activeElement;
+  if(a&&el.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.dataset.hrg)return; // no pisar lo que se está escribiendo en la grilla del día
+  const bar=`<div class="subbar">${HR_TABS.map(([k,l])=>`<button type="button" onclick="hrGo('${k}')" class="btn ${hrF.tab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
+  const head=`<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">⏱️</span><div><h2 class="text-xl font-bold">Control de horas</h2><p class="text-xs text-slate-400">F-MT-12-TM · Horómetro / odómetro diario de los equipos de la flota</p></div></div></div>`;
+  const warn=hrRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore del control de horas.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden guardar ni ver registros.</p></div>`:'';
+  const v=hrF.tab;
+  el.innerHTML=bar+head+warn+(v==='bd'?hrBdView():v==='res'?hrResView():v==='mae'?hrMaeView():hrDiaView());
+}
+const hrFlSel=(fn,cur,all='Todas las flotas')=>`<select class="inp" onchange="${fn}(this.value)" aria-label="Flota"><option value="">${all}</option>${hrFlotas().map(f=>`<option value="${esc(f)}" ${f===cur?'selected':''}>${esc(f)}</option>`).join('')}</select>`;
+
+/* ---- Registro diario: una fila por equipo (como se llena el Excel día a día) ---- */
+function hrDiaView(){
+  const fecha=hrF.fecha,L=hrEqsFl(hrF.fl),done=L.filter(e=>hrReg(e.id,fecha)),rows=L.filter(e=>!hrF.pend||!hrReg(e.id,fecha));
+  const tot=L.reduce((t,e)=>{const r=hrReg(e.id,fecha);return t+(r&&r.unidad!=='KM'?r.total:0)},0);
+  const kpis=`<div class="kgrid" style="margin-top:.75rem">${kpi('Equipos en control',L.length,hrF.fl||'Toda la flota','#e2e8f0','🚜')}${kpi('Con registro',done.length,fmtD(fecha),'#22c55e','✅')}${kpi('Pendientes',L.length-done.length,'sin lectura del día','#f59e0b','⏳')}${kpi('Horas del día',hrFmt(tot),'equipos con control en HRS','#60a5fa','⏱️')}</div>`;
+  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:46rem;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))"><label class="hp-fl"><span>Fecha</span><input class="inp" type="date" value="${fecha}" max="${today()}" onchange="hrSet('fecha',this.value||today())"></label><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label><label class="hp-fl" style="display:flex;align-items:end;gap:.4rem;padding-bottom:.5rem"><input type="checkbox" ${hrF.pend?'checked':''} onchange="hrSet('pend',this.checked)" style="width:18px;height:18px"> <span style="margin:0">Ver solo pendientes</span></label></div></div>`;
+  const body=rows.map((e,i)=>{
+    const r=hrReg(e.id,fecha),ini=r?r.inicial:hrIni(e,fecha),u=hrUni(e),lbl=u==='KM'?'km':'h';
+    return `<tr data-fid="${esc(e.id)}"><td class="nw"><b class="text-amber-400">${esc(e.code)}</b>${r?' <span class="text-emerald-400" title="Registrado">✔</span>':''}<span class="lsub">${esc(e.category||'')} · ${esc(e.brand||'')} ${esc(e.model||'')}</span></td>
+     <td><input class="inp" data-hrg="1" name="ubic" value="${esc(r?r.ubicacion:(e.location||''))}" maxlength="60" style="min-width:8rem"></td>
+     <td><input class="inp" data-hrg="1" name="ini" type="number" step="0.1" min="0" inputmode="decimal" value="${ini==null?'':ini}" oninput="hrCalc(this)" style="min-width:6.5rem"></td>
+     <td><input class="inp" data-hrg="1" name="fin" type="number" step="0.1" min="0" inputmode="decimal" value="${r&&r.final!=null?r.final:''}" oninput="hrCalc(this)" style="min-width:6.5rem" placeholder="${u}"></td>
+     <td class="num"><b class="hr-tot">${r?hrFmt(r.total):'—'}</b> <span class="text-xs text-slate-400">${lbl}</span></td>
+     <td><input class="inp" data-hrg="1" name="obs" value="${esc(r?r.obs:'')}" maxlength="200" placeholder="Observaciones" style="min-width:10rem"></td></tr>`}).join('');
+  const tbl=rows.length?`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Equipo</th><th>Ubicación</th><th>Lectura inicial</th><th>Lectura final</th><th>Total</th><th>Observaciones</th></tr></thead><tbody id="hr-grid">${body}</tbody></table></div>
+   <p id="hr-err" class="text-xs text-red-400 hidden mt-2"></p>
+   <div class="flex justify-between items-center gap-2 flex-wrap mt-3"><p class="text-xs text-slate-400">La lectura inicial se toma de la última lectura final del equipo. Solo se guardan las filas con lectura final.</p><button type="button" onclick="hrSaveDia()" class="btn bg-amber-500 text-slate-950">💾 Guardar registros del día</button></div>`
+   :`<p class="text-sm text-slate-500">${L.length?'No hay equipos pendientes: todos tienen lectura de este día. ✅':'No hay equipos en control. Revisa la pestaña Maestro.'}</p>`;
+  return kpis+filt+`<div class="dcard" style="margin-top:.75rem">${tbl}</div>`;
+}
+function hrCalc(inp){
+  const tr=inp.closest('tr'),i=hrNum(tr.querySelector('[name=ini]').value),f=hrNum(tr.querySelector('[name=fin]').value),t=tr.querySelector('.hr-tot');
+  t.textContent=i!=null&&f!=null?hrFmt(Math.round((f-i)*10)/10):'—';t.style.color=i!=null&&f!=null&&f<i?'#f87171':'';
+}
+function hrSaveDia(){
+  const fecha=hrF.fecha,er=$('hr-err'),out=[],bad=[];
+  document.querySelectorAll('#hr-grid tr').forEach(tr=>{
+    const e=fleet.find(x=>x.id===tr.dataset.fid),v=n=>tr.querySelector('[name='+n+']').value;
+    if(!e||v('fin')==='')return;
+    const i=hrNum(v('ini')),f=hrNum(v('fin'));
+    if(f==null||f<0||(i!=null&&i<0)){bad.push(e.code+': lectura no válida');return}
+    if(i!=null&&f<i){bad.push(e.code+': la lectura final ('+f+') es menor a la inicial ('+i+')');return}
+    out.push(hrRecord(e,fecha,v('ini'),v('fin'),v('ubic'),v('obs')));
+  });
+  const show=m=>{er.textContent=m;er.classList.remove('hidden');er.scrollIntoView({block:'center'})};
+  if(bad.length)return show('Corrige antes de guardar → '+bad.join(' · '));
+  if(!out.length)return show('Escribe al menos una lectura final.');
+  Promise.all(out.map(hrPut)).then(()=>{hrSyncHours(out);toast('✅ '+out.length+' registro(s) guardado(s)')});
+}
+
+/* ---- Registros (BD_REGISTRO) ---- */
+function hrBdList(){
+  const q=nk(hrF.q);
+  return hrRegs.filter(r=>r.fecha>=hrF.d1&&r.fecha<=hrF.d2&&(!hrF.eq||r.fleetId===hrF.eq)&&(!hrF.fl||String((fleet.find(f=>f.id===r.fleetId)||{}).category||'').trim()===hrF.fl)
+    &&(!q||nk([r.code,r.ubicacion,r.obs,(fleet.find(f=>f.id===r.fleetId)||{}).model].join(' ')).includes(q)))
+    .sort((a,b)=>b.fecha.localeCompare(a.fecha)||String(a.code).localeCompare(String(b.code),'es',{numeric:true}));
+}
+function hrBdView(){
+  const L=hrBdList(),eqs=hrEqsFl(hrF.fl),sup=isSup();
+  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="flex justify-between items-center gap-2 flex-wrap" style="margin-bottom:.6rem"><p class="font-semibold text-sm">🔎 Filtros</p><div class="flex gap-2 flex-wrap"><button type="button" onclick="hrForm()" class="btn bg-amber-500 text-slate-950 !py-1">＋ Registrar horas</button><button type="button" onclick="hrExport()" class="btn bg-slate-700 !py-1">📊 Exportar a Excel</button></div></div>
+   <div class="hp-f2" style="grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))"><label class="hp-fl"><span>Desde</span><input class="inp" type="date" value="${hrF.d1}" onchange="hrSet('d1',this.value)"></label><label class="hp-fl"><span>Hasta</span><input class="inp" type="date" value="${hrF.d2}" onchange="hrSet('d2',this.value)"></label><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label><label class="hp-fl"><span>Equipo</span><select class="inp" onchange="hrSet('eq',this.value)"><option value="">Todos los equipos</option>${eqs.map(e=>`<option value="${esc(e.id)}" ${e.id===hrF.eq?'selected':''}>${esc(e.code)}</option>`).join('')}</select></label><label class="hp-fl"><span>Buscar</span><input class="inp" placeholder="Código, ubicación, obs." value="${esc(hrF.q)}" oninput="hrF.q=this.value;clearTimeout(window._hrq);window._hrq=setTimeout(()=>{hrF.lim=150;hrBdRes()},200)"></label></div></div>`;
+  return filt+`<div id="hr-res" class="mt-3">${hrBdTable(L,sup)}</div>`;
+}
+function hrBdRes(){const r=$('hr-res');if(r)r.innerHTML=hrBdTable(hrBdList(),isSup())}
+function hrBdTable(L,sup){
+  if(!L.length)return `<div class="dcard"><p class="text-sm text-slate-500">Sin registros con estos filtros.</p></div>`;
+  const hs=L.filter(r=>r.unidad!=='KM').reduce((t,r)=>t+(Number(r.total)||0),0),km=L.filter(r=>r.unidad==='KM').reduce((t,r)=>t+(Number(r.total)||0),0);
+  const rows=L.slice(0,hrF.lim).map(r=>{const e=fleet.find(f=>f.id===r.fleetId)||{},lbl=r.unidad==='KM'?'km':'h';
+    return `<tr><td class="nw">${fmtD(r.fecha)}</td><td class="nw">${esc(monL(hrMes(r.fecha)))}</td><td class="num">${hrSem(r.fecha)}</td><td class="nw"><b class="text-amber-400">${esc(r.code||e.code||'')}</b><span class="lsub">${esc(e.category||'')}</span></td><td>${esc(e.model||'')}</td><td class="num">${hrFmt(r.inicial)}</td><td class="num">${hrFmt(r.final)}</td><td class="num"><b>${hrFmt(r.total)}</b> <span class="text-xs text-slate-400">${lbl}</span></td><td>${esc(r.ubicacion||'')}</td><td class="text-xs">${esc(r.obs||'')}</td><td class="nw"><button type="button" class="lnk" onclick="hrForm('${r.id}')" title="Editar">✏️</button>${sup?` <button type="button" class="lnk" onclick="hrDel('${r.id}')" title="Eliminar">🗑</button>`:''}</td></tr>`}).join('');
+  return `<div class="dcard"><p class="text-xs text-slate-400 mb-2">${L.length} registro(s) · <b>${hrFmt(hs)}</b> h${km?` · <b>${hrFmt(km)}</b> km`:''}</p><div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Fecha</th><th>Mes</th><th>Sem.</th><th>Equipo</th><th>Modelo</th><th>Lect. inicial</th><th>Lect. final</th><th>Total</th><th>Ubicación</th><th>Observaciones</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${L.length>hrF.lim?`<div class="flex justify-center mt-3"><button type="button" class="btn bg-slate-700" onclick="hrF.lim+=150;hrBdRes()">Ver más (${L.length-hrF.lim} restantes)</button></div>`:''}</div>`;
+}
+function hrDel(id){const r=hrRegs.find(x=>x.id===id);if(!r||!isSup())return;ask('¿Eliminar el registro de '+r.code+' del '+fmtD(r.fecha)+'?',()=>hrDelDoc(id).then(()=>toast('Registro eliminado')))}
+function hrForm(id){
+  const old=id?hrRegs.find(x=>x.id===id):null;if(id&&!old)return;
+  const e0=old?fleet.find(f=>f.id===old.fleetId):null,fl0=e0?String(e0.category||'').trim():(hrF.fl||''),fecha=old?old.fecha:today();
+  show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${old?'Editar registro de horas':'Registrar horas'}</h3><p class="text-xs text-slate-400">F-MT-12-TM · un registro por equipo y día</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
+  <form onsubmit="hrFormSave(event,'${id||''}')" class="space-y-3 mt-3">
+   <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Fecha *<input class="inp mt-1 font-normal" type="date" name="fecha" required max="${today()}" value="${fecha}" onchange="hrFormIni()" ${old?'readonly':''}></label>
+    <label class="block text-xs text-slate-400 font-semibold">Flota<select class="inp mt-1 font-normal" name="fl" onchange="hrFormFl(this.value)" ${old?'disabled':''}><option value="">Seleccionar flota…</option>${hrFlotas().map(f=>`<option value="${esc(f)}" ${f===fl0?'selected':''}>${esc(f)}</option>`).join('')}</select></label></div>
+   <label class="block text-xs text-slate-400 font-semibold">Equipo *<select class="inp mt-1 font-normal" name="fid" required onchange="hrFormIni()" ${old?'disabled':''}></select></label>
+   <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Lectura inicial<input class="inp mt-1 font-normal" type="number" step="0.1" min="0" name="ini" value="${old&&old.inicial!=null?old.inicial:''}" oninput="hrFormCalc()"></label>
+    <label class="block text-xs text-slate-400 font-semibold">Lectura final *<input class="inp mt-1 font-normal" type="number" step="0.1" min="0" name="fin" required value="${old&&old.final!=null?old.final:''}" oninput="hrFormCalc()"></label></div>
+   <p class="text-sm">Total: <b id="hrf-tot">—</b></p>
+   <label class="block text-xs text-slate-400 font-semibold">Ubicación<input class="inp mt-1 font-normal" name="ubic" maxlength="60" value="${esc(old?old.ubicacion:'')}"></label>
+   <label class="block text-xs text-slate-400 font-semibold">Observaciones<textarea class="inp mt-1 font-normal" name="obs" rows="2" maxlength="300">${esc(old?old.obs:'')}</textarea></label>
+   <p id="hrf-err" class="text-xs text-red-400 hidden"></p>
+   <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="hide()" class="btn bg-slate-700">Cancelar</button><button type="submit" class="btn bg-amber-500 text-slate-950">💾 Guardar</button></div></form>`,'32rem');
+  hrFormFl(fl0,old?old.fleetId:'',!!old);hrFormCalc();
+}
+function hrFormFl(fl,sel,keep){
+  const s=document.querySelector('#modal [name=fid]');if(!s)return;
+  const L=hrEqsFl(fl);if(sel&&!L.some(e=>e.id===sel)){const x=fleet.find(f=>f.id===sel);if(x)L.unshift(x)}
+  s.innerHTML=`<option value="">${fl?'Seleccionar equipo…':'Primero elige la flota'}</option>`+L.map(e=>`<option value="${esc(e.id)}" ${e.id===sel?'selected':''}>${esc(e.code)} · ${esc(((e.brand||'')+' '+(e.model||'')).trim())}</option>`).join('');
+  if(!keep)hrFormIni();
+}
+function hrFormIni(){ // al elegir equipo o fecha: lectura inicial y ubicación por defecto
+  const m=$('modal'),fid=m.querySelector('[name=fid]').value,fecha=m.querySelector('[name=fecha]').value,e=fleet.find(f=>f.id===fid);
+  if(!e||!fecha)return;
+  const ex=hrReg(fid,fecha),ini=ex?ex.inicial:hrIni(e,fecha);
+  m.querySelector('[name=ini]').value=ini==null?'':ini;
+  const u=m.querySelector('[name=ubic]');if(!u.value)u.value=e.location||'';
+  const f=m.querySelector('[name=fin]');if(ex&&f.value==='')f.value=ex.final==null?'':ex.final;
+  hrFormCalc();
+}
+function hrFormCalc(){
+  const m=$('modal'),i=hrNum(m.querySelector('[name=ini]').value),f=hrNum(m.querySelector('[name=fin]').value),t=$('hrf-tot');if(!t)return;
+  const e=fleet.find(x=>x.id===m.querySelector('[name=fid]').value),u=e&&hrUni(e)==='KM'?'km':'h';
+  t.textContent=i!=null&&f!=null?hrFmt(Math.round((f-i)*10)/10)+' '+u:'—';t.style.color=i!=null&&f!=null&&f<i?'#f87171':'';
+}
+function hrFormSave(ev,id){
+  ev.preventDefault();const F=ev.target,f=Object.fromEntries(new FormData(F)),er=$('hrf-err'),old=id?hrRegs.find(x=>x.id===id):null;
+  const fid=old?old.fleetId:f.fid,e=fleet.find(x=>x.id===fid),fecha=old?old.fecha:f.fecha;
+  const bad=m=>{er.textContent=m;er.classList.remove('hidden')};
+  if(!e)return bad('Elige el equipo.');
+  const i=hrNum(f.ini),fin=hrNum(f.fin);
+  if(fin==null||fin<0)return bad('Escribe una lectura final válida.');
+  if(i!=null&&fin<i)return bad('La lectura final ('+fin+') es menor a la inicial ('+i+').');
+  const rec=hrRecord(e,fecha,f.ini,f.fin,f.ubic,f.obs),go=()=>hrPut(rec).then(()=>{hrSyncHours([rec]);hide();toast('✅ Registro guardado')});
+  if(!old&&hrReg(e.id,fecha))ask('Ya existe un registro de '+e.code+' del '+fmtD(fecha)+'. ¿Reemplazarlo?',go,'Reemplazar','bg-amber-500 text-slate-950');else go();
+}
+function hrExport(){
+  const L=hrBdList().slice().reverse(),rows=[['Fecha','Mes','Semana del mes','Código equipo','Equipo','Modelo','Lectura inicial','Lectura final','Total','Unidad','Ubicación','Observaciones']];
+  L.forEach(r=>{const e=fleet.find(f=>f.id===r.fleetId)||{};rows.push([r.fecha,hrMes(r.fecha)+'-01',hrSem(r.fecha),r.code||e.code||'',e.category||'',e.model||'',r.inicial==null?'':r.inicial,r.final==null?'':r.final,r.total,r.unidad==='KM'?'KM':'HRS',r.ubicacion||'',r.obs||''])});
+  fileOut(new Blob([toCsv(rows)],{type:'text/csv;charset=utf-8'}),'control_horas_'+today()+'.csv','📊 Archivo listo (abre con Excel)');
+}
+
+/* ---- Resumen mensual por equipo y semana ---- */
+function hrResView(){
+  const mes=hrF.mes,regs=hrRegs.filter(r=>hrMes(r.fecha)===mes);
+  const L=hrEqsFl(hrF.fl).map(e=>{
+    const rs=regs.filter(r=>r.fleetId===e.id),sem=[0,0,0,0,0];rs.forEach(r=>{sem[hrSem(r.fecha)-1]+=Number(r.total)||0});
+    const tot=sem.reduce((a,b)=>a+b,0),dias=rs.length,prog=hrHDia(e)*dias;
+    return {e,sem,tot:Math.round(tot*10)/10,dias,prog,uso:prog?Math.round(tot/prog*1000)/10:null,u:hrUni(e)};
+  }).filter(x=>x.dias).sort((a,b)=>b.tot-a.tot);
+  const hs=L.filter(x=>x.u!=='KM').reduce((t,x)=>t+x.tot,0),km=L.filter(x=>x.u==='KM').reduce((t,x)=>t+x.tot,0);
+  const usoL=L.filter(x=>x.uso!=null),usoP=usoL.length?Math.round(usoL.reduce((t,x)=>t+x.uso,0)/usoL.length*10)/10:null;
+  const cu=v=>v==null?'#94a3b8':v>=80?'#34d399':v>=50?'#fbbf24':'#f87171';
+  const kpis=`<div class="kgrid" style="margin-top:.75rem">${kpi('Horas trabajadas',hrFmt(hs),'equipos en HRS · '+monL(mes),'#60a5fa','⏱️')}${km?kpi('Kilómetros',hrFmt(km),'equipos en KM','#a78bfa','🛣️'):''}${kpi('Equipos con registro',L.length,'de '+hrEqsFl(hrF.fl).length+' en control','#22c55e','✅')}${kpi('Utilización promedio',usoP==null?'—':usoP+' %','horas reales / programadas por día','#f59e0b','📈')}</div>`;
+  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:34rem"><label class="hp-fl"><span>Mes</span><input class="inp" type="month" value="${mes}" max="${today().slice(0,7)}" onchange="hrSet('mes',this.value||today().slice(0,7))"></label><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label></div></div>`;
+  if(!L.length)return kpis+filt+`<div class="dcard" style="margin-top:.75rem"><p class="text-sm text-slate-500">Sin registros en ${esc(monL(mes))}.</p></div>`;
+  const tbl=`<div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Equipo</th><th>Unid.</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>Total</th><th>Días</th><th>Programadas</th><th>Utilización</th></tr></thead><tbody>${L.map(x=>`<tr><td class="nw"><b class="text-amber-400">${esc(x.e.code)}</b><span class="lsub">${esc(x.e.category||'')} · ${esc(x.e.model||'')}</span></td><td>${x.u}</td>${x.sem.map(v=>`<td class="num">${v?hrFmt(Math.round(v*10)/10):'·'}</td>`).join('')}<td class="num"><b>${hrFmt(x.tot)}</b></td><td class="num">${x.dias}</td><td class="num">${hrFmt(x.prog)}</td><td class="num"><b style="color:${cu(x.uso)}">${x.uso==null?'—':x.uso+' %'}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const top=L.filter(x=>x.u!=='KM').slice(0,10).map(x=>({l:x.e.code,v:x.tot}));
+  return kpis+filt+`<div class="dgrid2" style="margin-top:.75rem"><div class="dcard"><p class="font-semibold mb-2">Horas por equipo</p><p class="text-xs text-slate-400 mb-2">S1 = días 1-7 · S2 = 8-14 · S3 = 15-21 · S4 = 22-28 · S5 = 29 en adelante. Utilización = total / (H. programadas por día × días registrados).</p>${tbl}</div>
+   <div class="dcard"><p class="font-semibold mb-2">Top equipos por horas</p>${top.length?hbars(top,'#60a5fa',' h'):'<p class="text-sm text-slate-500">Sin equipos en HRS.</p>'}</div></div>`;
+}
+
+/* ---- Maestro: equipos de Mantify con sus ajustes de control de horas ---- */
+function hrMaeView(){
+  const sup=isSup(),q=nk(hrF.q),L=fleet.filter(e=>(!hrF.fl||String(e.category||'').trim()===hrF.fl)&&(!q||nk([e.code,e.category,e.brand,e.model,e.location].join(' ')).includes(q))).sort(hrByCode);
+  const on=fleet.filter(hrOn).length;
+  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:34rem"><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label><label class="hp-fl"><span>Buscar</span><input class="inp" placeholder="Código, marca, modelo…" value="${esc(hrF.q)}" oninput="hrF.q=this.value;clearTimeout(window._hrq);window._hrq=setTimeout(renderHr,250)"></label></div><p class="text-xs text-slate-400 mt-2">El maestro son los equipos de Mantify (Equipos). Aquí solo defines si cada equipo entra al control de horas, su unidad (HRS o KM) y las horas programadas por día.${sup?'':' Solo el supervisor o el planner pueden modificarlos.'}</p></div>`;
+  const dis=sup?'':'disabled';
+  const rows=L.map(e=>{const c=hrCfgOf(e.id),u=hrUni(e);
+    return `<tr><td class="nw"><b class="text-amber-400">${esc(e.code)}</b><span class="lsub">${esc(e.category||'')}</span></td><td>${esc(e.brand||'')}</td><td>${esc(e.model||'')}</td><td>${esc(e.location||e.project||'')}</td>
+     <td><select class="inp" ${dis} onchange="hrCfgSet('${esc(e.id)}','unidad',this.value)"><option ${u==='HRS'?'selected':''}>HRS</option><option ${u==='KM'?'selected':''}>KM</option></select></td>
+     <td><input class="inp" type="number" min="0" step="0.5" ${dis} value="${hrHDia(e)}" onchange="hrCfgSet('${esc(e.id)}','hdia',this.value)" style="min-width:5rem"></td>
+     <td class="num">${hrFmt(e.hours)}</td>
+     <td style="text-align:center"><input type="checkbox" ${dis} ${hrOn(e)?'checked':''} onchange="hrCfgSet('${esc(e.id)}','activo',this.checked)" style="width:18px;height:18px" aria-label="En control de horas"></td></tr>`}).join('');
+  return filt+`<div class="dcard" style="margin-top:.75rem"><p class="text-xs text-slate-400 mb-2">${on} de ${fleet.length} equipos en control de horas</p><div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Equipo</th><th>Marca</th><th>Modelo</th><th>Proyecto / ubicación</th><th>Unidad</th><th>H. prog. por día</th><th>Lectura actual</th><th>En control</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="text-sm text-slate-500">Sin equipos.</td></tr>'}</tbody></table></div></div>`;
+}
+function hrCfgSet(fid,k,v){
+  if(!isSup())return;
+  const c={...hrCfgOf(fid),id:fid,fleetId:fid};
+  if(k==='hdia')c.hdia=Math.max(0,Number(v)||0);else if(k==='activo')c.activo=!!v;else c.unidad=v==='KM'?'KM':'HRS';
+  hrPutCfg(c);
+}

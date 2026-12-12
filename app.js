@@ -57,7 +57,8 @@ const SAFE_ID=/^[\w.\-|]*$/,safeDoc=o=>!!o&&['id','fleetId','backlogId','grLogId
 function listen(col,assign){
   if(db){
     unsubs.push(db.collection(col).onSnapshot(s=>{assign(s.docs.map(d=>d.data()).filter(safeDoc));setSync(true,'Sincronizado en la nube');render();loadedCols.add(col);if(col==='backlogs'||col==='preventive'||col==='stops')numSweepSoon()},
-      e=>{console.error(e);if(/^hp_/.test(col)&&e.code==='permission-denied'){hpRulesErr=true;if(typeof renderHp==='function'&&cur==='hp')renderHp();return} // las hojas de parada no deben marcar toda la app en error
+      e=>{console.error(e);if(/^hp_/.test(col)&&e.code==='permission-denied'){hpRulesErr=true;if(typeof renderHp==='function'&&cur==='hp')renderHp();return}
+      if(/^hr_/.test(col)&&e.code==='permission-denied'){hrRulesErr=true;if(cur==='hr')renderHr();return} // las hojas de parada no deben marcar toda la app en error
       const m={'permission-denied':'reglas de Firestore sin publicar o incorrectas','not-found':'la base de datos Firestore no está creada','failed-precondition':'la base de datos no está lista o falta crearla','unavailable':'sin conexión o bloqueada por la red','unauthenticated':'las reglas piden inicio de sesión'};setSync(false,'Error ('+(e.code||'desconocido')+'): '+(m[e.code]||'revisa Firebase'))}));
   }else{assign(lsGet(col).filter(safeDoc));setSync(false,'Modo local (sin sincronizar). Configura Firebase')}
 }
@@ -132,11 +133,11 @@ function del(col,id){
 function tab(t){
   if($('t-'+t).style.display==='none')t=isRep()?'ped':'dash';
   cur=t;
-  for(const k of['dash','back','hp','pm','plan','ped','gr','tr','est','rep','fleet','sup','adm']){
+  for(const k of['dash','back','hp','pm','plan','ped','gr','tr','hr','est','rep','fleet','sup','adm']){
     $('v-'+k).classList.toggle('hidden',k!==t);
     $('t-'+k).className='btn navb '+(k===t?'bg-amber-500 text-slate-950':'text-slate-300 hover:bg-slate-700');
   }
-  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','gr','tr','est','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
+  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','gr','tr','hr','est','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
   try{$('t-'+t).scrollIntoView({block:'nearest',inline:'center'})}catch(_){}
   eqnTab(t);navEdge();try{window.scrollTo(0,0)}catch(_){}
   render();
@@ -146,7 +147,7 @@ function navEdge(){const n=$('nav');n.classList.toggle('more-r',n.scrollLeft+n.c
 $('nav').addEventListener('scroll',navEdge,{passive:true});addEventListener('resize',navEdge);
 function renderDash(){if(isAdmin())renderDashAdm();else if(isSup())renderDashSup();else renderDashTec()}
 function render(){ renderSide();hpRenderAll();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
-  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='ped')renderPed();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else renderFleet(); supBadge() }
+  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='hr')renderHr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='ped')renderPed();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else renderFleet(); supBadge() }
 function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
   $('t-sup').innerHTML='<span class="ic">🛡️'+(n?`<span class="bdg" style="border-width:1px;background:#7e22ce;color:#fff;border-color:#7e22ce;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Supervisor</span>'}
 const eqOf=id=>fleet.find(f=>f.id===id)||{code:'N/A',brand:'Equipo',model:'eliminado',serialNumber:'N/A'};
@@ -1552,6 +1553,7 @@ function applyRole(){
   $('t-pm').style.display=permVe('pm')?'':'none';
   $('t-gr').style.display=permVe('gr')?'':'none';
   $('t-tr').style.display=permVe('tr')?'':'none';
+  $('t-hr').style.display=permVe('hr')?'':'none';
   $('t-est').style.display=permVe('est')?'':'none';
   $('bt-fleet').style.display=isAdmin()?'':'none';
   if($('bt-fimp'))$('bt-fimp').style.display=isAdmin()?'':'none';
@@ -1563,7 +1565,7 @@ function applyRole(){
 }
 function startApp(){
   hideLogin();applyRole();if(me.uid!=='local')toast('👋 Bienvenido(a), '+String(me.name).split(' ')[0]);
-  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>{pedLibres=d.filter(x=>x.libre);bkRaw=d.filter(x=>!x.libre).map(bkNorm);backlogs=bkRaw.map(bkGate)});listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>{sps=d;backlogs=bkRaw.map(bkGate)});listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);
+  listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>{pedLibres=d.filter(x=>x.libre);bkRaw=d.filter(x=>!x.libre).map(bkNorm);backlogs=bkRaw.map(bkGate)});listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>{sps=d;backlogs=bkRaw.map(bkGate)});listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);listen('hr_registros',d=>hrRegs=d);listen('hr_equipos',d=>hrCfg=d);
   if(db)unsubs.push(db.collection('users').doc(me.uid).onSnapshot(d=>{if(!d.exists||d.data().active===false){nextLoginMsg='Tu acceso fue desactivado.';logout(true);return}
     const p=d.data();me.name=p.name||me.name;me.position=p.position||'';me.signature=p.signature||'';applyRole()},e=>console.error(e)));
   let lastPend=0;staffListen();permListen();
