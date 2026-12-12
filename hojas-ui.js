@@ -150,7 +150,7 @@ function hpRelevosView(){
 function hpDashCard(){ // tarjeta del Inicio
   if(!me||!loadedCols.has('hp_hojas'))return '';const T=hpTodo().filter(x=>!['borrador'].includes(x.k));if(!T.length)return '';
   const act=T.filter(x=>x.k!=='ejec');
-  return `<div class="dcard" style="border-color:rgba(245,158,11,.55)"><div class="flex justify-between items-center gap-2"><div><p class="font-semibold">🛑 Hojas de parada (${T.length})</p><p class="text-xs text-slate-400">${act.length?act.length+' requieren tu acción':'Tienes hojas en ejecución'}</p></div><button onclick="hpGo('mi')" class="btn bg-slate-700 !py-1">Mi bandeja</button></div>
+  return `<div class="dcard" style="border-color:rgba(245,158,11,.55)"><div class="flex justify-between items-center gap-2"><div><p class="font-semibold">🛑 Hojas de parada (${T.length})</p><p class="text-xs text-slate-400">${act.length?act.length+' requieren tu acción':'Tienes hojas en ejecución'}</p></div></div>
    ${T.slice(0,4).map(x=>`<div class="flex justify-between items-center gap-2 text-sm border-t border-slate-700 mt-2" style="padding-top:.6rem"><div class="min-w-0"><b class="mono">${esc(x.h.num)}</b> · <b class="text-amber-400">${esc(x.h.equipoCod||hpEq(x.h).code)}</b><p class="text-xs text-slate-400">${esc(x.t)}</p></div>${hpBt('Abrir',`hpOpen('${x.h.id}')`,'bg-amber-500 text-slate-950')}</div>`).join('')}</div>`;
 }
 
