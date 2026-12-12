@@ -52,9 +52,10 @@ function hpPdfBody(K,h,D,logo){
   const xr=M+CW*.76,wr=CW*.24;doc.setDrawColor(110,120,135);doc.setLineWidth(.2);
   [[HP.cod,1,8],['VIGENTE DESDE: '+HP.vig,0,6.6],['Versión: '+HP.ver,0,6.6]].forEach(([tx,b,fz],i)=>{const yy=y0+i*hh/3;doc.rect(xr,yy,wr,hh/3);doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(fz);doc.setTextColor(...PDFC.tx);doc.text(tx,xr+wr/2,yy+hh/6+1,{align:'center'})});
   K.gap(2);
-  K.row([lab('FLOTA:',.1),val(h.flota||e.category||'',.3,'center'),nb(.3),{v:'N° PARADA',w:.14,lab:true,fc:[200,0,0],al:'center'},{v:h.num,w:.16,al:'center',b:true,fc:[200,0,0],sz:8.5}],6);
-  K.row([lab('CÓDIGO:',.1),{...val(h.equipoCod||e.code,.3,'center'),b:true},nb(.1),lab('INDICAR PROVEEDOR:',.2),val(h.proveedor||'',.3,'center')],6);
-  K.row([lab('RESPONSABLE:',.15),lab('EMPRESA',.12),chk(h.resp!=='PROVEEDOR',.05),lab('PROVEEDOR',.12),chk(h.resp==='PROVEEDOR',.05),nb(.06),lab('TURNO:',.1),lab('DIA',.08),chk(h.turnoAp!=='NOCHE',.05),lab('NOCHE',.08),chk(h.turnoAp==='NOCHE',.05),nb(.09)],6);
+  // Dos bloques alineados: izquierda (equipo / responsable) y derecha (parada / proveedor / turno); cada fila suma 1
+  K.row([lab('FLOTA:',.1),val(h.flota||e.category||'',.39,'center'),nb(.02),{v:'N° PARADA',w:.2,lab:true,fc:[200,0,0],al:'center'},{v:h.num,w:.29,al:'center',b:true,fc:[200,0,0],sz:8.5}],6);
+  K.row([lab('CÓDIGO:',.1),{...val(h.equipoCod||e.code,.39,'center'),b:true},nb(.02),lab('INDICAR PROVEEDOR:',.2),val(h.proveedor||'',.29,'center')],6);
+  K.row([lab('RESPONSABLE:',.15),lab('EMPRESA',.12),chk(h.resp!=='PROVEEDOR',.05),lab('PROVEEDOR',.12),chk(h.resp==='PROVEEDOR',.05),nb(.02),lab('TURNO:',.2),lab('DIA',.09),chk(h.turnoAp!=='NOCHE',.05),lab('NOCHE',.1),chk(h.turnoAp==='NOCHE',.05)],6);
   K.gap(1.5);bar('DATOS DE PARADA');
   K.row([lab('FECHA',.12),val(fmtD(h.fecha),.2,'center'),nb(.04),lab('HORA',.1),val(h.hora||'',.16,'center'),nb(.04),lab('HORÓMETRO',.14),val(h.horom!==''&&h.horom!=null?fmtH(h.horom):'',.2,'center')],6.4);
   K.gap(1.5);bar('MOTIVO DE PARADA');
