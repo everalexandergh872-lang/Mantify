@@ -244,15 +244,16 @@ function pedLibForm(id){
   const old=id?pedLibres.find(x=>x.id===id):null;if(id&&!old)return;
   const b=old||{},p=b.ped||{};
   if(old&&pedStage(p)!=='BORRADOR'){note('Solo se puede editar mientras está en borrador.');return}
-  const eqs=[...fleet].sort((a,c)=>String(a.code).localeCompare(String(c.code))),proj=[...new Set(pedList().map(x=>x.proyecto).filter(Boolean))];
-  show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${old?'Editar requerimiento libre':'Nuevo requerimiento libre'}</h3><p class="text-xs text-slate-400">${esc(P03.cod)} · no necesita backlog ni equipo</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
+  const flotas=[...new Set(fleet.map(f=>String(f.category||'').trim()).filter(Boolean))].sort((a,c)=>a.localeCompare(c)),fl0=b.fleetId?String((eqOf(b.fleetId)||{}).category||'').trim():'',proj=[...new Set(pedList().map(x=>x.proyecto).filter(Boolean))];
+  show(`<div class="flex justify-between items-start"><div><h3 class="font-bold text-lg">${old?'Editar requerimiento libre':'Nuevo requerimiento libre'}</h3><p class="text-xs text-slate-400">${esc(P03.cod)} · no necesita backlog</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <form onsubmit="pedLibSave(event,'${id||''}')" class="space-y-4 mt-3">
    ${fsec(1,'Datos del requerimiento',`<div class="g2">${field('proyecto','Proyecto',b.proyecto||'','list="dl-plproy" autocomplete="off"')}${field('date','Fecha de requerimiento *',p.date||today(),`required max="${today()}"`,'date')}</div>
      <datalist id="dl-plproy">${proj.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
      <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Requerido por *<input class="inp mt-1 font-normal" name="detectedBy" required maxlength="80" list="dl-solic" autocomplete="off" value="${esc(b.detectedBy||me.name)}" oninput="clearTimeout(window._bks);window._bks=setTimeout(()=>bkSigName(this.value),350)"></label>${stList('dl-solic',techList().map(u=>u.name))}
       <label class="block text-xs text-slate-400 font-semibold">Área solicitante<select class="inp mt-1 font-normal" name="area">${['','MANTENIMIENTO','OPERACIONES','LOGÍSTICA','SEGURIDAD'].map(o=>`<option ${o===(p.area||'MANTENIMIENTO')?'selected':''}>${o}</option>`).join('')}</select></label></div>
-     <div class="g2">${field('uso','Uso específico',b.uso||'','placeholder="Para qué se requiere (ej. mantenimiento de campamento)"')}${field('cc','Centro de costos',b.cc||'','placeholder="Equipo, área o proyecto"')}</div>
-     <label class="block text-xs text-slate-400 font-semibold">Equipo (opcional)<select class="inp mt-1 font-normal" name="fleetId" onchange="pedLibEq(this)"><option value="">Sin equipo</option>${eqs.map(f=>`<option value="${esc(f.id)}" ${f.id===b.fleetId?'selected':''}>${esc(f.code)} · ${esc(f.brand||'')} ${esc(f.model||'')}</option>`).join('')}</select></label>`)}
+     <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Flota<select class="inp mt-1 font-normal" name="flota" onchange="pedLibFlota(this.value)"><option value="">Seleccionar flota…</option>${flotas.map(c=>`<option value="${esc(c)}" ${c===fl0?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+      <label class="block text-xs text-slate-400 font-semibold">Equipo<select class="inp mt-1 font-normal" name="fleetId"></select></label></div>
+     ${field('cc','Centro de costos',b.cc||'','placeholder="Escribe el centro de costos" autocomplete="off"')}`)}
    ${fsec(2,'Pedido de materiales / repuestos · SGIF-FOR-MTTO-03',`<div id="rw-plparts"></div>
      <datalist id="dl-um">${['PZA','UND','GLN','LT','KG','M','JGO','CJA','PAR','SERV'].map(x=>`<option value="${x}">`).join('')}</datalist>
      <label class="block text-xs text-slate-400 font-semibold" style="margin-top:.6rem">Prioridad del pedido<select class="inp mt-1 font-normal" name="prio">${PED_PRIO.map((o,i)=>`<option value="${i}" ${String(i)===String(p.prio??0)?'selected':''}>${o[0]}</option>`).join('')}</select></label>
@@ -261,11 +262,14 @@ function pedLibForm(id){
    ${fsec(3,'Firma del solicitante',`${sigBox('Firma del solicitante')}<p class="text-[11px] text-slate-500">La firma se carga sola según el nombre escrito en «Requerido por». El V°B° lo da el Jefe / Supervisor de Mantenimiento.</p>`)}
    <p id="pl-err" class="text-xs text-red-400 hidden"></p>
    <div class="flex justify-end gap-2 pt-3 border-t border-slate-700 flex-wrap" style="position:sticky;bottom:-1rem;background:#1e293b;padding-bottom:1rem;margin-top:.75rem;z-index:5"><button type="button" onclick="hide()" class="btn bg-slate-700">Cancelar</button><button type="submit" value="save" class="btn bg-slate-600 text-white">💾 Guardar borrador</button><button type="submit" value="send" class="btn bg-amber-500 text-slate-950">📨 Guardar y enviar al supervisor</button></div></form>`,'48rem');
+  pedLibFlota(fl0,b.fleetId);
   rwInit('plparts',pedItemsOf(b),[{k:'m',ph:'Descripción',f:2.4},{k:'np',ph:'N° de parte',f:1.1},{k:'mc',ph:'Marca',f:1},{k:'u',ph:'U/M',f:.7,list:'dl-um'},{k:'c',ph:'Cant.',f:.7,t:1},{k:'o',ph:'Observaciones',f:1.5},{k:'f',ph:'Foto',photo:1}],2);RW.plparts.card=true;RW.plparts.max=20;
   const s0=b.elab&&b.elab.sig&&nk(b.elab.name)===nk(b.detectedBy)?b.elab.sig:'';if(s0)sigInit(s0);else bkSigName(b.detectedBy||me.name);
 }
-// al elegir un equipo se sugiere el centro de costos (si estaba vacío)
-function pedLibEq(sel){const e=sel.value?eqOf(sel.value):null,c=document.querySelector('#modal input[name=cc]');if(e&&c&&!c.value)c.value=e.code||''}
+// al elegir la flota se listan solo los equipos de esa flota
+function pedLibFlota(fl,sel){const el=document.querySelector('#modal select[name=fleetId]');if(!el)return;
+  const L=fl?[...fleet].filter(f=>String(f.category||'').trim()===fl).sort((a,c)=>String(a.code).localeCompare(String(c.code))):[];
+  el.innerHTML=`<option value="">${fl?'Seleccionar equipo…':'Primero elige la flota'}</option>`+L.map(f=>`<option value="${esc(f.id)}" ${f.id===sel?'selected':''}>${esc(f.code)} · ${esc(f.brand||'')} ${esc(f.model||'')}</option>`).join('');el.disabled=!fl}
 async function pedLibSave(ev,id){
   ev.preventDefault();const F=ev.target,f=Object.fromEntries(new FormData(F)),er=$('pl-err'),old=(id&&pedLibres.find(x=>x.id===id))||{},send=!!(ev.submitter&&ev.submitter.value==='send');
   const bad=m=>{er.textContent=m;er.classList.remove('hidden');er.scrollIntoView({block:'center'})};
@@ -274,7 +278,7 @@ async function pedLibSave(ev,id){
   const name=(f.detectedBy||'').trim();if(!name)return bad('Indica quién requiere el pedido.');
   if(!sig.drawn)return bad('Falta la firma del solicitante: escribe su nombre (si tiene firma registrada se carga sola) o firma en el recuadro.');
   const date=f.date||today(),n={...old,id:id||'REQL-'+Date.now().toString().slice(-8),libre:true,num:'REQ. LIBRE',status:old.status||'REGISTRADO',criticality:'P2',workType:BK_TYPE[0],component:'Requerimiento libre',system:'',description:'Requerimiento libre (SGIF-FOR-MTTO-03)',
-    fleetId:f.fleetId||'',proyecto:(f.proyecto||'').trim(),uso:(f.uso||'').trim(),cc:(f.cc||'').trim(),detectedBy:name,observationDate:date,
+    fleetId:f.fleetId||'',proyecto:(f.proyecto||'').trim(),uso:old.uso||'',cc:(f.cc||'').trim(),detectedBy:name,observationDate:date,
     elab:{name,date,sig:sigData()},parts:[],reqs:old.reqs||[],
     ped:{...(old.ped||{}),st:(old.ped||{}).st||'BORRADOR',date,area:f.area||'',prio:Number(f.prio)||0,obs:(f.obs||'').trim(),items}};
   n.log=bkLog(old,id?'Requerimiento libre editado':'Requerimiento libre creado por '+(me?me.name:''));
