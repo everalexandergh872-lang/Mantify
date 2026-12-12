@@ -4,7 +4,7 @@
    Destinatarios · Formulario de apertura · Detalle por etapas · Firmas · Actividades · Evidencias · Relevo.
    Se carga ANTES de app.js: aquí solo hay declaraciones.
    ===================================================================== */
-let hpF={v:'panel',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''},hpDetId=null,hpTab='res',hpLim=40,hpEv=null,hpBusy=false,hpPend={};
+let hpF={v:'panel',fl:'',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''},hpDetId=null,hpTab='res',hpLim=40,hpEv=null,hpBusy=false,hpPend={};
 const hpTabs=[['res','📋 Resumen'],['prog','🗓️ Asignación'],['eje','🛠️ Ejecución'],['rel','🔄 Relevos'],['cie','✅ Cierre y PDF'],['his','🕘 Historial']];
 // Apartados según la etapa de la hoja y el perfil: cada quien ve solo lo que le sirve (los demás datos siguen en el Resumen)
 function hpTabsFor(h){
@@ -46,12 +46,13 @@ function hpFiltered(){
     if(hpF.sup&&h.supUid!==hpF.sup)return false;if(hpF.tec&&(h.tecs||[]).every(t=>t.uid!==hpF.tec))return false;
     if(hpF.d1&&(h.fecha||'')<hpF.d1)return false;if(hpF.d2&&(h.fecha||'')>hpF.d2)return false;
     if(eq&&![e.category,e.brand,e.model,h.flota,(e.brand||'')+(e.model||''),h.equipoCod,e.code].some(v=>nk(v).includes(eq)))return false;
-    if(cod&&!nk(h.equipoCod||e.code).includes(cod))return false;
+    if(hpF.fl&&nk(e.category||h.flota)!==nk(hpF.fl))return false;
+    if(cod&&nk(h.equipoCod||e.code)!==cod)return false;
     return !q||[h.num,h.descripcion,h.area,h.componente,h.equipoCod,h.supName,hpTecs(h),h.proveedor].some(v=>nk(v).includes(q))})
    .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||String(b.num).localeCompare(String(a.num)));
 }
 function hpSet(k,v,keep){hpF[k]=v;hpLim=40;if(keep){clearTimeout(window._hpq);window._hpq=setTimeout(hpRenderRes,200)}else renderHp()}
-function hpClear(){hpF={...hpF,q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''};renderHp()}
+function hpClear(){hpF={...hpF,fl:'',q:'',eq:'',cod:'',sup:'',tec:'',turno:'',st:'',pr:'',d1:'',d2:''};renderHp()}
 
 function renderHp(){
   const el=$('v-hp');if(!el||!me)return;
@@ -65,7 +66,8 @@ function renderHp(){
   const v=hpF.v;
   el.innerHTML=bar+head+(v==='mi'?hpMiView():v==='bandeja'&&sup?hpBandejaView():v==='relevos'?hpRelevosView():v==='cfg'&&jefe?hpCfgView():hpPanelView());
 }
-const hpNF=()=>{const n=['q','eq','cod','sup','tec','turno','st','pr','d1','d2'].filter(k=>hpF[k]).length;return n?n+' activo'+(n>1?'s':''):''};
+function hpFlota(v){hpF.fl=v;hpF.cod='';hpLim=40;renderHp()}
+const hpNF=()=>{const n=['fl','q','eq','cod','sup','tec','turno','st','pr','d1','d2'].filter(k=>hpF[k]).length;return n?n+' activo'+(n>1?'s':''):''};
 function hpRenderRes(){const r=$('hp-res');if(r)r.innerHTML=hpResHtml();const f=$('hp-nf');if(f)f.textContent=hpNF()}
 
 /* ======================== Panel: indicadores, filtros y tabla ======================== */
@@ -76,16 +78,13 @@ function hpPanelView(){
   const k=(l,v,sub,col,ic,st)=>kpi(l,v,hpF.st===st?'✔ Filtro activo':sub,col,ic,`hpSet('st','${st}')`);
   const sups=techList().filter(u=>u.role==='supervisor'||u.role==='admin'),tecs=techList().filter(u=>u.role!=='admin');
   const chips=['PENDIENTE_ASIGNACION','PENDIENTE_PROGRAMACION','ASIGNADA','PENDIENTE_INICIO','EN_EJECUCION','EN_RELEVO','PENDIENTE_VERIFICACION','FINALIZADA'].map(s=>{const n=c(s),S=HP_ST[s];return `<button type="button" class="hp-chip${hpF.st===s?' on':''}${n?'':' zero'}" style="--hc:${S.c}" onclick="hpSet('st','${hpF.st===s?'':s}')" title="${esc(S.d)}">${S.i} ${esc(S.l)} <b>${n}</b></button>`}).join('');
+  const flotas=[...new Set(fleet.map(f=>String(f.category||'').trim()).filter(Boolean))].sort((a,c)=>a.localeCompare(c)),eqs=fleet.filter(f=>!hpF.fl||String(f.category||'').trim()===hpF.fl).sort((a,c)=>String(a.code).localeCompare(String(c.code)));
   const fl=(t,x)=>`<label class="hp-fl"><span>${t}</span>${x}</label>`;
   return `<div class="kgrid" style="margin-top:.75rem">${k('Total de hojas',all.length,all.filter(h=>h.status==='ANULADA').length+' anuladas · clic para ver todas','#e2e8f0','🛑','')}${k('Cerradas',cer,c('FINALIZADA')+' finalizadas por cerrar','#22c55e','✅','CERRADA')}${k('Pendientes',pend,'Abiertas, sin cerrar','#fb923c','⏳','PEND')}${k('Sin asignar',sin,'Libres, por asumir','#f59e0b','🙋','PENDIENTE_ASIGNACION')}</div>
   <div class="hp-chips"><span class="hp-chips-t">Detalle de pendientes</span>${chips}</div>
   <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="flex justify-between items-center gap-2 flex-wrap" style="margin-bottom:.6rem"><p class="font-semibold text-sm">🔎 Filtros <span id="hp-nf" class="hp-nf">${hpNF()}</span></p><button type="button" class="btn bg-slate-700 !py-1" onclick="hpClear()">✖ Limpiar filtros</button></div>
-   <div class="hp-fg">
-    <div class="hp-fgrp"><p class="hp-fgt">Búsqueda</p>${fl('Texto',`<input class="inp" placeholder="N°, descripción, área, componente…" value="${esc(hpF.q)}" oninput="hpSet('q',this.value,1)" aria-label="Buscar">`)}<div class="hp-f2">${fl('Estado',`<select class="inp" onchange="hpSet('st',this.value)" aria-label="Estado">${o('','Todos',hpF.st)}${o('PEND','Pendientes (abiertas)',hpF.st)}${HP_ST_K.map(s=>o(s,HP_ST[s].l,hpF.st)).join('')}</select>`)}${fl('Prioridad',`<select class="inp" onchange="hpSet('pr',this.value)" aria-label="Prioridad">${o('','Todas',hpF.pr)}${HP_PR.map(s=>o(s,s,hpF.pr)).join('')}</select>`)}</div></div>
-    <div class="hp-fgrp"><p class="hp-fgt">Fecha y turno</p><div class="hp-f2">${fl('Desde',`<input class="inp" type="date" value="${esc(hpF.d1)}" onchange="hpSet('d1',this.value)" aria-label="Fecha desde">`)}${fl('Hasta',`<input class="inp" type="date" value="${esc(hpF.d2)}" onchange="hpSet('d2',this.value)" aria-label="Fecha hasta">`)}</div>${fl('Turno',`<select class="inp" onchange="hpSet('turno',this.value)" aria-label="Turno">${o('','Todos',hpF.turno)}${o('DIA','Día',hpF.turno)}${o('NOCHE','Noche',hpF.turno)}</select>`)}</div>
-    <div class="hp-fgrp"><p class="hp-fgt">Equipo</p>${fl('Flota, marca o modelo',`<input class="inp" placeholder="Ej. Excavadora, Caterpillar" value="${esc(hpF.eq)}" oninput="hpSet('eq',this.value,1)" aria-label="Equipo">`)}${fl('Código de equipo',`<input class="inp" placeholder="Ej. EX-IF-02" value="${esc(hpF.cod)}" oninput="hpSet('cod',this.value,1)" aria-label="Código de equipo">`)}</div>
-    <div class="hp-fgrp"><p class="hp-fgt">Personal</p>${fl('Supervisor',`<select class="inp" onchange="hpSet('sup',this.value)" aria-label="Supervisor">${o('','Todos',hpF.sup)}${sups.map(u=>o(u.uid,u.name,hpF.sup)).join('')}</select>`)}${fl('Técnico',`<select class="inp" onchange="hpSet('tec',this.value)" aria-label="Técnico">${o('','Todos',hpF.tec)}${tecs.map(u=>o(u.uid,u.name,hpF.tec)).join('')}</select>`)}</div>
-   </div></div>
+   <div class="hp-f2" style="max-width:34rem">${fl('Flota',`<select class="inp" onchange="hpFlota(this.value)" aria-label="Flota">${o('','Todas las flotas',hpF.fl)}${flotas.map(f=>o(f,f,hpF.fl)).join('')}</select>`)}${fl('Equipo',`<select class="inp" onchange="hpSet('cod',this.value)" aria-label="Equipo">${o('','Todos los equipos',hpF.cod)}${eqs.map(e=>o(e.code,e.code+(e.brand||e.model?' · '+((e.brand||'')+' '+(e.model||'')).trim():''),hpF.cod)).join('')}</select>`)}</div>
+  </div>
   <div id="hp-res" class="mt-3">${hpResHtml()}</div>`;
 }
 function hpActsRow(h){ // botones de acción según permisos y estado
