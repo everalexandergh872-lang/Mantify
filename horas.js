@@ -12,7 +12,9 @@
    ===================================================================== */
 var hrRegs=[],hrCfg=[],hrRulesErr=false;
 let hrF={tab:'dia',fecha:'',fl:'',pend:false,d1:'',d2:'',eq:'',mes:'',q:'',lim:150,per:'mes'};
-const HR_TABS=[['dia','📅 Registro diario'],['pan','📈 Panel'],['bd','🗂️ Registros'],['res','📊 Resumen'],['mae','🚜 Maestro']];
+const HR_TABS=[['dia','📅','Registro diario','Diario'],['pan','📈','Panel','Panel'],['bd','🗂️','Registros','Registros'],['res','📊','Resumen','Resumen'],['mae','🚜','Maestro','Maestro']];
+// Los técnicos solo ven el registro diario
+const hrSoloDia=()=>!!me&&me.role==='tecnico';
 const HR_KM=/camioneta|minib|pickup/i;
 
 /* ---------- Maestro: equipos de Mantify + ajustes por equipo ---------- */
@@ -62,14 +64,15 @@ function hrSyncHours(list){
 const hrLastDate=fid=>hrRegs.filter(r=>r.fleetId===fid).reduce((m,r)=>r.fecha>m?r.fecha:m,'');
 
 /* ---------- Pantalla ---------- */
-function hrGo(t){hrF.tab=t;hrF.lim=150;renderHr()}
+function hrGo(t){if(hrSoloDia())t='dia';hrF.tab=t;hrF.lim=150;renderHr()}
 function hrSet(k,v){hrF[k]=v;if(k==='fl')hrF.eq='';hrF.lim=150;renderHr()}
 function renderHr(){
   const el=$('v-hr');if(!el||!me)return;
   if(!hrF.fecha)hrF.fecha=today();if(!hrF.mes)hrF.mes=today().slice(0,7);if(!hrF.d1)hrF.d1=hrMonthStart();if(!hrF.d2)hrF.d2=today();
   const a=document.activeElement;
   if(a&&el.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.dataset.hrg)return; // no pisar lo que se está escribiendo en la grilla del día
-  const bar=`<div class="subbar">${HR_TABS.map(([k,l])=>`<button type="button" onclick="hrGo('${k}')" class="btn ${hrF.tab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
+  if(hrSoloDia())hrF.tab='dia';
+  const bar=hrSoloDia()?'':`<div class="subbar hr-tabs" style="--n:${HR_TABS.length}">${HR_TABS.map(([k,ic,l,sh])=>`<button type="button" onclick="hrGo('${k}')" aria-label="${l}" class="btn ${hrF.tab===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1"><span class="hr-ti">${ic}</span><span class="hr-tl"><span class="hr-lg">${l}</span><span class="hr-sh">${sh}</span></span></button>`).join('')}</div>`;
   const head=`<div class="pghead"><div class="flex items-center gap-3"><span class="pgic">⏱️</span><div><h2 class="text-xl font-bold">Control de horas</h2><p class="text-xs text-slate-400">F-MT-12-TM · Horómetro / odómetro diario de los equipos de la flota</p></div></div></div>`;
   const warn=hrRulesErr?`<div class="fsec" style="border-color:#f59e0b88"><b class="text-amber-400">Falta publicar las reglas de Firestore del control de horas.</b><p class="text-xs text-slate-400 mt-1">El planner debe publicar <span class="mono">firestore.rules</span> (Firebase Console → Firestore → Reglas, o <span class="mono">firebase deploy --only firestore:rules</span>). Hasta entonces no se pueden guardar ni ver registros.</p></div>`:'';
   const v=hrF.tab;

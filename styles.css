@@ -798,3 +798,14 @@ html.light .hp-fgrp{background:#f8fafc;border-color:#d5dce6}html.light .hp-chip.
 html.light #v-hr table.hr-cards tr{background:#fff!important;border-color:#d5dce6}
 html.light #v-hr .hr-savebar{background:#ffffffe6;border-color:#d5dce6}
 html.light #v-hr table.hr-scroll td:first-child,html.light #v-hr table.hr-scroll th:first-child{background:#fff}
+
+/* Control de horas · pestañas */
+#v-hr .hr-tabs .btn{display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap}
+#v-hr .hr-ti{font-size:1.05rem;line-height:1}
+#v-hr .hr-sh{display:none}
+@media(max-width:639px){
+ #v-hr .hr-tabs{display:grid!important;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:.3rem;overflow:visible;margin:0 0 .4rem;padding:0}
+ #v-hr .hr-tabs .btn{flex-direction:column;justify-content:center;gap:.15rem;padding:.5rem .1rem!important;min-height:56px;border-radius:.7rem;white-space:normal}
+ #v-hr .hr-ti{font-size:1.45rem}
+ #v-hr .hr-lg{display:none}#v-hr .hr-sh{display:block;font-size:10.5px;font-weight:700;line-height:1.1;letter-spacing:-.01em}
+}
