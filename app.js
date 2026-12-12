@@ -95,7 +95,7 @@ const numOf=(k,s)=>{const m=new RegExp('^'+NUM[k]+'(\\d+)$').exec(String(s||''))
 const fmtNum=(k,n)=>NUM[k]+String(n).padStart(4,'0');
 const bkNo=b=>b?((b.num==='REQ. LIBRE'?'REQUERIMIENTO':b.num)||b.id):'',pmNo=p=>p?(p.hpNum||'PM-'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
 function numMax(k){let n=0;const f=v=>{n=Math.max(n,numOf(k,v))};
-  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else if(k==='pd')backlogs.forEach(b=>f(b.ped&&b.ped.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
+  if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else if(k==='pd'){backlogs.forEach(b=>f(b.ped&&b.ped.num));(typeof pedLibres!=='undefined'?pedLibres:[]).forEach(b=>f(b.ped&&b.ped.num))}else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
   return n}
 // Reserva `cant` números seguidos. Un contador en Firestore (counters/{tipo}) evita que dos equipos tomen el mismo número;
 // sin conexión o sin la regla publicada, continúa desde el mayor número ya registrado.
@@ -110,17 +110,26 @@ async function takeNums(k,cant=1){
 // El planner numera lo que aún no tiene número (registros anteriores, importaciones o creados sin conexión), en orden de fecha.
 let numBusy=false,numT=null;
 function numSweepSoon(){clearTimeout(numT);numT=setTimeout(numSweep,2500)}
+// Pedidos (backlogs y requerimientos libres) que comparten el mismo N°: el más antiguo conserva el número, los demás pasan a uno nuevo
+function pdDuplicados(){
+  const all=[...backlogs,...(typeof pedLibres!=='undefined'?pedLibres:[])].filter(b=>numOf('pd',b.ped&&b.ped.num)),g={};
+  all.forEach(b=>(g[b.ped.num]=g[b.ped.num]||[]).push(b));
+  const key=b=>String(b.ped.sentAt||b.ped.date||b.observationDate||'')+'|'+b.id;
+  return Object.values(g).filter(l=>l.length>1).flatMap(l=>l.sort((a,b)=>key(a).localeCompare(key(b))).slice(1));
+}
 async function numSweep(){
   if(numBusy||!isAdmin()||!db||!['backlogs','preventive','stops'].every(c=>loadedCols.has(c)))return;
   const by=f=>(a,b)=>f(a).localeCompare(f(b)),ts=v=>String(Number(v)||0).padStart(15,'0');
   const nb=backlogs.filter(b=>!numOf('bk',b.num)).sort(by(b=>(b.observationDate||'')+'|'+ts(b.log&&b.log[0]&&b.log[0].ts)+'|'+b.id));
   const ns=sps.filter(s=>!numOf('rp',s.num)).sort(by(s=>(s.fp||'')+'|'+ts(s.ts)+'|'+s.id));
-  if(!nb.length&&!ns.length)return;
+  const dup=pdDuplicados();
+  if(!nb.length&&!ns.length&&!dup.length)return;
   numBusy=true;
   try{
     const upB={},upP=[];let upS=[];
     if(nb.length){const n=await takeNums('bk',nb.length);nb.forEach((b,i)=>{upB[b.id]={...b,num:n[i]}})}
     if(ns.length){const n=await takeNums('rp',ns.length);upS=ns.map((s,i)=>({...s,num:n[i]}))}
+    if(dup.length){const n=await takeNums('pd',dup.length);dup.forEach((b,i)=>{const o=b.ped.num,nn=n[i],p={...b.ped,num:nn};upB[b.id]={...(upB[b.id]||b),ped:p,rqMain:b.rqMain===o?nn:b.rqMain,reqs:(b.reqs||[]).map(r=>r.id==='PED'?{...r,num:nn}:r),log:bkLog(b,'N° de pedido repetido '+o+' corregido: ahora '+nn)}})}
     await Promise.all([putMany('backlogs',Object.values(upB)),putMany('preventive',upP),putMany('stops',upS)]);
   }catch(e){console.error('Numeración',e)}finally{numBusy=false}
 }
