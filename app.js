@@ -93,7 +93,7 @@ function putMany(col,list){
 const NUM={bk:'BL-',ot:'OT-',rp:'RP-',pa:'PA-',hp:'HP-',pd:'PD-'} /* ot y pa: contadores antiguos, ya no se usan */,loadedCols=new Set();
 const numOf=(k,s)=>{const m=new RegExp('^'+NUM[k]+'(\\d+)$').exec(String(s||''));return m?+m[1]:0};
 const fmtNum=(k,n)=>NUM[k]+String(n).padStart(4,'0');
-const bkNo=b=>b?(b.num||b.id):'',pmNo=p=>p?(p.hpNum||'PM-'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
+const bkNo=b=>b?((b.num==='REQ. LIBRE'?'REQUERIMIENTO':b.num)||b.id):'',pmNo=p=>p?(p.hpNum||'PM-'+String(p.id).replace(/^PM-/,'')):'',spNo=s=>s?(s.num||''):'';
 function numMax(k){let n=0;const f=v=>{n=Math.max(n,numOf(k,v))};
   if(k==='bk')backlogs.forEach(b=>f(b.num));else if(k==='hp')hojas.forEach(h=>f(h.num));else if(k==='pa'){}else if(k==='rp')sps.forEach(s=>f(s.num));else if(k==='pd')backlogs.forEach(b=>f(b.ped&&b.ped.num));else{backlogs.forEach(b=>f(b.ot&&b.ot.num));pms.forEach(p=>f(p.otNum))}
   return n}

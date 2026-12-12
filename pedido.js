@@ -277,7 +277,7 @@ async function pedLibSave(ev,id){
   if(!items.length)return bad('Agrega al menos un material, repuesto o servicio al pedido.');
   const name=(f.detectedBy||'').trim();if(!name)return bad('Indica quién requiere el pedido.');
   if(!sig.drawn)return bad('Falta la firma del solicitante: escribe su nombre (si tiene firma registrada se carga sola) o firma en el recuadro.');
-  const date=f.date||today(),n={...old,id:id||'REQL-'+Date.now().toString().slice(-8),libre:true,num:'REQ. LIBRE',status:old.status||'REGISTRADO',criticality:'P2',workType:BK_TYPE[0],component:'Requerimiento libre',system:'',description:'Requerimiento libre (SGIF-FOR-MTTO-03)',
+  const date=f.date||today(),n={...old,id:id||'REQL-'+Date.now().toString().slice(-8),libre:true,num:'REQUERIMIENTO',status:old.status||'REGISTRADO',criticality:'P2',workType:BK_TYPE[0],component:'Requerimiento libre',system:'',description:'Requerimiento libre (SGIF-FOR-MTTO-03)',
     fleetId:f.fleetId||'',proyecto:(f.proyecto||'').trim(),uso:old.uso||'',cc:(f.cc||'').trim(),detectedBy:name,observationDate:date,
     elab:{name,date,sig:sigData()},parts:[],reqs:old.reqs||[],
     ped:{...(old.ped||{}),st:(old.ped||{}).st||'BORRADOR',date,area:f.area||'',prio:Number(f.prio)||0,obs:(f.obs||'').trim(),items}};
