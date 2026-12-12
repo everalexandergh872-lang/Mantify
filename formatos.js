@@ -685,9 +685,9 @@ function pdfBkBody(K,b,logo){
   K.gap();K.sec('DATOS GENERALES');
   K.row([lab('EQUIPO',.2,'center'),lab('FLOTA',.2,'center'),lab('MODELO',.2,'center'),lab('HORÓMETRO',.2,'center'),lab('LUGAR DE INSPECCIÓN',.2,'center')]);
   K.row([val(e.code,.2,'center'),val(e.category||'',.2,'center'),val(((e.brand||'')+' '+(e.model||'')).trim(),.2,'center'),val(b.hoursAt!==''&&b.hoursAt!=null?fmtH(b.hoursAt):'',.2,'center'),val(b.lugarInsp||'',.2,'center')]);
-  K.row([lab('PRIORIDAD (Lead time)',.25,'center'),lab('TIPO DE BACKLOG',.25,'center'),lab('EVENTO / EJECUCIÓN',.25,'center'),lab('CONDICIÓN / MODO',.25,'center')]);
+  K.row([lab('PRIORIDAD (Lead time)',.25,'center'),lab('TIPO DE BACKLOG',.25,'center'),lab('IDENTIFICADO EN',.25,'center'),lab('CONDICIÓN DEL EQUIPO',.25,'center')]);
   for(let i=0;i<7;i++){const c=[];[[PR_K.map(k=>[k,PR_F[k]]),b.criticality],[BK_TYPE,b.workType],[BK_EVT,b.evento],[BK_CON,b.condicion]].forEach(([L,v])=>{const it=L[i];if(!it){c.push({v:'',w:.25,nb:true});return}const [k,l]=Array.isArray(it)?it:[it,it];c.push(chk(v===k,.035),val(l,.215))});K.row(c,4.6)}
-  K.gap();K.sec('DATOS DE LA ACTIVIDAD');
+  K.gap();K.sec('DATOS DE LA FALLA');
   K.row([lab('COMPONENTE',.34,'center'),lab('SISTEMA',.33,'center'),lab('SUB SISTEMA',.33,'center')]);
   K.row([val(b.component,.34,'center'),val(b.system,.33,'center'),val(b.subsystem||'',.33,'center')]);
   K.row([lab('SÍNTOMA',.34,'center'),lab('CAUSA',.33,'center'),lab('TIPO REPARACIÓN',.33,'center')]);
