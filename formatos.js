@@ -693,7 +693,7 @@ function pdfBkBody(K,b,logo){
   K.row([lab('SÍNTOMA',.34,'center'),lab('CAUSA',.33,'center'),lab('TIPO REPARACIÓN',.33,'center')]);
   K.row([val(b.sintoma||'',.34,'center'),val(b.causa||'',.33,'center'),val(b.tipoRep||'',.33,'center')]);
   K.row([lab('Reporte original (campo)',.2),{...val(b.description,.8),top:1}],10);
-  K.row([lab('Actividad realizada (descripción técnica)',.2),{...val(b.actividad||'',.8),top:1}],14);
+  K.row([lab('Trabajo realizado por el técnico',.2),{...val(b.actividad||'',.8),top:1}],14);
   K.row([lab('Observaciones / Recomendaciones',.2),{...val(b.obsRec||'',.8),top:1}],10);
   K.gap();K.sec('DATOS DE LOS RECURSOS');
   K.row([lab('TIEMPO ESTIMADO / LUGAR',.34,'center'),lab('RECURSOS HUMANOS',.33,'center'),lab('EQUIPOS SOPORTE',.33,'center')]);
