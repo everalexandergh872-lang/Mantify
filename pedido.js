@@ -199,7 +199,7 @@ function renderPed(){
   const el=$('v-ped');if(!el)return;
   const all=pedAll(),q=nk(pedF.q),rd=isRep();
   const cnt=k=>all.filter(b=>pedStage(b.ped)===k).length;
-  const list=all.filter(b=>(!pedF.st||pedStage(b.ped)===pedF.st)&&(!q||nk([b.ped.num,bkNo(b),eqOf(b.fleetId).code,eqOf(b.fleetId).category,b.component,b.uso,b.cc,b.detectedBy,b.proyecto,pedItemsOf(b).map(m=>m.m+' '+m.np).join(' ')].join(' ')).includes(q)))
+  const list=all.filter(b=>(!pedF.st||(pedF.st==='PEND'?pedPend(b):pedStage(b.ped)===pedF.st))&&(!q||nk([b.ped.num,bkNo(b),eqOf(b.fleetId).code,eqOf(b.fleetId).category,b.component,b.uso,b.cc,b.detectedBy,b.proyecto,pedItemsOf(b).map(m=>m.m+' '+m.np).join(' ')].join(' ')).includes(q)))
     .sort((a,b)=>{const ra=pedStage(a.ped)==='ATENDIDO',rb=pedStage(b.ped)==='ATENDIDO';if(ra!==rb)return ra?1:-1;return String(b.ped.sentAt||'').localeCompare(String(a.ped.sentAt||''))});
   const chip=(k,l,n,c)=>`<button type="button" onclick="pedF.st='${k}';renderPed()" class="btn !py-1 ${pedF.st===k?'bg-amber-500 text-slate-950':'bg-slate-700'}" style="white-space:nowrap">${l} <b>${n}</b></button>`;
   const stp=p=>{const cur=PED_ORD.indexOf(pedStage(p));return `<div style="display:flex;gap:2px;margin-top:.5rem">${PED_ORD.slice(1).map((k,i)=>{const on=i+1===cur,dn=i+1<cur,c=PED_ST[k].c;return `<div style="flex:1;min-width:0;padding:.3rem .2rem;border-radius:.3rem;text-align:center;font-size:10.5px;line-height:1.15;border:1px solid ${dn||on?c:'#334155'};background:${dn||on?c+(on?'44':'22'):'transparent'};color:${dn||on?c:'#94a3b8'};font-weight:${on?700:500}">${dn?'✓ ':''}${PED_ST[k].l}</div>`}).join('')}</div>`};
@@ -218,7 +218,7 @@ function renderPed(){
   const venc=all.filter(b=>{const d=pedStage(b.ped)==='ATENDIDO'?null:pedDias(b.ped);return d&&d.vence}).length;
   el.innerHTML=`<div class="flex justify-between items-end gap-2 flex-wrap"><div><h2 class="text-lg font-bold">🚚 Requerimientos</h2><p class="text-xs text-slate-400">Pedidos de materiales y repuestos (${esc(P03.cod)}) y su estado actual${rd?' · solo lectura':''}</p></div><div class="flex gap-2 items-center flex-wrap">${venc?`<span class="bdg" style="color:#f87171;background:#ef44441f;border-color:#ef444466">⏰ ${venc} fuera de plazo</span>`:''}${rd?'':'<button type="button" onclick="pedLibForm()" class="btn bg-amber-500 text-slate-950 !py-1">➕ Agregar requerimiento</button>'}</div></div>
    <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2"><input class="inp" type="search" placeholder="Buscar N° de pedido, backlog, equipo, repuesto o solicitante…" value="${esc(pedF.q)}" oninput="pedF.q=this.value;renderPedKeep()" id="qped">
-    <div class="flex gap-1 flex-wrap">${chip('','Todos',all.length)}${chip('ENVIADO','Por V°B°',cnt('ENVIADO'))}${chip('APROBADO','Aprobados',cnt('APROBADO'))}${chip('ATENDIDO','Atendidos',cnt('ATENDIDO'))}</div></div>
+    <div class="flex gap-1 flex-wrap">${chip('','Todos',all.length)}${chip('PEND','Pendiente de atención',all.filter(pedPend).length)}${chip('ENVIADO','Por V°B°',cnt('ENVIADO'))}${chip('APROBADO','Aprobados',cnt('APROBADO'))}${chip('ATENDIDO','Atendidos',cnt('ATENDIDO'))}</div></div>
    <div class="grid gap-3 md:grid-cols-2">${list.map(card).join('')||'<p class="text-sm text-slate-500 md:col-span-2">No hay pedidos en esta vista todavía. Aparecen cuando el técnico envía un backlog con su pedido de materiales o se crea un requerimiento libre.</p>'}</div>`;
 }
 function renderPedKeep(){const a=document.activeElement,pos=a&&a.selectionStart;renderPed();const i=$('qped');if(i&&a&&a.id==='qped'){i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
@@ -351,3 +351,5 @@ function pedLibAnular(id){
   const b=pedFind(id);if(!b||!esLogistica())return;
   ask('¿Anular el requerimiento '+((b.ped||{}).num||'')+'? Quedará marcado como ANULADO.',()=>{put('backlogs',{...b,status:'ANULADO',log:bkLog(b,'Requerimiento '+((b.ped||{}).num||'')+' anulado por '+me.name)});toast('🚫 Requerimiento anulado')},'Anular','bg-orange-500 text-slate-950');
 }
+
+const pedPend=b=>pedStage(b.ped)!=='ATENDIDO'&&b.status!=='ANULADO';
