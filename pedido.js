@@ -172,15 +172,11 @@ function pedSignOk(id){
 function pedDone(id){
   const b=pedFind(id);if(!b||!esLogistica()||!pedCanWrite(b))return;if(!['REPUESTOS','ENVIADO'].includes((b.ped||{}).st)||!((b.ped||{}).rcv||{}).sig){note('El pedido debe estar aprobado y enviado a repuestos.');return}const p={...(b.ped||{}),st:'ATENDIDO',doneAt:new Date().toISOString(),doneBy:me.name};
   const reqs=pedReq({...b,ped:p},'ATENDIDO',(p.rcv||{}).eta||'');
+  p.alert={at:p.doneAt,by:me.name,byUid:me.uid,seen:{}};
   const nb={...b,ped:p,reqs,status:b.status==='ESPERA_REPUESTOS'&&!reqs.some(rqPend)?'PLANIFICADO':b.status,log:bkLog(b,'Pedido '+(p.num||'')+' atendido (repuestos recibidos) · se avisa al solicitante para programar la actividad')};
   put('backlogs',nb);
-  const who=(b.elab||{}).name||b.detectedBy||'solicitante',e=eqOf(b.fleetId)||{};
-  const text='*Repuestos recibidos · '+P03.cod+'*\nPedido '+(p.num||'')+' atendido.'+(b.libre?'\nRequerimiento libre'+(b.uso?' · '+b.uso:''):'\nBacklog '+bkNo(b)+' · '+(e.code||'')+' · '+(b.component||'')+'\nYa puedes programar la actividad en Mantify.');
-  show(`<h3 class="font-bold text-emerald-400">✔ Pedido ${esc(p.num||'')} atendido</h3><p class="text-sm mt-2">${b.libre?'El requerimiento quedó atendido.':'El backlog '+esc(bkNo(b))+' ya puede programarse.'} Avisa a <b>${esc(who)}</b>:</p>
-   <div class="grid gap-2 mt-3"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">📲 Avisar por WhatsApp</a>
-   <button type="button" onclick="pedBack('${id}')" class="btn bg-slate-800 border border-slate-600">← Volver</button></div>`,'26rem');
+  pedAvisoShow(id,nb);
 }
-
 
 /* ---------- Enviar el pedido aprobado al responsable de repuestos ---------- */
 function pedToRep(id){
@@ -217,7 +213,7 @@ function renderPed(){
        <div class="mt-1 text-sm">${L.map((m,i)=>`<div style="display:flex;gap:.5rem;align-items:center;padding:.25rem 0;border-top:1px dashed #334155">${m.f?`<img src="${esc(m.f)}" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:.3rem;border:1px solid #475569;flex:none">`:'<span style="width:46px;flex:none"></span>'}<div class="min-w-0"><p>${i+1}. ${esc(m.m||'')}${m.c!==''&&m.c!=null?' · <b>'+esc(m.c)+'</b> '+esc(m.u||''):''}</p><p class="text-[11px] text-slate-400">${[m.np?'N° parte '+esc(m.np):'',m.mc?esc(m.mc):'',m.o?esc(m.o):''].filter(Boolean).join(' · ')}</p></div></div>`).join('')}</div>
        ${p.obs?`<p class="text-xs text-slate-300 mt-2">📝 ${esc(p.obs)}</p>`:''}
        <div class="mt-2 text-xs text-slate-400" style="display:grid;gap:.15rem">${ev.map(([l,v])=>`<span>${l}: <b class="text-slate-200">${esc(v)}</b></span>`).join('')}</div></details>
-      <div class="flex gap-2 flex-wrap mt-2"><button type="button" onclick="pedVerPdf('${b.id}')" class="btn bg-slate-700 !py-1">📄 Ver PDF</button>${rd?'':`<button type="button" onclick="${b.libre?'pedLibDetail':'bkDetail'}('${b.id}')" class="btn bg-slate-700 !py-1">${b.libre?'📝 Ver / gestionar':'🔧 Ver backlog'}</button>`}</div></div>`;
+      <div class="flex gap-2 flex-wrap mt-2"><button type="button" onclick="pedVerPdf('${b.id}')" class="btn bg-slate-700 !py-1">📄 Ver PDF</button>${rd?'':(b.libre?(stg==='ATENDIDO'?`<button type="button" onclick="pedAvisoShow('${b.id}')" class="btn bg-emerald-500/20 text-emerald-300 !py-1">📲 Compartir aviso</button>`:`<button type="button" onclick="pedAtender('${b.id}')" class="btn bg-emerald-500 text-slate-950 !py-1">✅ Atendido</button>`):`<button type="button" onclick="bkDetail('${b.id}')" class="btn bg-slate-700 !py-1">🔧 Ver backlog</button>`)}</div></div>`;
   };
   const venc=all.filter(b=>{const d=pedStage(b.ped)==='ATENDIDO'?null:pedDias(b.ped);return d&&d.vence}).length;
   el.innerHTML=`<div class="flex justify-between items-end gap-2 flex-wrap"><div><h2 class="text-lg font-bold">🚚 Requerimientos</h2><p class="text-xs text-slate-400">Pedidos de materiales y repuestos (${esc(P03.cod)}) y su estado actual${rd?' · solo lectura':''}</p></div><div class="flex gap-2 items-center flex-wrap">${venc?`<span class="bdg" style="color:#f87171;background:#ef44441f;border-color:#ef444466">⏰ ${venc} fuera de plazo</span>`:''}${rd?'':'<button type="button" onclick="pedLibForm()" class="btn bg-amber-500 text-slate-950 !py-1">➕ Agregar requerimiento</button>'}</div></div>
@@ -294,3 +290,53 @@ function pedLibDetail(id,obj){
   <div class="flex gap-2 flex-wrap mt-3">${stg==='BORRADOR'&&pedCanWrite(b)?`<button type="button" onclick="pedLibForm('${b.id}')" class="btn bg-slate-700">✏️ Editar</button>`:''}<button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`,'40rem');
 }
 function pedLibDel(id){if(!isAdmin())return;ask('¿Eliminar este requerimiento libre? Esta acción no se puede deshacer.',()=>{del('backlogs',id);hide()})}
+
+
+/* ---------- Atendido: aviso llamativo a supervisores + WhatsApp ---------- */
+function pedAtender(id){
+  const b=pedFind(id);if(!b)return;const p=b.ped||{},stg=pedStage(p);
+  if(!esLogistica()){note('Solo el supervisor o jefe puede marcar el requerimiento como atendido.');return}
+  if(stg==='ATENDIDO'){pedAvisoShow(id);return}
+  if(stg!=='APROBADO'&&stg!=='REPUESTOS'){note('El requerimiento aún no tiene V°B° del supervisor.');return}
+  ask('¿Marcar el requerimiento '+(p.num||'')+' como ATENDIDO (repuestos recibidos)? Se alertará a los supervisores.',()=>pedDone(id),'Atendido','bg-emerald-500 text-slate-950');
+}
+function pedAvisoText(b){
+  const p=b.ped||{},L=pedItemsOf(b);
+  return '🚨✅ *REPUESTOS RECIBIDOS · REQUERIMIENTO ATENDIDO*\n'+'━━━━━━━━━━━━━━\n'+'📦 Pedido: *'+(p.num||'')+'* ('+P03.cod+')\n'+(b.cc?'🏷 CC: '+b.cc+'\n':'')+(b.uso?'🔧 Uso: '+b.uso+'\n':'')+(b.proyecto?'📍 Proyecto: '+b.proyecto+'\n':'')+'👤 Solicitó: '+((b.elab||{}).name||b.detectedBy||'')+'\n'+'📋 Ítems: '+L.length+'\n'+'✅ Atendido por: '+(p.doneBy||(me&&me.name)||'')+' · '+fmtD((p.doneAt||new Date().toISOString()).slice(0,10))+'\n━━━━━━━━━━━━━━\nLos repuestos ya llegaron. Coordinar entrega / programación.';
+}
+function pedAvisoShow(id,obj){
+  const b=obj||pedFind(id);if(!b||!b.ped)return;const p=b.ped,text=pedAvisoText(b);
+  show(`<div style="text-align:center;padding:.5rem .25rem">
+   <div style="font-size:54px;line-height:1;animation:pedpulse 1s infinite">📦✅</div>
+   <h3 class="font-bold text-xl mt-2" style="color:#34d399">¡PEDIDO ATENDIDO!</h3>
+   <p class="text-sm mt-1">Requerimiento <b class="mono text-amber-400">${esc(p.num||'')}</b> · repuestos recibidos</p>
+   <p class="text-xs text-slate-400 mt-1">Se alertó a los supervisores dentro de Mantify. Compártelo también por WhatsApp:</p>
+   <div class="grid gap-2 mt-4"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none;font-size:1.05rem" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">📲 Compartir por WhatsApp</a>
+   <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div></div>`,'26rem');
+}
+const _pedSeen=new Set();
+function pedAlertCheck(){
+  if(!me||typeof backlogs==='undefined'||document.getElementById('ped-alert'))return;
+  const mine=n=>n&&(n===me.name);
+  const b=backlogs.find(x=>{const a=x.ped&&x.ped.alert;if(!a||_pedSeen.has(x.id)||(a.seen||{})[me.uid]||a.byUid===me.uid)return false;
+    if(Date.now()-new Date(a.at).getTime()>3*864e5)return false;
+    return isSup()||mine((x.elab||{}).name)||mine(x.detectedBy)});
+  if(!b)return;
+  if(!document.getElementById('ped-alert-css')){const st=document.createElement('style');st.id='ped-alert-css';st.textContent='@keyframes pedpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}@keyframes pedglow{0%,100%{box-shadow:0 0 0 0 #34d39988,0 10px 40px #000a}50%{box-shadow:0 0 0 14px #34d39900,0 10px 40px #000a}}';document.head.appendChild(st)}
+  const p=b.ped,text=pedAvisoText(b),d=document.createElement('div');d.id='ped-alert';
+  d.style.cssText='position:fixed;inset:0;z-index:95;background:#000c;display:flex;align-items:center;justify-content:center;padding:1rem';
+  d.innerHTML=`<div style="max-width:26rem;width:100%;border-radius:1rem;border:2px solid #34d399;background:linear-gradient(160deg,#064e3b,#0f172a);padding:1.25rem;text-align:center;animation:pedglow 1.4s infinite">
+   <div style="font-size:60px;line-height:1;animation:pedpulse 1s infinite">🚨📦</div>
+   <h3 style="font-size:1.35rem;font-weight:800;color:#6ee7b7;margin-top:.5rem">¡REQUERIMIENTO ATENDIDO!</h3>
+   <p style="margin-top:.4rem;font-size:.95rem">Llegaron los repuestos del pedido <b class="mono" style="color:#fbbf24">${esc(p.num||'')}</b></p>
+   <p style="font-size:.8rem;color:#a7f3d0;margin-top:.25rem">${esc(b.cc||b.uso||'')}${b.proyecto?' · '+esc(b.proyecto):''}<br>Solicitó: ${esc((b.elab||{}).name||b.detectedBy||'')}<br>Atendido por ${esc(p.alert.by||'')}</p>
+   <div style="display:grid;gap:.5rem;margin-top:1rem"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">📲 Compartir por WhatsApp</a>
+   <button type="button" id="ped-alert-ok" class="btn bg-slate-800 border border-slate-600">Entendido</button></div></div>`;
+  document.body.appendChild(d);
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(_){}
+  try{const C=new (window.AudioContext||window.webkitAudioContext)(),o=C.createOscillator(),g=C.createGain();o.connect(g);g.connect(C.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(C.currentTime+.25)}catch(_){}
+  document.getElementById('ped-alert-ok').onclick=()=>{_pedSeen.add(b.id);d.remove();
+    const a={...b.ped.alert,seen:{...(b.ped.alert.seen||{}),[me.uid]:new Date().toISOString()}};
+    try{put('backlogs',{...b,ped:{...b.ped,alert:a}})}catch(_){}
+    setTimeout(pedAlertCheck,300)};
+}
