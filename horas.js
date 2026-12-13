@@ -274,7 +274,7 @@ function hrMaeView(){
   const dis=sup?'':'disabled';
   const rows=L.map(e=>{const c=hrCfgOf(e.id),u=hrUni(e);
     return `<tr><td class="nw"><b class="text-amber-400">${esc(e.code)}</b><span class="lsub">${esc(e.category||'')}</span></td><td>${esc(e.brand||'')}</td><td>${esc(e.model||'')}</td><td>${esc(e.location||e.project||'')}</td>
-     <td><select class="inp" ${dis} onchange="hrCfgSet('${esc(e.id)}','unidad',this.value)"><option ${u==='HRS'?'selected':''}>HRS</option><option ${u==='KM'?'selected':''}>KM</option></select></td>
+     <td><select class="inp" ${dis} style="min-width:6.5rem;width:100%" onchange="hrCfgSet('${esc(e.id)}','unidad',this.value)"><option ${u==='HRS'?'selected':''}>HRS</option><option ${u==='KM'?'selected':''}>KM</option></select></td>
      <td><input class="inp" type="number" min="0" step="0.5" ${dis} value="${hrHDia(e)}" onchange="hrCfgSet('${esc(e.id)}','hdia',this.value)" style="min-width:5rem"></td>
      <td class="num">${hrFmt(e.hours)}</td>
      <td style="text-align:center">${isAdmin()?`<button type="button" onclick="delFleet('${esc(e.id)}')" class="btn bg-red-500/20 text-red-300 !py-1" aria-label="Eliminar equipo ${esc(e.code)}">🗑 Eliminar</button>`:'<span class="text-slate-500">—</span>'}</td></tr>`}).join('');
