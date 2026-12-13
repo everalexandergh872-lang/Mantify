@@ -301,8 +301,8 @@ function pedAtender(id){
   ask('¿Marcar el requerimiento '+(p.num||'')+' como ATENDIDO (repuestos recibidos)? Se alertará a los supervisores.',()=>pedDone(id),'Atendido','bg-emerald-500 text-slate-950');
 }
 function pedAvisoText(b){
-  const p=b.ped||{},L=pedItemsOf(b);
-  return '🚨✅ *REPUESTOS RECIBIDOS · REQUERIMIENTO ATENDIDO*\n'+'━━━━━━━━━━━━━━\n'+'📦 Pedido: *'+(p.num||'')+'* ('+P03.cod+')\n'+(b.cc?'🏷 CC: '+b.cc+'\n':'')+(b.uso?'🔧 Uso: '+b.uso+'\n':'')+(b.proyecto?'📍 Proyecto: '+b.proyecto+'\n':'')+'👤 Solicitó: '+((b.elab||{}).name||b.detectedBy||'')+'\n'+'📋 Ítems: '+L.length+'\n'+'✅ Atendido por: '+(p.doneBy||(me&&me.name)||'')+' · '+fmtD((p.doneAt||new Date().toISOString()).slice(0,10))+'\n━━━━━━━━━━━━━━\nLos repuestos ya llegaron. Coordinar entrega / programación.';
+  const p=b.ped||{},uso=b.uso||b.cc||'',who=(b.elab||{}).name||b.detectedBy||'',f=fmtD((p.doneAt||new Date().toISOString()).slice(0,10));
+  return '✅ *REQUERIMIENTO ATENDIDO*\n━━━━━━━━━━━━━━\n📋 Pedido: '+(p.num||'')+'\n'+(uso?'🏷️ Uso específico: '+uso+'\n':'')+(b.proyecto?'🏗️ Proyecto: '+b.proyecto+'\n':'')+'👤 Solicitado por: '+who+'\n📦 ✔️ Atendido el: '+f+'\n━━━━━━━━━━━━━━\n📌 Estado: Los repuestos ya se encuentran disponibles en almacén. Por favor, coordinar su recojo.';
 }
 function pedAvisoShow(id,obj){
   const b=obj||pedFind(id);if(!b||!b.ped)return;const p=b.ped,text=pedAvisoText(b);
