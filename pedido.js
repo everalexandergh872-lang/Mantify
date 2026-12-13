@@ -311,7 +311,7 @@ function pedAvisoShow(id,obj){
    <h3 class="font-bold text-xl mt-2" style="color:#34d399">¡PEDIDO ATENDIDO!</h3>
    <p class="text-sm mt-1">Requerimiento <b class="mono text-amber-400">${esc(p.num||'')}</b> · repuestos recibidos</p>
    <p class="text-xs text-slate-400 mt-1">Se alertó a los supervisores dentro de Mantify. Compártelo también por WhatsApp:</p>
-   <div class="grid gap-2 mt-4"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none;font-size:1.05rem" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">📲 Compartir por WhatsApp</a>
+   <div class="grid gap-2 mt-4"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none;font-size:1.05rem" target="_blank" rel="noopener" href="${pedWaUrl(text)}">📲 Compartir por WhatsApp</a>
    <button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div></div>`,'26rem');
 }
 const _pedSeen=new Set();
@@ -330,7 +330,7 @@ function pedAlertCheck(){
    <h3 style="font-size:1.35rem;font-weight:800;color:#6ee7b7;margin-top:.5rem">¡REQUERIMIENTO ATENDIDO!</h3>
    <p style="margin-top:.4rem;font-size:.95rem">Llegaron los repuestos del pedido <b class="mono" style="color:#fbbf24">${esc(p.num||'')}</b></p>
    <p style="font-size:.8rem;color:#a7f3d0;margin-top:.25rem">${esc(b.cc||b.uso||'')}${b.proyecto?' · '+esc(b.proyecto):''}<br>Solicitó: ${esc((b.elab||{}).name||b.detectedBy||'')}<br>Atendido por ${esc(p.alert.by||'')}</p>
-   <div style="display:grid;gap:.5rem;margin-top:1rem"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">📲 Compartir por WhatsApp</a>
+   <div style="display:grid;gap:.5rem;margin-top:1rem"><a class="btn bg-emerald-500 text-slate-950 text-center" style="text-decoration:none" target="_blank" rel="noopener" href="${pedWaUrl(text)}">📲 Compartir por WhatsApp</a>
    <button type="button" id="ped-alert-ok" class="btn bg-slate-800 border border-slate-600">Entendido</button></div></div>`;
   document.body.appendChild(d);
   try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(_){}
@@ -339,4 +339,10 @@ function pedAlertCheck(){
     const a={...b.ped.alert,seen:{...(b.ped.alert.seen||{}),[me.uid]:new Date().toISOString()}};
     try{put('backlogs',{...b,ped:{...b.ped,alert:a}})}catch(_){}
     setTimeout(pedAlertCheck,300)};
+}
+
+// Enlace de WhatsApp: en iPhone/Android abre la app directo (conserva bien los emojis); en PC usa api.whatsapp.com
+function pedWaUrl(text){
+  const t=encodeURIComponent(text);
+  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)?'whatsapp://send?text='+t:'https://api.whatsapp.com/send?text='+t;
 }
