@@ -302,7 +302,7 @@ function pedAtender(id){
 }
 function pedAvisoText(b){
   const p=b.ped||{},uso=b.uso||b.cc||'',who=(b.elab||{}).name||b.detectedBy||'',f=fmtD((p.doneAt||new Date().toISOString()).slice(0,10));
-  return '✅ *REQUERIMIENTO ATENDIDO*\n━━━━━━━━━━━━━━\n📋 Pedido: '+(p.num||'')+'\n'+(uso?'🏷️ Uso específico: '+uso+'\n':'')+(b.proyecto?'🏗️ Proyecto: '+b.proyecto+'\n':'')+'👤 Solicitado por: '+who+'\n📦 ✔️ Atendido el: '+f+'\n━━━━━━━━━━━━━━\n📌 Estado: Los repuestos ya se encuentran disponibles en almacén. Por favor, coordinar su recojo.';
+  return '✅ *REQUERIMIENTO ATENDIDO*\n━━━━━━━━━━━━━━\n📋 Pedido: '+(p.num||'')+'\n'+(uso?'🔖 Uso específico: '+uso+'\n':'')+(b.proyecto?'🏢 Proyecto: '+b.proyecto+'\n':'')+'👤 Solicitado por: '+who+'\n📅 Atendido el: '+f+'\n━━━━━━━━━━━━━━\n📌 Estado: Los repuestos ya se encuentran disponibles en almacén. Por favor, coordinar su recojo.';
 }
 function pedAvisoShow(id,obj){
   const b=obj||pedFind(id);if(!b||!b.ped)return;const p=b.ped,text=pedAvisoText(b);
