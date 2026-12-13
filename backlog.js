@@ -58,8 +58,8 @@ const monEnd=m=>{const [y,mo]=m.split('-').map(Number);return fmtISO(new Date(y,
 
 /* ---------- Menú lateral (laptop) y buscador ---------- */
 const SIDE=[['General',[['dash','📊','Dashboard']]],
-  ['Mantenimiento',[['back:list','🔧','Backlogs'],['ped','🚚','Requerimientos'],['back:fal','⚠️','Fallas recurrentes'],['hp','🛑','Hojas de parada'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase'],['tr','🛞','Neumáticos'],['hr','⏱️','Control de horas'],['rep','📝','Registro de intervenciones']]],
-  ['Gestión',[['est','📋','Estatus de equipos'],['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
+  ['Mantenimiento',[['back:list','🔧','Backlogs'],['hp','🛑','Hojas de parada'],['rep','📝','Registro de intervenciones'],['ped','🚚','Requerimientos'],['hr','⏱️','Control de horas'],['plan','📅','Planificación'],['pm','🗓️','Preventivos'],['gr','🛢️','Engrase'],['tr','🛞','Neumáticos'],['back:fal','⚠️','Fallas recurrentes'],['est','📋','Estatus de equipos']]],
+  ['Gestión',[['fleet','🚜','Equipos'],['sup','🛡️','Supervisor'],['adm','⚙️','Admin']]]];
 function renderSide(){
   const s=$('side');if(!s||!me)return;
   const venc=backlogs.filter(bkVenc).length,val=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length;
