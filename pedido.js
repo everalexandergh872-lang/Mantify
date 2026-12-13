@@ -289,8 +289,8 @@ async function pedLibSave(ev,id){
 }
 function pedLibDetail(id,obj){
   const b=obj||pedFind(id);if(!b)return;const p=b.ped||{},stg=pedStage(p);
-  show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold text-lg">Requerimiento libre <span class="mono text-amber-400">${esc(p.num||'')}</span></h3><p class="text-xs text-slate-400">${esc(P03.cod)}${b.proyecto?' · '+esc(b.proyecto):''}${b.uso?' · '+esc(b.uso):''}${b.cc?' · CC: '+esc(b.cc):''}</p><p class="text-xs text-slate-400">Requerido por ${esc(b.detectedBy||'')}${p.area?' · '+esc(p.area):''}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
+  show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold text-lg">Requerimiento <span class="mono text-amber-400">${esc(p.num||'')}</span></h3><p class="text-xs text-slate-400">${esc(P03.cod)}${b.proyecto?' · '+esc(b.proyecto):''}${b.uso?' · '+esc(b.uso):''}${b.cc?' · CC: '+esc(b.cc):''}</p><p class="text-xs text-slate-400">Requerido por ${esc(b.detectedBy||'')}${p.area?' · '+esc(p.area):''}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div>
   <div class="mt-3">${pedCard(b)}</div>
-  <div class="flex gap-2 flex-wrap mt-3">${stg==='BORRADOR'&&pedCanWrite(b)?`<button type="button" onclick="pedLibForm('${b.id}')" class="btn bg-slate-700">✏️ Editar</button>`:''}${isAdmin()?`<button type="button" onclick="pedLibDel('${b.id}')" class="btn bg-red-500/20 text-red-300">🗑 Eliminar</button>`:''}<button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`,'40rem');
+  <div class="flex gap-2 flex-wrap mt-3">${stg==='BORRADOR'&&pedCanWrite(b)?`<button type="button" onclick="pedLibForm('${b.id}')" class="btn bg-slate-700">✏️ Editar</button>`:''}<button type="button" onclick="hide()" class="btn bg-slate-800 border border-slate-600">Cerrar</button></div>`,'40rem');
 }
 function pedLibDel(id){if(!isAdmin())return;ask('¿Eliminar este requerimiento libre? Esta acción no se puede deshacer.',()=>{del('backlogs',id);hide()})}
