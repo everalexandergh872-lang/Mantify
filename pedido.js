@@ -229,7 +229,7 @@ function renderPedKeep(){const a=document.activeElement,pos=a&&a.selectionStart;
 async function pedVerPdf(id){
   const b=pedFind(id);if(!b||!b.ped||!b.ped.num)return;
   const P=await pedPdf(b);if(!P)return;const url=URL.createObjectURL(P.blob);
-  show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold">📄 Pedido ${esc(b.ped.num)}</h3><p class="text-xs text-slate-400">${esc(P.name)}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:pedMsg(b)})}</div>`,'30rem');
+  show(`<div class="flex justify-between items-start gap-2"><div><h3 class="font-bold">📄 Pedido ${esc(b.ped.num)}</h3><p class="text-xs text-slate-400">${esc(P.name)}</p></div><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><iframe src="${url}#toolbar=1&navpanes=0" title="Vista previa del PDF" class="mt-3 w-full rounded-lg border border-slate-700 bg-white" style="height:65vh;min-height:320px"></iframe><div class="mt-3">${pdfBtns({blob:P.blob,name:P.name,url},{text:pedMsg(b)})}</div>`,'48rem');
 }
 
 
