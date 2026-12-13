@@ -277,8 +277,8 @@ function hrMaeView(){
      <td><select class="inp" ${dis} onchange="hrCfgSet('${esc(e.id)}','unidad',this.value)"><option ${u==='HRS'?'selected':''}>HRS</option><option ${u==='KM'?'selected':''}>KM</option></select></td>
      <td><input class="inp" type="number" min="0" step="0.5" ${dis} value="${hrHDia(e)}" onchange="hrCfgSet('${esc(e.id)}','hdia',this.value)" style="min-width:5rem"></td>
      <td class="num">${hrFmt(e.hours)}</td>
-     <td style="text-align:center"><input type="checkbox" ${dis} ${hrOn(e)?'checked':''} onchange="hrCfgSet('${esc(e.id)}','activo',this.checked)" style="width:18px;height:18px" aria-label="En control de horas"></td></tr>`}).join('');
-  return filt+`<div class="dcard" style="margin-top:.75rem"><p class="text-xs text-slate-400 mb-2">${on} de ${fleet.length} equipos en control de horas</p><div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Equipo</th><th>Marca</th><th>Modelo</th><th>Proyecto / ubicación</th><th>Unidad</th><th>H. prog. por día</th><th>Lectura actual</th><th>En control</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="text-sm text-slate-500">Sin equipos.</td></tr>'}</tbody></table></div></div>`;
+     <td style="text-align:center">${isAdmin()?`<button type="button" onclick="delFleet('${esc(e.id)}')" class="btn bg-red-500/20 text-red-300 !py-1" aria-label="Eliminar equipo ${esc(e.code)}">🗑 Eliminar</button>`:'<span class="text-slate-500">—</span>'}</td></tr>`}).join('');
+  return filt+`<div class="dcard" style="margin-top:.75rem"><p class="text-xs text-slate-400 mb-2">${on} de ${fleet.length} equipos en control de horas</p><div class="ltw" style="overflow-x:auto"><table class="ltbl"><thead><tr><th>Equipo</th><th>Marca</th><th>Modelo</th><th>Proyecto / ubicación</th><th>Unidad</th><th>H. prog. por día</th><th>Lectura actual</th><th>Eliminar</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="text-sm text-slate-500">Sin equipos.</td></tr>'}</tbody></table></div></div>`;
 }
 function hrCfgSet(fid,k,v){
   if(!isSup())return;
