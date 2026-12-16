@@ -104,6 +104,20 @@ async def main():
     check('salen de Por atender y aparece el filtro Anulados','PD-0005' not in t and 'PD-0006' not in t and 'Anulados 2' in t)
     if OUT:
       await ev("pedF.st='ANULADO';render()");await pg.wait_for_timeout(3000);await pg.screenshot(path=OUT+'/anulados.png')
+    # eliminar: solo planner y jefe de mantenimiento
+    n="""document.querySelectorAll('#v-ped button[onclick^="pedBorrar"]').length"""
+    ver=lambda rol,cargo: ev("([r,c])=>{hide();document.getElementById('ped-alert')?.remove();me={uid:'z',name:'Z',role:r,position:c};pedF.st='';tab('ped');return "+n+"}",[rol,cargo])
+    for rol,cargo in (('supervisor','Supervisor de mantenimiento'),('supervisor','Jefe de taller'),('admin','Administrador del sistema'),('repuestos','Responsable de repuestos')):
+      if rol=='repuestos': await ev("me=REP;applyRole()")
+      check('sin botón Eliminar: '+cargo,await ver(rol,cargo)==0)
+    await ev("me=SUP;applyRole()")
+    check('el planner ve Eliminar',await ver('admin','Planner de mantenimiento')>0)
+    check('el jefe de mantenimiento ve Eliminar',await ver('supervisor','Jefe de mantenimiento')>0)
+    await ev("pedBorrar('B1')");await pg.click('#modal button:has-text("Eliminar")');await pg.wait_for_timeout(300)
+    check('pedido de backlog: se quita el requerimiento, el backlog queda',await ev("(b=>!!b&&!b.ped.num&&pedItemsOf(b).length===0&&!pedAll().some(x=>x.id==='B1'))(pedFind('B1'))"))
+    await ev("pedBorrar('L2')");await pg.click('#modal button:has-text("Eliminar")');await pg.wait_for_timeout(300)
+    check('requerimiento libre eliminado',await ev("!pedFind('L2')"))
+    await ev("hide();me=REP;applyRole()")
     # celular
     await pg.set_viewport_size({'width':390,'height':844});await ev("pedF.st='';render()");await pg.wait_for_timeout(500)
     if OUT: await pg.screenshot(path=OUT+'/4-celular.png')

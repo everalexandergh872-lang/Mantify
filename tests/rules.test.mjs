@@ -125,4 +125,17 @@ await t('repuestos NO anula el backlog entero',assertFails(updateDoc(rp('an1'),{
 await t('repuestos NO anula un Atendido',assertFails(updateDoc(rp('an3'),anul)));
 await t('repuestos anula el pedido de un backlog',assertSucceeds(updateDoc(rp('an1'),{...anul,status:'PLANIFICADO'})));
 await t('repuestos anula un requerimiento libre',assertSucceeds(updateDoc(rp('an2'),{...anul,status:'ANULADO'})));
+// Eliminar requerimientos: solo planner y jefe de mantenimiento
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  await setDoc(doc(d,'users/ti'),{role:'admin',position:'Administrador del sistema',active:true});
+  await setDoc(doc(d,'users/plan'),{role:'admin',position:'Planner de mantenimiento',active:true});
+  for(const id of ['d1','d2','d3'])await setDoc(doc(d,'backlogs/'+id),{libre:true,status:'ESPERA_REPUESTOS',ped:{num:'PD-9',st:'ENVIADO'}});
+  await setDoc(doc(d,'backlogs/d4'),{status:'ESPERA_REPUESTOS',ped:{num:'PD-10',st:'ENVIADO'}});});
+await t('supervisor NO elimina un requerimiento',assertFails(deleteDoc(doc(db('sup'),'backlogs/d1'))));
+await t('otro administrador NO elimina',assertFails(deleteDoc(doc(db('ti'),'backlogs/d1'))));
+await t('repuestos NO elimina',assertFails(deleteDoc(doc(db('rep'),'backlogs/d1'))));
+await t('jefe elimina un requerimiento libre',assertSucceeds(deleteDoc(doc(db('jefe'),'backlogs/d2'))));
+await t('planner elimina un requerimiento libre',assertSucceeds(deleteDoc(doc(db('plan'),'backlogs/d3'))));
+await t('supervisor NO quita el pedido de un backlog',assertFails(updateDoc(doc(db('sup'),'backlogs/d4'),{ped:{items:[]}})));
+await t('jefe quita el pedido de un backlog',assertSucceeds(updateDoc(doc(db('jefe'),'backlogs/d4'),{ped:{items:[]}})));
 console.log(ok.join('\n'));await env.cleanup();

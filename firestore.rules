@@ -118,6 +118,19 @@ service cloud.firestore {
         || firma == null || firma == resource.data.get('ped', {}).get('rcv', null);
     }
 
+    // Eliminan requerimientos solo el planner y el jefe de mantenimiento (jefe de equipos)
+    function borraRequerimientos() {
+      return planner()
+        || (isAdmin() && profile().get('position', '').lower().matches('.*planner.*'))
+        || (role() == 'supervisor' && profile().get('position', '').lower().matches('.*jefe de (mantenimiento|mantto|equipos).*'));
+    }
+    // ...tampoco se puede quitar el requerimiento de un backlog editándolo
+    function pedBorradoOk() {
+      return resource.data.get('ped', {}).get('num', '') == ''
+        || request.resource.data.get('ped', {}).get('num', '') != ''
+        || borraRequerimientos();
+    }
+
     // Backlogs: todos crean y cierran; solo supervisor/planner pueden dejarlos COMPLETADO; solo el planner borra.
     match /backlogs/{id} {
       allow read: if isStaff();
@@ -130,9 +143,9 @@ service cloud.firestore {
         && request.resource.data.status in ['REGISTRADO', 'ESPERA_REPUESTOS'] && request.resource.data.ped.st in ['BORRADOR', 'ENVIADO'];
       allow update: if repAtiendeOk() || repVistoOk();
       // anular (o tocar uno anulado) solo supervisor/planner
-      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk() && pedVbOk() && pedVbTransporteOk()
+      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk() && pedVbOk() && pedVbTransporteOk() && pedBorradoOk()
         && ((request.resource.data.status != 'ANULADO' && resource.data.get('status', '') != 'ANULADO') || isSup()));
-      allow delete: if isAdmin();
+      allow delete: if resource.data.get('libre', false) == true ? borraRequerimientos() : isAdmin();
     }
 
     // Preventivos: programa/importa supervisor o planner; todos pueden cerrar la OT; valida supervisor/planner; borra el planner.
