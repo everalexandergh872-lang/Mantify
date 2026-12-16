@@ -73,4 +73,16 @@ await t('hp: foto en hoja cerrada rechazada',assertFails(setDoc(doc(db('tec'),'h
 await t('hp: auditoría solo se agrega',assertFails(updateDoc(doc(db('tec'),'hp_audit/a1'),{det:'x'})));
 await t('hp: destinatarios solo el jefe',assertFails(setDoc(doc(db('sup'),'hp_config/destinatarios'),{list:[]})));
 await t('hp: jefe define destinatarios',assertSucceeds(setDoc(doc(db('jefe'),'hp_config/destinatarios'),{list:[]})));
+// Responsable de repuestos: solo registra SUS requerimientos libres
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  await setDoc(doc(d,'users/rep'),{role:'repuestos',active:true});await setDoc(doc(d,'backlogs/lib-otro'),{libre:true,solUid:'tec',status:'REGISTRADO',ped:{st:'BORRADOR'}});});
+const rq={libre:true,solUid:'rep',status:'REGISTRADO',ped:{st:'BORRADOR'}};
+await t('repuestos crea su requerimiento en borrador',assertSucceeds(setDoc(doc(db('rep'),'backlogs/rq1'),rq)));
+await t('repuestos lo envía al supervisor',assertSucceeds(setDoc(doc(db('rep'),'backlogs/rq1'),{...rq,status:'ESPERA_REPUESTOS',ped:{st:'ENVIADO'}})));
+await t('repuestos NO toca el requerimiento ya enviado',assertFails(updateDoc(doc(db('rep'),'backlogs/rq1'),{uso:'x'})));
+await t('repuestos NO crea un backlog',assertFails(setDoc(doc(db('rep'),'backlogs/rq2'),{status:'REGISTRADO'})));
+await t('repuestos NO se da el V°B°',assertFails(setDoc(doc(db('rep'),'backlogs/rq3'),{...rq,ped:{st:'BORRADOR',rcv:{sig:'x'}}})));
+await t('repuestos NO edita el de otro',assertFails(updateDoc(doc(db('rep'),'backlogs/lib-otro'),{solUid:'rep'})));
+await t('repuestos numera pedidos',assertSucceeds(setDoc(doc(db('rep'),'counters/pd'),{n:7})));
+await t('repuestos NO numera backlogs',assertFails(setDoc(doc(db('rep'),'counters/bk'),{n:7})));
 console.log(ok.join('\n'));await env.cleanup();

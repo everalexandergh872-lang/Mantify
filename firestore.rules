@@ -19,7 +19,7 @@ service cloud.firestore {
     function isAdmin() { return role() == 'admin'; }
     function isSup()   { return role() == 'supervisor' || role() == 'admin'; }
     function isStaff() { return role() != 'none'; }
-    // Responsable de repuestos: solo lee (seguimiento de pedidos). Nunca crea ni modifica nada.
+    // Responsable de repuestos: solo lee, salvo sus propios requerimientos libres (ver backlogs y counters).
     function isWriter() { return role() != 'none' && role() != 'repuestos'; }
     // Jefe de mantenimiento: el planner, o un supervisor cuyo cargo dice "Jefe" (el rol de la app es el mismo: supervisor)
     function isJefe() {
@@ -63,11 +63,23 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'updatedAt', 'updatedBy']));
     }
 
+    // Requerimiento libre del responsable de repuestos: propio, sin V°B° (eso es del supervisor / jefe)
+    function repReqOk() {
+      let d = request.resource.data;
+      return role() == 'repuestos' && d.get('libre', false) == true && d.get('solUid', '') == request.auth.uid
+        && !('rcv' in d.ped) && !('alert' in d.ped);
+    }
+
     // Backlogs: todos crean y cierran; solo supervisor/planner pueden dejarlos COMPLETADO; solo el planner borra.
     match /backlogs/{id} {
       allow read: if isStaff();
       // estados abiertos del flujo de backlogs (+ los dos de la versión anterior)
       allow create: if isWriter() && request.resource.data.status in ['REGISTRADO', 'PLANIFICADO', 'ESPERA_REPUESTOS', 'ESPERA_SERVICIO', 'PROGRAMADO', 'EN_EJECUCION', 'PENDIENTE', 'EN_PROCESO'];
+      // responsable de repuestos: crea su requerimiento en borrador y solo lo edita o envía mientras siga en borrador
+      allow create: if repReqOk() && request.resource.data.status == 'REGISTRADO' && request.resource.data.ped.st == 'BORRADOR';
+      allow update: if repReqOk() && resource.data.get('libre', false) == true && resource.data.get('solUid', '') == request.auth.uid
+        && resource.data.status == 'REGISTRADO' && resource.data.ped.st == 'BORRADOR'
+        && request.resource.data.status in ['REGISTRADO', 'ESPERA_REPUESTOS'] && request.resource.data.ped.st in ['BORRADOR', 'ENVIADO'];
       // anular (o tocar uno anulado) solo supervisor/planner
       allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk()
         && ((request.resource.data.status != 'ANULADO' && resource.data.get('status', '') != 'ANULADO') || isSup()));
@@ -109,8 +121,8 @@ service cloud.firestore {
     // Contadores de numeración correlativa (BL, OT, RP, PA, HP): cualquiera del personal toma el siguiente número; nunca retrocede; solo el planner puede borrarlo para reiniciar la numeración.
     match /counters/{id} {
       allow read: if isStaff();
-      allow create: if isWriter() && id in ['bk', 'ot', 'rp', 'pa', 'hp', 'pd'] && request.resource.data.n is int && request.resource.data.n > 0;
-      allow update: if isWriter() && request.resource.data.n is int && request.resource.data.n > resource.data.n;
+      allow create: if (isWriter() || (role() == 'repuestos' && id == 'pd')) && id in ['bk', 'ot', 'rp', 'pa', 'hp', 'pd'] && request.resource.data.n is int && request.resource.data.n > 0;
+      allow update: if (isWriter() || (role() == 'repuestos' && id == 'pd')) && request.resource.data.n is int && request.resource.data.n > resource.data.n;
       allow delete: if isAdmin(); // solo el planner puede reiniciar un contador (p. ej. al empezar de cero)
     }
 
