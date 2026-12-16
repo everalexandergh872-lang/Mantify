@@ -142,12 +142,12 @@ function del(col,id){
 function tab(t){
   if($('t-'+t).style.display==='none')t=isRep()?'ped':'dash';
   cur=t;
-  for(const k of['dash','back','hp','pm','plan','ped','gr','tr','hr','est','rep','fleet','sup','adm']){
+  for(const k of['dash','back','hp','pm','plan','ped','gr','tr','hr','est','rep','seg','fleet','sup','adm']){
     $('v-'+k).classList.toggle('hidden',k!==t);
     $('t-'+k).className='btn navb '+(k===t?'bg-amber-500 text-slate-950':'text-slate-300 hover:bg-slate-700');
   }
   document.body.classList.toggle('in-hr',t==='hr'); // para ocultar el + flotante en el registro diario (compatible con móviles antiguos)
-  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','gr','tr','hr','est','rep','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
+  if($('t-more'))$('t-more').classList.toggle('more-on',['plan','gr','tr','hr','est','rep','seg','fleet','sup','adm'].includes(t)); // en el teléfono esos apartados viven en "Más"
   try{$('t-'+t).scrollIntoView({block:'nearest',inline:'center'})}catch(_){}
   eqnTab(t);navEdge();try{window.scrollTo(0,0)}catch(_){}
   render();
@@ -157,7 +157,7 @@ function navEdge(){const n=$('nav');n.classList.toggle('more-r',n.scrollLeft+n.c
 $('nav').addEventListener('scroll',navEdge,{passive:true});addEventListener('resize',navEdge);
 function renderDash(){if(isAdmin())renderDashAdm();else if(isSup())renderDashSup();else renderDashTec()}
 function render(){ renderSide();hpRenderAll();if(bkDetId&&$('bkd')&&!$('modal').classList.contains('hidden'))bkDetail(bkDetId,true);
-  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='hr')renderHr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='ped')renderPed();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else renderFleet(); supBadge(); if(window.pedAlertCheck)pedAlertCheck() }
+  if(cur==='dash')renderDash();else if(cur==='back')renderBack();else if(cur==='sup')renderSup();else if(cur==='adm')renderAdm();else if(cur==='gr')renderGr();else if(cur==='tr')renderTr();else if(cur==='hr')renderHr();else if(cur==='pm')renderPm();else if(cur==='plan')renderPlan();else if(cur==='ped')renderPed();else if(cur==='rep')renderRep();else if(cur==='est')esRefresh();else if(cur==='seg')renderSeg();else renderFleet(); supBadge(); if(window.pedAlertCheck)pedAlertCheck() }
 function supBadge(){const n=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION').length+f40Pend().length;
   $('t-sup').innerHTML='<span class="ic">🛡️'+(n?`<span class="bdg" style="border-width:1px;background:#7e22ce;color:#fff;border-color:#7e22ce;position:absolute;top:-6px;left:60%;font-size:10px;padding:0 5px;line-height:15px">${n}</span>`:'')+'</span><span class="lbl">Supervisor</span>'}
 const eqOf=id=>fleet.find(f=>f.id===id)||{code:'N/A',brand:'Equipo',model:'eliminado',serialNumber:'N/A'};
@@ -1517,7 +1517,7 @@ async function doReset(ev){ev.preventDefault();const em=ev.target.email.value.tr
 function blocked(msg){showLogin(`<p class="text-sm text-amber-400">${esc(msg)}</p><button type="button" onclick="logout(true)" class="btn bg-slate-700 w-full">Cerrar sesión</button>`)}
 
 /* ---------- Sesión ---------- */
-function stopData(){pedLibres=[];eqnStop();esStop();unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];loadedCols.clear();fleet=[];backlogs=[];pms=[];grs=[];gpl=[];trs=[];trp=[];sps=[];usersList=[];staffList=[]}
+function stopData(){pedLibres=[];eqnStop();esStop();segStop();unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];loadedCols.clear();fleet=[];backlogs=[];pms=[];grs=[];gpl=[];trs=[];trp=[];sps=[];usersList=[];staffList=[]}
 // al salir se borra la copia offline de Firestore para que el siguiente usuario del equipo no vea datos ajenos
 // antes se suben los cambios pendientes: clearPersistence borra también la cola offline
 async function logout(force){
@@ -1566,6 +1566,7 @@ function applyRole(){
   $('t-tr').style.display=permVe('tr')?'':'none';
   $('t-hr').style.display=permVe('hr')?'':'none';
   $('t-est').style.display=permVe('est')?'':'none';
+  $('t-seg').style.display=permVe('seg')?'':'none';
   $('bt-fleet').style.display=isAdmin()?'':'none';
   if($('bt-fimp'))$('bt-fimp').style.display=isAdmin()?'':'none';
   if($('bt-fdelall'))$('bt-fdelall').style.display=isAdmin()?'':'none';

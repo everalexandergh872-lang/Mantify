@@ -165,6 +165,20 @@ service cloud.firestore {
       allow write: if isSup() && id == 'general';
     }
 
+    // ====== SEGURIDAD: hojas MSDS y PETS ======
+    // Todo el personal las lee; cargan y editan supervisor o planner; eliminan el planner o el jefe.
+    match /seg_docs/{id} {
+      allow read: if isStaff();
+      allow create, update: if isSup() && request.resource.data.id == id && request.resource.data.tipo in ['MSDS', 'PETS'];
+      allow delete: if isJefe();
+    }
+    // El archivo va en partes (máx. 1 MB por documento); nunca se sobrescriben. Supervisor borra al reemplazar un archivo.
+    match /seg_partes/{id} {
+      allow read: if isStaff();
+      allow create: if isSup() && request.resource.data.id == id && request.resource.data.d is bytes && request.resource.data.d.size() < 1000000;
+      allow delete: if isSup();
+    }
+
     // ====== HOJAS DE PARADA (SGG-FOR-MTTO-41) ======
     // Hoja: todo el personal la lee (la pantalla muestra a cada técnico solo las suyas); crean técnico, supervisor y jefe;
     // las firmas, el cambio de supervisor/técnicos y los estados finales se controlan por perfil; solo el planner la elimina.
