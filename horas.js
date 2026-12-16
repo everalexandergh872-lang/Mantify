@@ -38,6 +38,8 @@ function hrPrevFinal(fid,fecha){let b=null;for(const r of hrRegs)if(r.fleetId===
 // lectura inicial = última lectura final registrada; si el equipo aún no tiene registros, la lectura actual de Mantify
 function hrIni(e,fecha){const p=hrPrevFinal(e.id,fecha);if(p!=null)return p;const h=Number(e.hours);return h>0?h:null}
 const hrReg=(fid,fecha)=>hrRegs.find(r=>r.id===hrId(fid,fecha));
+// el registro de ult. HR cargado solo no se edita. Queda libre si no hay dato, o si es una fecha anterior al primer registro del equipo
+const hrFijo=(fid,fecha,ini)=>ini!=null&&(!!hrReg(fid,fecha)||hrPrevFinal(fid,fecha)!=null||!hrLastDate(fid));
 
 /* ---------- Guardado (colecciones hr_registros y hr_equipos) ---------- */
 function hrWrite(col,obj,arr,setArr){
@@ -91,7 +93,7 @@ function hrDiaView(){
     const r=hrReg(e.id,fecha),ini=r?r.inicial:hrIni(e,fecha),u=hrUni(e),lbl=u==='KM'?'km':'h';
     return `<tr data-fid="${esc(e.id)}"><td class="nw"><b class="text-amber-400">${esc(e.code)}</b>${r?' <span class="text-emerald-400" title="Registrado">✔</span>':''}<span class="lsub">${esc(e.category||'')} · ${esc(e.brand||'')} ${esc(e.model||'')}</span></td>
      <td><input class="inp" data-hrg="1" name="ubic" value="${esc(r?r.ubicacion:(e.location||''))}" maxlength="60" style="min-width:8rem"></td>
-     <td><input class="inp" data-hrg="1" name="ini" type="number" step="0.1" min="0" inputmode="decimal" value="${ini==null?'':ini}" oninput="hrCalc(this)" style="min-width:6.5rem"></td>
+     <td><input class="inp" ${hrFijo(e.id,fecha,ini)?'readonly tabindex="-1" title="Se carga automáticamente"':'data-hrg="1"'} name="ini" type="number" step="0.1" min="0" inputmode="decimal" value="${ini==null?'':ini}" oninput="hrCalc(this)" style="min-width:6.5rem"></td>
      <td><input class="inp" data-hrg="1" name="fin" type="number" step="0.1" min="0" inputmode="decimal" value="${r&&r.final!=null?r.final:''}" oninput="hrCalc(this)" style="min-width:6.5rem" placeholder="${u}"></td>
      <td class="num"><b class="hr-tot">${r?hrFmt(r.total):'—'}</b> <span class="text-xs text-slate-400">${lbl}</span></td>
      <td><input class="inp" data-hrg="1" name="obs" value="${esc(r?r.obs:'')}" maxlength="200" placeholder="Observaciones" style="min-width:10rem"></td></tr>`}).join('');
@@ -151,7 +153,7 @@ function hrForm(id){
    <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Fecha *<input class="inp mt-1 font-normal" type="date" name="fecha" required max="${today()}" value="${fecha}" onchange="hrFormIni()" ${old?'readonly':''}></label>
     <label class="block text-xs text-slate-400 font-semibold">Flota<select class="inp mt-1 font-normal" name="fl" onchange="hrFormFl(this.value)" ${old?'disabled':''}><option value="">Seleccionar flota…</option>${hrFlotas().map(f=>`<option value="${esc(f)}" ${f===fl0?'selected':''}>${esc(f)}</option>`).join('')}</select></label></div>
    <label class="block text-xs text-slate-400 font-semibold">Equipo *<select class="inp mt-1 font-normal" name="fid" required onchange="hrFormIni()" ${old?'disabled':''}></select></label>
-   <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Registro de ult. HR<input class="inp mt-1 font-normal" type="number" step="0.1" min="0" name="ini" value="${old&&old.inicial!=null?old.inicial:''}" oninput="hrFormCalc()"></label>
+   <div class="g2"><label class="block text-xs text-slate-400 font-semibold">Registro de ult. HR<input class="inp mt-1 font-normal" type="number" step="0.1" min="0" name="ini" ${old&&old.inicial!=null?'readonly':''} value="${old&&old.inicial!=null?old.inicial:''}" oninput="hrFormCalc()"></label>
     <label class="block text-xs text-slate-400 font-semibold">Horómetro actual *<input class="inp mt-1 font-normal" type="number" step="0.1" min="0" name="fin" required value="${old&&old.final!=null?old.final:''}" oninput="hrFormCalc()"></label></div>
    <p class="text-sm">Total: <b id="hrf-tot">—</b></p>
    <label class="block text-xs text-slate-400 font-semibold">Ubicación<input class="inp mt-1 font-normal" name="ubic" maxlength="60" value="${esc(old?old.ubicacion:'')}"></label>
@@ -170,7 +172,7 @@ function hrFormIni(){ // al elegir equipo o fecha: lectura inicial y ubicación 
   const m=$('modal'),fid=m.querySelector('[name=fid]').value,fecha=m.querySelector('[name=fecha]').value,e=fleet.find(f=>f.id===fid);
   if(!e||!fecha)return;
   const ex=hrReg(fid,fecha),ini=ex?ex.inicial:hrIni(e,fecha);
-  m.querySelector('[name=ini]').value=ini==null?'':ini;
+  const c=m.querySelector('[name=ini]');c.value=ini==null?'':ini;c.readOnly=hrFijo(fid,fecha,ini);
   const u=m.querySelector('[name=ubic]');if(!u.value)u.value=e.location||'';
   const f=m.querySelector('[name=fin]');if(ex&&f.value==='')f.value=ex.final==null?'':ex.final;
   hrFormCalc();
