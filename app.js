@@ -140,7 +140,7 @@ function del(col,id){
 
 /* ---------- Navegación ---------- */
 function tab(t){
-  if($('t-'+t).style.display==='none')t=isRep()?'ped':'dash';
+  if($('t-'+t).style.display==='none'){toast('🚫 El planner no ha habilitado ese apartado para tu perfil');if(permTab(cur))return;t=permInicio()}
   cur=t;
   for(const k of['dash','back','hp','pm','plan','ped','gr','tr','hr','est','rep','seg','fleet','sup','adm']){
     $('v-'+k).classList.toggle('hidden',k!==t);
@@ -1066,8 +1066,8 @@ function dashHello(){const d=new Date(),dn=['domingo','lunes','martes','miércol
 function dashQuick(){
   const big=(ic,l,f,c,bg)=>`<button onclick="${f}" style="display:flex;align-items:center;gap:.6rem;text-align:left;background:${bg};border:1px solid ${c}66;border-radius:.9rem;padding:.8rem .9rem;color:#f8fafc;min-height:56px"><span style="font-size:24px">${ic}</span><span style="font-size:14px;font-weight:700;line-height:1.2">${l}</span></button>`;
   const sm=(ic,l,f)=>`<button onclick="${f}" style="background:#1e293b;border:1px solid #334155;border-radius:.8rem;padding:.55rem .2rem;text-align:center;color:#e2e8f0;min-height:62px"><span style="display:block;font-size:20px;line-height:1.3">${ic}</span><span style="display:block;font-size:11px;line-height:1.2">${l}</span></button>`;
-  return `<div class="space-y-2"><div style="display:grid;gap:.5rem;grid-template-columns:1fr">${big('📝','Registrar intervención',"openStop('','full')",'#2dd4bf','rgba(45,212,191,.12)')}</div>
-  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${1+(permVe('gr')?1:0)+(permVe('tr')?1:0)},1fr)">${sm('🔧','Backlog',"qaBack()")}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')"):''}${permVe('tr')?sm('📏','Neumáticos',"qaPick('tr')"):''}</div></div>`}
+  return `<div class="space-y-2">${permVe('rep')?`<div style="display:grid;gap:.5rem;grid-template-columns:1fr">${big('📝','Registrar intervención',"openStop('','full')",'#2dd4bf','rgba(45,212,191,.12)')}</div>`:''}
+  <div style="display:grid;gap:.5rem;grid-template-columns:repeat(${(permVe('back')?1:0)+(permVe('gr')?1:0)+(permVe('tr')?1:0)||1},1fr)">${permVe('back')?sm('🔧','Backlog',"qaBack()"):''}${permVe('gr')?sm('🛢️','Engrase',"qaPick('gr')"):''}${permVe('tr')?sm('📏','Neumáticos',"qaPick('tr')"):''}</div></div>`}
 function dashValidar(){
   if(!isSup())return '';
   const l=[...backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&!b.viaRep).map(b=>({t:'Backlog '+bkNo(b),e:eqOf(b.fleetId),x:b.component,f:`openValidate('${b.id}')`})),...pms.filter(p=>p.status==='PENDIENTE_VALIDACION').map(p=>({t:'Preventivo',e:eqOf(p.fleetId),x:p.plan,f:`openValidatePm('${p.id}')`}))];
@@ -1119,7 +1119,7 @@ function dashAvance(){
 }
 function renderDashTec(){
   const wait=backlogs.filter(b=>b.status==='PENDIENTE_VALIDACION'&&b.closeUid===me.uid).length+pms.filter(p=>p.status==='PENDIENTE_VALIDACION'&&p.closeUid===me.uid).length;
-  $('v-dash').innerHTML=dashHeroTec()+hpDashCard()+dashFirst()+(wait?`<div class="bg-violet-500/10 border border-violet-500/30 rounded-xl p-3 text-sm text-violet-300">⏳ Tienes ${wait} cierre(s) esperando validación del supervisor.</div>`:'')+dashPend('📋 Mi día')+dashAvance();
+  $('v-dash').innerHTML=dashHeroTec()+(permVe('hp')?hpDashCard():'')+dashFirst()+(wait?`<div class="bg-violet-500/10 border border-violet-500/30 rounded-xl p-3 text-sm text-violet-300">⏳ Tienes ${wait} cierre(s) esperando validación del supervisor.</div>`:'')+dashPend('📋 Mi día')+dashAvance();
 }
 function renderDashSup(){$('v-dash').innerHTML=dashBk()+dashOther()}
 
@@ -1127,7 +1127,7 @@ function renderDashSup(){$('v-dash').innerHTML=dashBk()+dashOther()}
 function quickAdd(){
   if(!fleet.length){note('Primero registra equipos en la pestaña Equipos.');return}
   const b=(ic,l,f)=>`<button onclick="${f}" class="btn bg-slate-700" style="padding:1rem .5rem;text-align:center"><span style="display:block;font-size:26px">${ic}</span><span style="display:block" class="text-xs">${l}</span></button>`;
-  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${b('🔧','Nuevo backlog','qaBack()')}${permVe('gr')?b('🛢️','Registrar engrase',"qaPick('gr')")+b('📏','Medir neumáticos',"qaPick('tr')"):''}${b('🛑','Hoja de parada',"hide();tab('hp')")}${b('📝','Registrar intervención',"hide();openStop('','full')")}</div>`,'24rem');
+  show(`<div class="flex justify-between"><h3 class="font-bold">➕ Registro rápido</h3><button type="button" onclick="hide()" class="text-slate-400 text-xl">✕</button></div><div style="display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-top:.75rem">${permVe('back')?b('🔧','Nuevo backlog','qaBack()'):''}${permVe('gr')?b('🛢️','Registrar engrase',"qaPick('gr')")+b('📏','Medir neumáticos',"qaPick('tr')"):''}${permVe('hp')?b('🛑','Hoja de parada',"hide();tab('hp')"):''}${permVe('rep')?b('📝','Registrar intervención',"hide();openStop('','full')"):''}</div>`,'24rem');
 }
 function qaBack(){hide();openBack()}
 function qaPick(k){
@@ -1551,13 +1551,14 @@ function initAuth(){
 function applyRole(){
   supOk=isSup();
   if(isRep()){ // responsable de repuestos: «Requerimientos» y los apartados que el planner le marque en Admin
-    const ve=['ped','plan','pm','gr','tr','hr','est','seg'].filter(permVe).map(k=>'t-'+k);if(ve.length>1)ve.push('t-more');
+    const ve=['dash','back','hp','rep','ped','plan','pm','gr','tr','hr','est','seg'].filter(permTab).map(k=>'t-'+k);if(ve.length>1)ve.push('t-more');
     document.querySelectorAll('#nav .navb').forEach(b=>{b.style.display=ve.includes(b.id)?'':'none'});
     ['fab','bt-pm','bt-imp','bt-mod-pm'].forEach(i=>{if($(i))$(i).style.display='none'});const gs=document.querySelector('.gsearch');if(gs)gs.style.display='none';
     $('userbox').innerHTML=`<button type="button" onclick="openMe()" title="Mi perfil" style="text-align:right;line-height:1.2;max-width:8.5rem;overflow:hidden;min-height:44px"><b class="text-slate-200" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(me.name)}</b><span class="text-slate-400" style="display:block">Repuestos</span></button><button type="button" onclick="logout()" class="btn bg-slate-800 border border-slate-700 !py-1" style="min-height:44px">Salir</button>`;
     return}
-  if($('fab'))$('fab').style.display='';const gs0=document.querySelector('.gsearch');if(gs0)gs0.style.display='';
-  ['t-dash','t-back','t-hp','t-rep','t-fleet','t-more'].forEach(i=>{if($(i))$(i).style.display=''});
+  if($('fab'))$('fab').style.display=['back','hp','rep','gr'].some(permVe)?'':'none';const gs0=document.querySelector('.gsearch');if(gs0)gs0.style.display='';
+  ['t-fleet','t-more'].forEach(i=>{if($(i))$(i).style.display=''});
+  ['dash','back','hp','rep'].forEach(k=>{$('t-'+k).style.display=permTab(k)?'':'none'});
   $('t-ped').style.display=permVe('ped')?'':'none';
   $('t-sup').style.display=supOk?'':'none';$('t-sup').style.order=supOk?'1':'';
   $('t-adm').style.display=isAdmin()?'':'none';
@@ -1584,7 +1585,7 @@ function startApp(){
   let lastPend=0;staffListen();permListen();
   if(db&&isAdmin())unsubs.push(db.collection('users').onSnapshot(s=>{usersList=s.docs.map(d=>d.data());migratePw();setTimeout(staffSync,1500);if(cur==='adm')renderAdm();
     const np=usersList.filter(u=>u.pending).length;if(np>lastPend)toast('📝 '+np+' solicitud(es) de acceso por aprobar en Admin');lastPend=np},e=>console.error(e)));
-  tab(isRep()?'ped':'dash');openEquipHash();
+  tab(isRep()?'ped':permInicio());openEquipHash();
   let asked=false;try{asked=sessionStorage.getItem('sigAsk')==='1';sessionStorage.setItem('sigAsk','1')}catch(_){}
   if(db&&me.uid!=='local'&&!me.signature&&!asked&&!isRep())setTimeout(()=>{if(!me.signature&&$('modal').classList.contains('hidden'))ask('Aún no tienes tu firma registrada. Regístrala una sola vez y se cargará sola en tus cierres y validaciones.',openMe,'✍️ Registrar firma','bg-amber-500 text-slate-950')},900);
 }

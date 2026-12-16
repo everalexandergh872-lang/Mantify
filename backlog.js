@@ -77,18 +77,19 @@ function sideOpen(){document.body.classList.add('side-open');const t=$('t-more')
 function sideClose(){document.body.classList.remove('side-open');const t=$('t-more');if(t)t.setAttribute('aria-expanded','false')}
 document.addEventListener('click',e=>{if(document.body.classList.contains('side-open')&&e.target.closest&&e.target.closest('#side button'))sideClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('side-open'))sideClose()});
-function bkGo(sub,st){bkSub=bkCan(sub||'list')?(sub||'list'):'list';if(st!=null){bkF.st=st;bkF.venc=false}if(cur!=='back')tab('back');else render()}
+function bkGo(sub,st){bkSub=bkCan(sub||'list')?(sub||'list'):bkIni();if(st!=null){bkF.st=st;bkF.venc=false}if(cur!=='back')tab('back');else render()}
 function gSearch(v){
   v=(v||'').trim();if(!v)return;const q=v.toLowerCase(),e=fleet.find(x=>String(x.code).toLowerCase()===q);
   if(e){openEquip(e.id);return}
-  const hp=(typeof hojas!=='undefined'?hojas:[]).find(x=>String(x.num||'').toLowerCase()===q);if(hp){tab('hp');hpOpen(hp.id);return}
-  const b=backlogs.find(x=>String(x.id).toLowerCase()===q||String(x.num||'').toLowerCase()===q||(x.hpNum&&String(x.hpNum).toLowerCase()===q));if(b){bkDetail(b.id);return}
+  const hp=(typeof hojas!=='undefined'?hojas:[]).find(x=>String(x.num||'').toLowerCase()===q);if(hp&&permVe('hp')){tab('hp');hpOpen(hp.id);return}
+  const b=backlogs.find(x=>String(x.id).toLowerCase()===q||String(x.num||'').toLowerCase()===q||(x.hpNum&&String(x.hpNum).toLowerCase()===q));if(b&&permVe('back')){bkDetail(b.id);return}
   bkF.q=v;bkF.st='';bkGo('list');
 }
 
 /* ---------- Vista Backlogs ---------- */
 let bkSub='list',bkF={q:'',st:'',pr:'',sy:'',fa:'',venc:false},bkDetId=null,bkView='list';
-const BK_PRIV=['fal'];const bkCan=k=>!BK_PRIV.includes(k)||permVe(k); // Fallas: según lo que el planner marque en Admin (permisos.js)
+const bkCan=k=>k==='list'?permVe('back'):k==='fal'?permVe('fal'):true; // según lo que el planner marque en Admin (permisos.js)
+const bkIni=()=>bkCan('list')?'list':'fal';
 const BK_SUBS=[['list','🔧 Backlogs'],['fal','⚠️ Fallas recurrentes']]; // "Órdenes de trabajo" fue reemplazado por Hojas de parada (el histórico está en solo lectura dentro de ese módulo)
 function bkSet(k,v){bkF[k]=k==='venc'?!bkF.venc:v;renderBack()}
 function bkFiltered(){
@@ -121,7 +122,7 @@ function bkAprBanner(){
 }
 function renderBack(){
   const el=$('v-back');if(!el)return;
-  if(!bkCan(bkSub))bkSub='list';
+  if(!bkCan(bkSub))bkSub=bkIni();
   const subBar=`<div class="subbar">${BK_SUBS.filter(([k])=>bkCan(k)).map(([k,l])=>`<button type="button" onclick="bkGo('${k}')" class="btn ${bkSub===k?'bg-amber-500 text-slate-950':'bg-slate-700'} !py-1" style="white-space:nowrap">${l}</button>`).join('')}</div>`;
   if(bkSub==='fal'){el.innerHTML=subBar+falView();return}
   const l=bkFiltered(),systems=[...new Set([...BK_SYS,...backlogs.map(b=>b.system).filter(Boolean)])],fams=[...new Set(fleet.map(e=>e.category).filter(Boolean))].sort();
