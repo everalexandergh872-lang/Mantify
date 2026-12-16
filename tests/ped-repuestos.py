@@ -77,6 +77,16 @@ async def main():
     check('tomar escribe solo campos permitidos',w[0][1]==sorted(['ped.eta','ped.st','ped.procAt','ped.procBy','reqs','log','updatedBy','updatedAt']))
     check('atendido escribe solo campos permitidos y pasa el backlog a Planificado',w[1][1]==sorted(['ped.st','ped.doneAt','ped.doneBy','ped.alert','reqs','log','status','updatedBy','updatedAt']) and w[1][2]=='PLANIFICADO')
     await ev("db=null;hide()")
+    # supervisor de transporte: aprueba el backlog, pero no valida pedidos
+    t=await ev("""(async()=>{const SIG='"""+SIG+"""';me={uid:'x1',name:'Trans Uno',role:'supervisor',position:'Supervisor de transporte',signature:SIG};
+      staffList=[{uid:'x1',name:'Trans Uno',role:'supervisor',position:'Supervisor de transporte',active:true},{uid:'s1',name:'Sup Uno',role:'supervisor',position:'Supervisor de mantenimiento',active:true}];
+      backlogs.push({id:'B2',num:'BL-0010',status:'ESPERA_REPUESTOS',apr:'SUPERVISOR',fleetId:'f1',component:'x',log:[],reqs:[],ped:{num:'PD-0004',st:'ENVIADO',items:[{m:'Faja'}]}});
+      bkVb('B2','vbSup');await new Promise(r=>setTimeout(r,200));const b=pedFind('B2');
+      return {apr:b.apr,st:b.ped.st,firma:!!(b.ped.rcv&&b.ped.rcv.sig),puede:pedCanSign(b),lista:pedValidadores().flatMap(g=>g[1].map(u=>u.name))}})()""")
+    check('transporte aprueba el backlog y el pedido queda sin validar',t['apr']=='APROBADO' and t['st']=='ENVIADO' and not t['firma'] and not t['puede'])
+    check('transporte no aparece como validador',t['lista']==['Sup Uno'])
+    check('mantenimiento sí puede validarlo',await ev("(me=SUP,pedCanSign(pedFind('B2')))"))
+    await ev("hide();me=REP")
     # celular
     await pg.set_viewport_size({'width':390,'height':844});await ev("pedF.st='';render()");await pg.wait_for_timeout(500)
     if OUT: await pg.screenshot(path=OUT+'/4-celular.png')

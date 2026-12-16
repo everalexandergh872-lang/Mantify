@@ -28,11 +28,13 @@ function pedPatch(b,campos){
   Object.keys(c).forEach(k=>{const ks=k.split('.'),fin=ks.pop();let o=n;ks.forEach(x=>o=o[x]=o[x]||{});o[fin]=c[k]});
   return put('backlogs',n);
 }
+// los supervisores de transporte no validan pedidos
+const esSupTransporte=u=>!!u&&u.role==='supervisor'&&/transporte/i.test(u.position||'');
 // requerimiento libre con validador elegido: solo esa persona (o el planner) da el V°B°
-const pedCanSign=b=>esLogistica()&&(isAdmin()||!((b||{}).ped||{}).vbUid||b.ped.vbUid===me.uid);
+const pedCanSign=b=>esLogistica()&&!esSupTransporte(me)&&(isAdmin()||!((b||{}).ped||{}).vbUid||b.ped.vbUid===me.uid);
 // quiénes se pueden elegir como validador, agrupados por rol
 function pedValidadores(){
-  const L=techList().filter(u=>u.uid&&(u.role==='supervisor'||(u.role==='admin'&&/gerente/i.test(u.position||''))));
+  const L=techList().filter(u=>u.uid&&!esSupTransporte(u)&&(u.role==='supervisor'||(u.role==='admin'&&/gerente/i.test(u.position||''))));
   const g=u=>/gerente/i.test(u.position||'')?'Gerente':/jefe/i.test(u.position||'')?'Jefe de mantto.':'Supervisor';
   return ['Supervisor','Jefe de mantto.','Gerente'].map(t=>[t,L.filter(u=>g(u)===t)]).filter(x=>x[1].length);
 }

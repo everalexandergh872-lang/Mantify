@@ -105,6 +105,13 @@ service cloud.firestore {
         && request.resource.data.ped.alert.diff(resource.data.ped.alert).affectedKeys().hasOnly(['seen']);
     }
 
+    // Los supervisores de transporte no validan pedidos: no pueden poner la firma del V°B° (sí se limpia al devolver o reenviar)
+    function pedVbTransporteOk() {
+      let firma = request.resource.data.get('ped', {}).get('rcv', null);
+      return !(role() == 'supervisor' && profile().get('position', '').lower().matches('.*transporte.*'))
+        || firma == null || firma == resource.data.get('ped', {}).get('rcv', null);
+    }
+
     // Backlogs: todos crean y cierran; solo supervisor/planner pueden dejarlos COMPLETADO; solo el planner borra.
     match /backlogs/{id} {
       allow read: if isStaff();
@@ -117,7 +124,7 @@ service cloud.firestore {
         && request.resource.data.status in ['REGISTRADO', 'ESPERA_REPUESTOS'] && request.resource.data.ped.st in ['BORRADOR', 'ENVIADO'];
       allow update: if repAtiendeOk() || repVistoOk();
       // anular (o tocar uno anulado) solo supervisor/planner
-      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk() && pedVbOk()
+      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk() && pedVbOk() && pedVbTransporteOk()
         && ((request.resource.data.status != 'ANULADO' && resource.data.get('status', '') != 'ANULADO') || isSup()));
       allow delete: if isAdmin();
     }

@@ -109,4 +109,11 @@ await t('repuestos marca Atendido',assertSucceeds(updateDoc(rp('pr1'),{'ped.st':
 await t('repuestos NO regresa un Atendido',assertFails(updateDoc(rp('pr1'),{'ped.st':'PROCESO'})));
 await t('repuestos marca visto el aviso',assertSucceeds(updateDoc(rp('pr1'),{'ped.alert.seen.rep':'c',updatedBy:'Rep',updatedAt:4})));
 await t('supervisor atiende como respaldo',assertSucceeds(updateDoc(doc(db('sup'),'backlogs/pr2'),{'ped.st':'ATENDIDO'})));
+// Supervisor de transporte: no valida pedidos
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  await setDoc(doc(d,'users/transp'),{role:'supervisor',position:'Supervisor de transporte',active:true});
+  await setDoc(doc(d,'backlogs/tr1'),{status:'ESPERA_REPUESTOS',ped:{st:'ENVIADO'}});});
+await t('transporte NO firma el pedido',assertFails(updateDoc(doc(db('transp'),'backlogs/tr1'),{'ped.rcv':{sig:'x'}})));
+await t('transporte sí edita el backlog',assertSucceeds(updateDoc(doc(db('transp'),'backlogs/tr1'),{description:'x'})));
+await t('supervisor de mantenimiento sí firma',assertSucceeds(updateDoc(doc(db('sup'),'backlogs/tr1'),{'ped.rcv':{sig:'x'}})));
 console.log(ok.join('\n'));await env.cleanup();
