@@ -91,4 +91,22 @@ await env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'ba
 await t('otro supervisor NO firma el requerimiento',assertFails(updateDoc(doc(db('sup2'),'backlogs/rv1'),{'ped.rcv':{sig:'x'}})));
 await t('otro supervisor NO se pone como validador',assertFails(updateDoc(doc(db('sup2'),'backlogs/rv1'),{'ped.vbUid':'sup2'})));
 await t('el validador elegido sí firma',assertSucceeds(updateDoc(doc(db('sup'),'backlogs/rv1'),{'ped.rcv':{sig:'x'}})));
+// Flujo del responsable de repuestos: Enviado a repuestos → En proceso → Atendido
+const pr={status:'ESPERA_REPUESTOS',description:'d',reqs:[],log:[],ped:{st:'REPUESTOS',num:'PD-1',rcv:{sig:'x'},items:[{m:'Radiador'}]}};
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  for(const [id,x] of [['pr1',pr],['pr2',pr],['pr3',{...pr,status:'COMPLETADO'}],['pr4',{...pr,ped:{...pr.ped,st:'ENVIADO'}}]])await setDoc(doc(d,'backlogs/'+id),x);});
+const rp=id=>doc(db('rep'),'backlogs/'+id);
+await t('repuestos NO salta directo a Atendido',assertFails(updateDoc(rp('pr1'),{'ped.st':'ATENDIDO'})));
+await t('repuestos NO toma un pedido sin enviar',assertFails(updateDoc(rp('pr4'),{'ped.st':'PROCESO'})));
+await t('repuestos NO toma un backlog cerrado',assertFails(updateDoc(rp('pr3'),{'ped.st':'PROCESO'})));
+await t('repuestos NO cambia ítems al tomar',assertFails(updateDoc(rp('pr1'),{'ped.st':'PROCESO','ped.items':[]})));
+await t('repuestos NO cambia otros datos al tomar',assertFails(updateDoc(rp('pr1'),{'ped.st':'PROCESO',description:'x'})));
+await t('repuestos toma el pedido',assertSucceeds(updateDoc(rp('pr1'),{'ped.st':'PROCESO','ped.eta':'2026-12-20','ped.procAt':'a','ped.procBy':'Rep',reqs:[{id:'PED'}],log:[{t:'x'}],updatedBy:'Rep',updatedAt:1})));
+await t('repuestos corrige la fecha estimada',assertSucceeds(updateDoc(rp('pr1'),{'ped.eta':'2026-12-22',reqs:[],log:[],updatedAt:2})));
+await t('repuestos NO cambia la firma del V°B°',assertFails(updateDoc(rp('pr1'),{'ped.st':'ATENDIDO','ped.rcv':{sig:'y'}})));
+await t('repuestos NO cierra el backlog',assertFails(updateDoc(rp('pr1'),{'ped.st':'ATENDIDO',status:'COMPLETADO'})));
+await t('repuestos marca Atendido',assertSucceeds(updateDoc(rp('pr1'),{'ped.st':'ATENDIDO','ped.doneAt':'b','ped.doneBy':'Rep','ped.alert':{at:'b',seen:{}},status:'PLANIFICADO',reqs:[],log:[],updatedAt:3})));
+await t('repuestos NO regresa un Atendido',assertFails(updateDoc(rp('pr1'),{'ped.st':'PROCESO'})));
+await t('repuestos marca visto el aviso',assertSucceeds(updateDoc(rp('pr1'),{'ped.alert.seen.rep':'c',updatedBy:'Rep',updatedAt:4})));
+await t('supervisor atiende como respaldo',assertSucceeds(updateDoc(doc(db('sup'),'backlogs/pr2'),{'ped.st':'ATENDIDO'})));
 console.log(ok.join('\n'));await env.cleanup();

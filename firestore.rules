@@ -19,7 +19,7 @@ service cloud.firestore {
     function isAdmin() { return role() == 'admin'; }
     function isSup()   { return role() == 'supervisor' || role() == 'admin'; }
     function isStaff() { return role() != 'none'; }
-    // Responsable de repuestos: solo lee, salvo sus propios requerimientos libres (ver backlogs y counters).
+    // Responsable de repuestos: solo lee, salvo sus propios requerimientos libres y el avance de los pedidos enviados a repuestos (ver backlogs y counters).
     function isWriter() { return role() != 'none' && role() != 'repuestos'; }
     // Jefe de mantenimiento: el planner, o un supervisor cuyo cargo dice "Jefe" (el rol de la app es el mismo: supervisor)
     function isJefe() {
@@ -78,6 +78,33 @@ service cloud.firestore {
               || resource.data.ped.get('vbUid', '') in ['', request.auth.uid]));
     }
 
+    // Responsable de repuestos: solo avanza el pedido (Enviado a repuestos → En proceso → Atendido) sin tocar el resto del registro
+    function repAtiendeOk() {
+      let a = resource.data;
+      let d = request.resource.data;
+      return role() == 'repuestos' && !(a.status in ['COMPLETADO', 'ANULADO'])
+        && d.diff(a).affectedKeys().hasOnly(['ped', 'reqs', 'log', 'status', 'updatedAt', 'updatedBy'])
+        && d.ped.diff(a.ped).affectedKeys().hasOnly(['st', 'eta', 'procAt', 'procBy', 'doneAt', 'doneBy', 'alert'])
+        && (
+          // tomar el pedido
+          (a.ped.st == 'REPUESTOS' && d.ped.st == 'PROCESO' && d.status == a.status
+            && d.ped.diff(a.ped).affectedKeys().hasOnly(['st', 'eta', 'procAt', 'procBy']))
+          // corregir la fecha estimada
+          || (a.ped.st == 'PROCESO' && d.ped.st == 'PROCESO' && d.status == a.status
+            && d.ped.diff(a.ped).affectedKeys().hasOnly(['eta']))
+          // atendido: el backlog que esperaba repuestos puede pasar a Planificado
+          || (a.ped.st == 'PROCESO' && d.ped.st == 'ATENDIDO'
+            && d.ped.diff(a.ped).affectedKeys().hasOnly(['st', 'doneAt', 'doneBy', 'alert'])
+            && (d.status == a.status || (a.status == 'ESPERA_REPUESTOS' && d.status == 'PLANIFICADO'))));
+    }
+    // ...y puede marcar como visto el aviso de «pedido atendido»
+    function repVistoOk() {
+      return role() == 'repuestos'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ped', 'updatedAt', 'updatedBy'])
+        && request.resource.data.ped.diff(resource.data.ped).affectedKeys().hasOnly(['alert'])
+        && request.resource.data.ped.alert.diff(resource.data.ped.alert).affectedKeys().hasOnly(['seen']);
+    }
+
     // Backlogs: todos crean y cierran; solo supervisor/planner pueden dejarlos COMPLETADO; solo el planner borra.
     match /backlogs/{id} {
       allow read: if isStaff();
@@ -88,6 +115,7 @@ service cloud.firestore {
       allow update: if repReqOk() && resource.data.get('libre', false) == true && resource.data.get('solUid', '') == request.auth.uid
         && resource.data.status == 'REGISTRADO' && resource.data.ped.st == 'BORRADOR'
         && request.resource.data.status in ['REGISTRADO', 'ESPERA_REPUESTOS'] && request.resource.data.ped.st in ['BORRADOR', 'ENVIADO'];
+      allow update: if repAtiendeOk() || repVistoOk();
       // anular (o tocar uno anulado) solo supervisor/planner
       allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk() && pedVbOk()
         && ((request.resource.data.status != 'ANULADO' && resource.data.get('status', '') != 'ANULADO') || isSup()));

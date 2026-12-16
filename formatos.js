@@ -157,8 +157,8 @@ function bkVb(id,k){
   const b=backlogs.find(x=>x.id===id);if(!b)return;const a=bkApr(b);
   if(k!=='vbSup'||!bkCanVb(b)){note(a==='SUPERVISOR'&&b.vbAsig&&b.vbAsig.name?'Este V°B° le corresponde a '+b.vbAsig.name+' (supervisor asignado).':'Solo el supervisor o jefe de área asignado da este V°B°.');return}
   if(!mySig()){ask('Para dar tu V°B° primero registra tu firma en tu perfil.',openMe,'✍️ Registrar firma','bg-amber-500 text-slate-950');return}
-  const pp=bkPedPend(b),np=pp?{...b.ped,rcv:{name:me.name,pos:me.position||'',uid:me.uid,date:today(),sig:mySig(),eta:'',note:''}}:null; // el mismo V°B° valida también el pedido de materiales
-  put('backlogs',{...b,vbSup:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},vbPl:null,apr:'APROBADO',aprObs:null,...(np?{ped:np,reqs:pedReq({...b,ped:np},'APROBADO','')}:{}),log:bkLog(b,'V°B° del supervisor · '+me.name+(bkAsignado(b)?'':' (Jefe de Mantenimiento, en lugar de '+b.vbAsig.name+')')+' · backlog aprobado'+(np?' · pedido '+(np.num||'')+' validado y firmado':''))});
+  const pp=bkPedPend(b),np=pp?pedConVb(b.ped,{name:me.name,pos:me.position||'',uid:me.uid,date:today(),sig:mySig(),eta:'',note:''}):null; // el mismo V°B° valida también el pedido de materiales
+  put('backlogs',{...b,vbSup:{name:me.name,pos:me.position||'',date:today(),sig:mySig()},vbPl:null,apr:'APROBADO',aprObs:null,...(np?{ped:np,reqs:pedReq({...b,ped:np},'APROBADO','')}:{}),log:bkLog(b,'V°B° del supervisor · '+me.name+(bkAsignado(b)?'':' (Jefe de Mantenimiento, en lugar de '+b.vbAsig.name+')')+' · backlog aprobado'+(np?' · pedido '+(np.num||'')+' validado, firmado y enviado a repuestos':''))});
   toast('✔ Backlog aprobado'+(np?' junto con el pedido '+(np.num||''):''));setTimeout(()=>bkDetail(id,true),60);
 }
 function bkObs(id){
