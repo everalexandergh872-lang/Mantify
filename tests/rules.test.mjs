@@ -85,4 +85,10 @@ await t('repuestos NO se da el V°B°',assertFails(setDoc(doc(db('rep'),'backlog
 await t('repuestos NO edita el de otro',assertFails(updateDoc(doc(db('rep'),'backlogs/lib-otro'),{solUid:'rep'})));
 await t('repuestos numera pedidos',assertSucceeds(setDoc(doc(db('rep'),'counters/pd'),{n:7})));
 await t('repuestos NO numera backlogs',assertFails(setDoc(doc(db('rep'),'counters/bk'),{n:7})));
+// V°B° del requerimiento libre: solo la persona elegida
+const rv={libre:true,status:'ESPERA_REPUESTOS',ped:{st:'ENVIADO',vbUid:'sup'}};
+await env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'backlogs/rv1'),rv)});
+await t('otro supervisor NO firma el requerimiento',assertFails(updateDoc(doc(db('sup2'),'backlogs/rv1'),{'ped.rcv':{sig:'x'}})));
+await t('otro supervisor NO se pone como validador',assertFails(updateDoc(doc(db('sup2'),'backlogs/rv1'),{'ped.vbUid':'sup2'})));
+await t('el validador elegido sí firma',assertSucceeds(updateDoc(doc(db('sup'),'backlogs/rv1'),{'ped.rcv':{sig:'x'}})));
 console.log(ok.join('\n'));await env.cleanup();

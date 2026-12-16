@@ -70,6 +70,14 @@ service cloud.firestore {
         && !('rcv' in d.ped) && !('alert' in d.ped);
     }
 
+    // Requerimiento libre con validador elegido: solo esa persona firma el V°B° y, ya enviado, no se cambia de validador
+    function pedVbOk() {
+      return resource.data.get('libre', false) != true
+        || ((resource.data.ped.st == 'BORRADOR' || request.resource.data.ped.get('vbUid', '') == resource.data.ped.get('vbUid', ''))
+          && (request.resource.data.ped.get('rcv', {}) == resource.data.ped.get('rcv', {})
+              || resource.data.ped.get('vbUid', '') in ['', request.auth.uid]));
+    }
+
     // Backlogs: todos crean y cierran; solo supervisor/planner pueden dejarlos COMPLETADO; solo el planner borra.
     match /backlogs/{id} {
       allow read: if isStaff();
@@ -81,7 +89,7 @@ service cloud.firestore {
         && resource.data.status == 'REGISTRADO' && resource.data.ped.st == 'BORRADOR'
         && request.resource.data.status in ['REGISTRADO', 'ESPERA_REPUESTOS'] && request.resource.data.ped.st in ['BORRADOR', 'ENVIADO'];
       // anular (o tocar uno anulado) solo supervisor/planner
-      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk()
+      allow update: if isAdmin() || (isWriter() && resource.data.status != 'COMPLETADO' && closeUidOk() && validOk() && pedVbOk()
         && ((request.resource.data.status != 'ANULADO' && resource.data.get('status', '') != 'ANULADO') || isSup()));
       allow delete: if isAdmin();
     }
