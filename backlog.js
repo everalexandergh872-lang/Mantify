@@ -324,7 +324,7 @@ async function saveBack(ev,id){
   n.log=ch.reduce((lg,t)=>bkLog({log:lg},t),old.log||[]);
   if(docBig(n))return bad('El backlog tiene demasiadas fotos o muy pesadas. Quita alguna foto e intenta otra vez.');
   // el pedido de materiales viaja junto con el backlog al V°B° del supervisor (se validan ambos documentos)
-  if(need&&(n.ped.items||[]).length&&n.ped.st!=='ATENDIDO'){
+  if(need&&(n.ped.items||[]).length&&n.ped.st!=='ATENDIDO'&&n.ped.st!=='ANULADO'){
     const sb=F.querySelector('button:not([type=button])');if(sb)sb.disabled=true;
     const p={...n.ped};if(!numOf('pd',p.num))p.num=(await takeNums('pd'))[0];
     p.st='ENVIADO';p.sentAt=new Date().toISOString();p.sentBy=me?me.name:'';p.date=today();p.rcv=null;n.ped=p;n.reqs=pedReq(n,'SOLICITADO','');

@@ -87,6 +87,23 @@ async def main():
     check('transporte no aparece como validador',t['lista']==['Sup Uno'])
     check('mantenimiento sí puede validarlo',await ev("(me=SUP,pedCanSign(pedFind('B2')))"))
     await ev("hide();me=REP")
+    # anular desde la bandeja: pedido de backlog y requerimiento libre
+    await ev("""(()=>{const ped=n=>({num:n,st:'REPUESTOS',rcv:{sig:'x'},sentAt:new Date().toISOString(),items:[{m:'Faja'}]});
+      const base={status:'ESPERA_REPUESTOS',fleetId:'f1',component:'x',log:[],reqs:[{id:'PED',num:'PD-0005',st:'APROBADO'}]};
+      document.getElementById('ped-alert')?.remove();backlogs.forEach(x=>{if(x.ped)delete x.ped.alert});
+      backlogs.push({...base,id:'B5',num:'BL-0011',apr:'APROBADO',ped:ped('PD-0005')},{...base,id:'L6',libre:true,num:'REQUERIMIENTO',reqs:[],ped:ped('PD-0006')});pedF.st='ATENDER';tab('ped')})()""")
+    await pg.wait_for_timeout(300)
+    await pg.click("#v-ped button[onclick=\"pedRepAnular('B5')\"]");await pg.click('#modal button:has-text("Anular pedido")')
+    check('sin motivo no se anula',await ev("pedFind('B5').ped.st")=='REPUESTOS')
+    await pg.fill('#ped-anul','Pedido duplicado');await pg.click('#modal button:has-text("Anular pedido")');await pg.wait_for_timeout(300)
+    r=await ev("(b=>[b.ped.st,b.status,b.reqs.length,b.ped.anulBy])(pedFind('B5'))")
+    check('anula solo el pedido; el backlog queda Planificado',r==['ANULADO','PLANIFICADO',0,'Rep Uno'])
+    await ev("pedRepAnular('L6')");await pg.fill('#ped-anul','Ya no se necesita');await pg.click('#modal button:has-text("Anular pedido")');await pg.wait_for_timeout(300)
+    check('requerimiento libre queda anulado',await ev("(b=>b.ped.st+'/'+b.status)(pedFind('L6'))")=='ANULADO/ANULADO')
+    t=await ev("document.getElementById('v-ped').innerText")
+    check('salen de Por atender y aparece el filtro Anulados','PD-0005' not in t and 'PD-0006' not in t and 'Anulados 2' in t)
+    if OUT:
+      await ev("pedF.st='ANULADO';render()");await pg.wait_for_timeout(3000);await pg.screenshot(path=OUT+'/anulados.png')
     # celular
     await pg.set_viewport_size({'width':390,'height':844});await ev("pedF.st='';render()");await pg.wait_for_timeout(500)
     if OUT: await pg.screenshot(path=OUT+'/4-celular.png')

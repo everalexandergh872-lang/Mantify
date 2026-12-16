@@ -84,7 +84,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return role() == 'repuestos' && !(a.status in ['COMPLETADO', 'ANULADO'])
         && d.diff(a).affectedKeys().hasOnly(['ped', 'reqs', 'log', 'status', 'updatedAt', 'updatedBy'])
-        && d.ped.diff(a.ped).affectedKeys().hasOnly(['st', 'eta', 'procAt', 'procBy', 'doneAt', 'doneBy', 'alert'])
+        && d.ped.diff(a.ped).affectedKeys().hasOnly(['st', 'eta', 'procAt', 'procBy', 'doneAt', 'doneBy', 'alert', 'anulAt', 'anulBy', 'anulNota'])
         && (
           // tomar el pedido
           (a.ped.st == 'REPUESTOS' && d.ped.st == 'PROCESO' && d.status == a.status
@@ -95,7 +95,13 @@ service cloud.firestore {
           // atendido: el backlog que esperaba repuestos puede pasar a Planificado
           || (a.ped.st == 'PROCESO' && d.ped.st == 'ATENDIDO'
             && d.ped.diff(a.ped).affectedKeys().hasOnly(['st', 'doneAt', 'doneBy', 'alert'])
-            && (d.status == a.status || (a.status == 'ESPERA_REPUESTOS' && d.status == 'PLANIFICADO'))));
+            && (d.status == a.status || (a.status == 'ESPERA_REPUESTOS' && d.status == 'PLANIFICADO')))
+          // anular un pedido de su bandeja, con motivo (el requerimiento libre queda anulado; un backlog sigue abierto)
+          || (a.ped.st in ['REPUESTOS', 'PROCESO'] && d.ped.st == 'ANULADO'
+            && d.ped.diff(a.ped).affectedKeys().hasOnly(['st', 'anulAt', 'anulBy', 'anulNota'])
+            && d.ped.anulNota is string && d.ped.anulNota.size() > 0
+            && ((a.get('libre', false) == true && d.status == 'ANULADO')
+              || (a.get('libre', false) != true && (d.status == a.status || (a.status == 'ESPERA_REPUESTOS' && d.status == 'PLANIFICADO'))))));
     }
     // ...y puede marcar como visto el aviso de «pedido atendido»
     function repVistoOk() {

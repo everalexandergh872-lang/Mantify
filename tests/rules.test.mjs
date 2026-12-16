@@ -116,4 +116,13 @@ await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
 await t('transporte NO firma el pedido',assertFails(updateDoc(doc(db('transp'),'backlogs/tr1'),{'ped.rcv':{sig:'x'}})));
 await t('transporte sí edita el backlog',assertSucceeds(updateDoc(doc(db('transp'),'backlogs/tr1'),{description:'x'})));
 await t('supervisor de mantenimiento sí firma',assertSucceeds(updateDoc(doc(db('sup'),'backlogs/tr1'),{'ped.rcv':{sig:'x'}})));
+// El responsable de repuestos anula pedidos de su bandeja
+await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+  for(const [id,x] of [['an1',pr],['an2',{...pr,libre:true}],['an3',{...pr,ped:{...pr.ped,st:'ATENDIDO'}}]])await setDoc(doc(d,'backlogs/'+id),x);});
+const anul={'ped.st':'ANULADO','ped.anulAt':'a','ped.anulBy':'Rep','ped.anulNota':'duplicado',reqs:[],log:[]};
+await t('repuestos NO anula sin motivo',assertFails(updateDoc(rp('an1'),{...anul,'ped.anulNota':''})));
+await t('repuestos NO anula el backlog entero',assertFails(updateDoc(rp('an1'),{...anul,status:'ANULADO'})));
+await t('repuestos NO anula un Atendido',assertFails(updateDoc(rp('an3'),anul)));
+await t('repuestos anula el pedido de un backlog',assertSucceeds(updateDoc(rp('an1'),{...anul,status:'PLANIFICADO'})));
+await t('repuestos anula un requerimiento libre',assertSucceeds(updateDoc(rp('an2'),{...anul,status:'ANULADO'})));
 console.log(ok.join('\n'));await env.cleanup();
