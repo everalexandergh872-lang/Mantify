@@ -129,8 +129,66 @@ async function segGuardar(ev,id,tipo){
 async function segVer(id){
   const d=segDocs.find(x=>x.id===id);if(!d)return;
   toast('Abriendo archivo…');
-  try{fileOut(await segLeer(d),d.archivo,esc(d.nombre))}
+  // Planner y Jefe de mantenimiento: descargan y comparten. Técnicos y supervisores: solo visualizan.
+  try{const blob=await segLeer(d);if(segJefe())fileOut(blob,d.archivo,esc(d.nombre));else await segVisor(blob,d)}
   catch(e){console.error(e);note(navigator.onLine?'No se pudo abrir: '+e.message:'Sin conexión: solo se abren los archivos que ya abriste antes en este equipo.')}
+}
+/* ---------- Visor de solo lectura (sin descargar, compartir ni imprimir) ----------
+   No se usa el visor de PDF del navegador porque trae sus propios botones de descarga:
+   las páginas se dibujan como imagen dentro de Mantify con PDF.js. */
+let segV=null,segPdfLib=null;
+function segPdf(){
+  if(!segPdfLib)segPdfLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='libs/pdfjs/pdf.min.js';
+    s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='libs/pdfjs/pdf.worker.min.js';ok(pdfjsLib)};
+    s.onerror=()=>{segPdfLib=null;s.remove();no(new Error('No se pudo cargar el visor. Revisa tu conexión.'))};document.head.appendChild(s)});
+  return segPdfLib;
+}
+function segOnHide(){
+  const v=segV;if(!v)return;segV=null;
+  if(v.obs)v.obs.disconnect();if(v.task)v.task.destroy();if(v.url)URL.revokeObjectURL(v.url);
+  v.box.innerHTML='';
+}
+async function segVisor(blob,d){
+  const pdf=blob.type==='application/pdf',img=blob.type.startsWith('image/');
+  segOnHide();
+  show(`<div class="flex justify-between items-start gap-2"><div style="min-width:0;word-break:break-word"><h3 class="font-bold text-emerald-400">${esc(d.nombre)}</h3><p class="text-xs text-slate-400">👁️ Solo lectura</p></div><button type="button" onclick="hide()" class="btn bg-slate-700">Cerrar</button></div>
+    ${pdf||img?`<div class="flex justify-center items-center gap-2 mt-2"><button type="button" class="btn bg-slate-700 !py-1" onclick="segZoom(-1)" aria-label="Alejar">➖</button><span id="seg-zoom" class="text-xs text-slate-400 mono">100%</span><button type="button" class="btn bg-slate-700 !py-1" onclick="segZoom(1)" aria-label="Acercar">➕</button></div>`:''}
+    <div id="seg-visor" class="seg-visor mt-2" oncontextmenu="return false" ondragstart="return false"></div>`,'60rem');
+  const box=$('seg-visor'),v=segV={box,z:1};
+  if(!pdf&&!img){box.innerHTML='<p class="text-sm text-amber-400 p-4">Este archivo es de Word o Excel y no se puede visualizar aquí. Pide al planner o al jefe de mantenimiento que lo suba en PDF.</p>';return}
+  if(img){v.url=URL.createObjectURL(blob);box.innerHTML=`<img src="${v.url}" alt="${esc(d.nombre)}" draggable="false">`;return}
+  box.innerHTML='<p class="text-sm text-slate-400 p-4">Cargando…</p>';
+  try{
+    const lib=await segPdf(),data=new Uint8Array(await blob.arrayBuffer());
+    if(segV!==v)return; // se cerró mientras cargaba
+    v.task=lib.getDocument({data,isEvalSupported:false,standardFontDataUrl:'libs/pdfjs/standard_fonts/'});
+    const doc=await v.task.promise,pags=[];
+    for(let i=1;i<=doc.numPages;i++)pags.push(await doc.getPage(i));
+    if(segV!==v)return;
+    v.pags=pags;segDibujar();
+  }catch(e){if(segV===v){console.error(e);box.innerHTML='<p class="text-sm text-amber-400 p-4">No se pudo mostrar este PDF (puede estar dañado o protegido con contraseña).</p>'}}
+}
+// cada página se dibuja recién cuando está por verse
+function segDibujar(){
+  const v=segV;if(!v||!v.pags)return;
+  if(v.obs)v.obs.disconnect();
+  const ancho=Math.max(200,v.box.clientWidth-16)*v.z;
+  v.obs=new IntersectionObserver(es=>es.forEach(x=>{
+    if(!x.isIntersecting||segV!==v)return;v.obs.unobserve(x.target);
+    const p=v.pags[+x.target.dataset.i],base=p.getViewport({scale:1});
+    const vp=p.getViewport({scale:Math.min(ancho*Math.min(window.devicePixelRatio||1,2),2400)/base.width});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;x.target.appendChild(c);
+    p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise.catch(e=>console.warn(e));
+  }),{root:v.box,rootMargin:'400px'});
+  v.box.innerHTML='';
+  v.pags.forEach((p,i)=>{const s=p.getViewport({scale:1}),h=document.createElement('div');h.className='seg-pag';h.dataset.i=i;
+    h.style.width=ancho+'px';h.style.aspectRatio=s.width+' / '+s.height;v.box.appendChild(h);v.obs.observe(h)});
+}
+function segZoom(paso){
+  const v=segV;if(!v)return;const z=Math.min(3,Math.max(.5,v.z+paso*.25));if(z===v.z)return;
+  const rel=v.box.scrollTop/(v.box.scrollHeight||1);v.z=z;$('seg-zoom').textContent=Math.round(z*100)+'%';
+  const img=v.box.querySelector('img');if(img)img.style.width=z*100+'%';else segDibujar();
+  v.box.scrollTop=rel*v.box.scrollHeight;
 }
 function segDel(id){
   const d=segDocs.find(x=>x.id===id);if(!d||!segJefe())return;

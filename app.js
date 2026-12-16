@@ -16,7 +16,7 @@ const badge=(m,k)=>`<span class="bdg ${m[k]||''}">${esc(STL[k]||k.replace(/_/g,'
 function field(n,l,v='',x='',t='text'){return `<label class="block text-xs text-slate-400 font-semibold">${l}<input class="inp mt-1 font-normal" name="${n}" type="${t}" value="${esc(v)}" maxlength="500" ${x}></label>`}
 function sel(n,l,o,v){return `<label class="block text-xs text-slate-400 font-semibold">${l}<select class="inp mt-1 font-normal" name="${n}">${o.map(x=>{const [a,b]=Array.isArray(x)?x:[x,x];return `<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`}).join('')}</select></label>`}
 function show(h,w){const m=$('modal');m.innerHTML=`<div class="bg-slate-800 border border-slate-700 rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-4" style="${w?'max-width:'+w:''}">${h}</div>`;m.classList.remove('hidden');m.classList.add('flex');document.body.style.overflow='hidden';_mDirty=false}
-function hide(){const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');document.body.style.overflow='';_mDirty=false;const c=$('m-conf');if(c)c.remove();if(window.hpOnHide)hpOnHide()}
+function hide(){const m=$('modal');m.classList.add('hidden');m.classList.remove('flex');document.body.style.overflow='';_mDirty=false;const c=$('m-conf');if(c)c.remove();if(window.hpOnHide)hpOnHide();if(window.segOnHide)segOnHide()}
 /* ---------- Cierre seguro del modal: un clic fuera no borra lo que ya se escribió ---------- */
 let _mDirty=false,_mDown=null;
 ['input','change'].forEach(t=>document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('#modal'))_mDirty=true},true));
