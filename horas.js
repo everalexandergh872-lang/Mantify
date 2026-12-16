@@ -88,7 +88,7 @@ function hrDiaView(){
   const fecha=hrF.fecha,L=hrEqsFl(hrF.fl),done=L.filter(e=>hrReg(e.id,fecha)),rows=L.filter(e=>!hrF.pend||!hrReg(e.id,fecha));
   const tot=L.reduce((t,e)=>{const r=hrReg(e.id,fecha);return t+(r&&r.unidad!=='KM'?r.total:0)},0);
   const kpis=`<div class="kgrid" style="margin-top:.75rem">${kpi('Equipos en control',L.length,hrF.fl||'Toda la flota','#e2e8f0','🚜')}${kpi('Con registro',done.length,fmtD(fecha),'#22c55e','✅')}${kpi('Pendientes',L.length-done.length,'sin lectura del día','#f59e0b','⏳')}${kpi('Horas del día',hrFmt(tot),'equipos con control en HRS','#60a5fa','⏱️')}</div>`;
-  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:46rem;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))"><label class="hp-fl"><span>Fecha</span><input class="inp" type="date" value="${fecha}" max="${today()}" onchange="hrSet('fecha',this.value||today())"></label><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label><label class="hp-fl" style="display:flex;align-items:end;gap:.4rem;padding-bottom:.5rem"><input type="checkbox" ${hrF.pend?'checked':''} onchange="hrSet('pend',this.checked)" style="width:18px;height:18px"> <span style="margin:0">Ver solo pendientes</span></label></div></div>`;
+  const filt=`<div class="bg-slate-800 border border-slate-700 rounded-xl p-3 mt-3"><div class="hp-f2" style="max-width:46rem;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))"><label class="hp-fl"><span>Fecha</span><input class="inp" type="date" value="${fecha}" max="${today()}" onchange="hrSet('fecha',this.value||today())"></label><label class="hp-fl"><span>Flota</span>${hrFlSel('hrSet.bind(null,\'fl\')',hrF.fl)}</label><label class="hp-fl" style="display:flex;align-items:end;gap:.4rem;padding-bottom:.5rem"><input type="checkbox" ${hrF.pend?'checked':''} onchange="hrSet('pend',this.checked)" style="width:18px;height:18px"> <span style="margin:0">Ver solo pendientes</span></label><button type="button" onclick="hrPlantilla()" class="btn bg-slate-700" style="align-self:end">📥 Descargar Excel</button></div></div>`;
   const body=rows.map((e,i)=>{
     const r=hrReg(e.id,fecha),ini=r?r.inicial:hrIni(e,fecha),u=hrUni(e),lbl=u==='KM'?'km':'h';
     return `<tr data-fid="${esc(e.id)}"><td class="nw"><b class="text-amber-400">${esc(e.code)}</b>${r?' <span class="text-emerald-400" title="Registrado">✔</span>':''}<span class="lsub">${esc(e.category||'')} · ${esc(e.brand||'')} ${esc(e.model||'')}</span></td>
@@ -102,6 +102,23 @@ function hrDiaView(){
    <div class="hr-savebar flex justify-between items-center gap-2 flex-wrap mt-3"><p class="text-xs text-slate-400">La lectura inicial se toma de la última lectura final del equipo. Solo se guardan las filas con lectura final.</p><button type="button" onclick="hrSaveDia()" class="btn bg-amber-500 text-slate-950">💾 Guardar registros del día</button></div>`
    :`<p class="text-sm text-slate-500">${L.length?'No hay equipos pendientes: todos tienen lectura de este día. ✅':'No hay equipos en control. Revisa la pestaña Maestro.'}</p>`;
   return kpis+filt+`<div class="dcard" style="margin-top:.75rem">${tbl}</div>`;
+}
+// Excel con el formato de Plantilla_horometros.xlsx: CÓDIGO · REGISTRO DE ULT. HR · HORÓMETRO ACTUAL (fecha y flota elegidas)
+async function hrPlantilla(){
+  try{
+    await loadXL();
+    const fecha=hrF.fecha,wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Hoja1'),thin={style:'thin'};
+    ws.columns=[{width:15.90625},{width:37.81640625},{width:24.26953125}];
+    const filas=[['CÓDIGO','REGISTRO DE ULT. HR','HORÓMETRO ACTUAL'],...hrEqsFl(hrF.fl).map(e=>{const r=hrReg(e.id,fecha);return [e.code,r?r.inicial:hrIni(e,fecha),r?r.final:null]})];
+    while(filas.length<70)filas.push([null,null,null]); // la plantilla trae la cuadrícula hasta la fila 70
+    filas.forEach((f,i)=>f.forEach((v,j)=>{
+      const c=ws.getCell(i+1,j+1);c.value=v==null?null:v;c.font={name:'Calibri',size:11};c.border={top:thin,left:thin,bottom:thin,right:thin};
+      if(!i){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF9DC3E6'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true}}
+    }));
+    ws.getRow(1).height=25;
+    const fl=hrF.fl?'_'+hrF.fl.replace(/\s+/g,'_'):'';
+    fileOut(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'horometros_'+fecha+fl+'.xlsx','📊 Excel de horómetros listo');
+  }catch(e){note('No se pudo generar el Excel: '+e.message)}
 }
 function hrCalc(inp){
   const tr=inp.closest('tr'),i=hrNum(tr.querySelector('[name=ini]').value),f=hrNum(tr.querySelector('[name=fin]').value),t=tr.querySelector('.hr-tot');
