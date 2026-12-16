@@ -146,16 +146,20 @@ function segPdf(){
 function segOnHide(){
   const v=segV;if(!v)return;segV=null;
   if(v.obs)v.obs.disconnect();if(v.task)v.task.destroy();if(v.url)URL.revokeObjectURL(v.url);
+  clearTimeout(v.t);window.removeEventListener('resize',segAjustar);
   v.box.innerHTML='';
 }
 async function segVisor(blob,d){
   const pdf=blob.type==='application/pdf',img=blob.type.startsWith('image/');
   segOnHide();
-  show(`<div class="flex justify-between items-start gap-2"><div style="min-width:0;word-break:break-word"><h3 class="font-bold text-emerald-400">${esc(d.nombre)}</h3><p class="text-xs text-slate-400">👁️ Solo lectura</p></div><button type="button" onclick="hide()" class="btn bg-slate-700">Cerrar</button></div>
-    ${pdf||img?`<div class="flex justify-center items-center gap-2 mt-2"><button type="button" class="btn bg-slate-700 !py-1" onclick="segZoom(-1)" aria-label="Alejar">➖</button><span id="seg-zoom" class="text-xs text-slate-400 mono">100%</span><button type="button" class="btn bg-slate-700 !py-1" onclick="segZoom(1)" aria-label="Acercar">➕</button></div>`:''}
-    <div id="seg-visor" class="seg-visor mt-2" oncontextmenu="return false" ondragstart="return false"></div>`,'60rem');
+  show(`<div class="seg-bar"><div class="seg-tit"><h3 class="font-bold text-emerald-400">${esc(d.nombre)}</h3><p class="text-xs text-slate-400">👁️ Solo lectura <span id="seg-pg"></span></p></div>
+    ${pdf||img?`<div class="seg-zm"><button type="button" class="btn bg-slate-700 !py-1" onclick="segZoom(-1)" aria-label="Alejar">➖</button><span id="seg-zoom" class="text-xs text-slate-400 mono">100%</span><button type="button" class="btn bg-slate-700 !py-1" onclick="segZoom(1)" aria-label="Acercar">➕</button></div>`:''}
+    <button type="button" onclick="hide()" class="btn bg-slate-700 seg-x" aria-label="Cerrar"><span class="seg-x-t">Cerrar</span><span class="seg-x-i">✕</span></button></div>
+    <div id="seg-visor" class="seg-visor" oncontextmenu="return false" ondragstart="return false"></div>`,'60rem');
+  $('modal').firstElementChild.classList.add('seg-doc'); // en celular ocupa toda la pantalla
   const box=$('seg-visor'),v=segV={box,z:1};
   if(!pdf&&!img){box.innerHTML='<p class="text-sm text-amber-400 p-4">Este archivo es de Word o Excel y no se puede visualizar aquí. Pide al planner o al jefe de mantenimiento que lo suba en PDF.</p>';return}
+  segGestos(v);window.addEventListener('resize',segAjustar);
   if(img){v.url=URL.createObjectURL(blob);box.innerHTML=`<img src="${v.url}" alt="${esc(d.nombre)}" draggable="false">`;return}
   box.innerHTML='<p class="text-sm text-slate-400 p-4">Cargando…</p>';
   try{
@@ -168,27 +172,69 @@ async function segVisor(blob,d){
     v.pags=pags;segDibujar();
   }catch(e){if(segV===v){console.error(e);box.innerHTML='<p class="text-sm text-amber-400 p-4">No se pudo mostrar este PDF (puede estar dañado o protegido con contraseña).</p>'}}
 }
-// cada página se dibuja recién cuando está por verse
+// ancho de la página al 100 %: todo el espacio disponible del visor
+const segAncho=v=>{const s=getComputedStyle(v.box);return Math.max(200,v.box.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight))};
 function segDibujar(){
   const v=segV;if(!v||!v.pags)return;
-  if(v.obs)v.obs.disconnect();
-  const ancho=Math.max(200,v.box.clientWidth-16)*v.z;
-  v.obs=new IntersectionObserver(es=>es.forEach(x=>{
-    if(!x.isIntersecting||segV!==v)return;v.obs.unobserve(x.target);
-    const p=v.pags[+x.target.dataset.i],base=p.getViewport({scale:1});
-    const vp=p.getViewport({scale:Math.min(ancho*Math.min(window.devicePixelRatio||1,2),2400)/base.width});
-    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;x.target.appendChild(c);
-    p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise.catch(e=>console.warn(e));
-  }),{root:v.box,rootMargin:'400px'});
-  v.box.innerHTML='';
+  v.base=segAncho(v);v.box.innerHTML='';
   v.pags.forEach((p,i)=>{const s=p.getViewport({scale:1}),h=document.createElement('div');h.className='seg-pag';h.dataset.i=i;
-    h.style.width=ancho+'px';h.style.aspectRatio=s.width+' / '+s.height;v.box.appendChild(h);v.obs.observe(h)});
+    h.style.width=v.base*v.z+'px';h.style.aspectRatio=s.width+' / '+s.height;v.box.appendChild(h)});
+  segNitidez();segNumero();
 }
-function segZoom(paso){
-  const v=segV;if(!v)return;const z=Math.min(3,Math.max(.5,v.z+paso*.25));if(z===v.z)return;
-  const rel=v.box.scrollTop/(v.box.scrollHeight||1);v.z=z;$('seg-zoom').textContent=Math.round(z*100)+'%';
-  const img=v.box.querySelector('img');if(img)img.style.width=z*100+'%';else segDibujar();
-  v.box.scrollTop=rel*v.box.scrollHeight;
+// dibuja solo las páginas cercanas a la pantalla y libera las demás (los celulares tienen poca memoria para esto)
+function segNitidez(){
+  const v=segV;if(!v||!v.pags)return;
+  if(v.obs)v.obs.disconnect();
+  v.obs=new IntersectionObserver(es=>es.forEach(x=>{
+    if(segV!==v)return;
+    const h=x.target,vieja=h.firstChild;
+    if(!x.isIntersecting){if(vieja){vieja.width=0;vieja.remove();delete h.dataset.px}return}
+    const p=v.pags[+h.dataset.i],base=p.getViewport({scale:1});
+    const px=Math.round(Math.min(v.base*v.z*Math.min(window.devicePixelRatio||1,3),2800));
+    if(+h.dataset.px===px)return;h.dataset.px=px;
+    const vp=p.getViewport({scale:px/base.width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    // la imagen anterior se queda hasta que la nueva está lista, para que no parpadee al hacer zoom
+    p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise.then(()=>{if(+h.dataset.px===px)h.replaceChildren(c)}).catch(e=>console.warn(e));
+  }),{root:v.box,rootMargin:'300px'});
+  v.box.querySelectorAll('.seg-pag').forEach(h=>v.obs.observe(h));
+}
+function segNumero(){
+  const v=segV,el=$('seg-pg');if(!v||!v.pags||!el)return;
+  const medio=v.box.getBoundingClientRect().top+v.box.clientHeight/2,hs=v.box.querySelectorAll('.seg-pag');
+  let n=1;hs.forEach((h,i)=>{if(h.getBoundingClientRect().top<=medio)n=i+1});
+  el.textContent='· pág. '+n+' de '+hs.length;
+}
+// cambia el zoom dejando quieto el punto (x,y) del visor; por defecto, el centro
+function segPonerZoom(z,x,y){
+  const v=segV;if(!v)return;z=Math.min(4,Math.max(.5,z));if(z===v.z)return;
+  const b=v.box,img=b.querySelector('img');if(x===undefined){x=b.clientWidth/2;y=b.clientHeight/2}
+  const r=z/v.z,izq=(b.scrollLeft+x)*r-x,arr=(b.scrollTop+y)*r-y;v.z=z;
+  if(img)img.style.width=z*100+'%';else b.querySelectorAll('.seg-pag').forEach(h=>h.style.width=v.base*z+'px');
+  b.scrollLeft=izq;b.scrollTop=arr;$('seg-zoom').textContent=Math.round(z*100)+'%';
+  clearTimeout(v.t);v.t=setTimeout(segNitidez,200);
+}
+function segZoom(paso){if(segV)segPonerZoom(Math.round((segV.z+paso*.25)*4)/4)}
+// al girar el celular o cambiar el tamaño de la ventana
+function segAjustar(){const v=segV;if(v&&v.pags&&Math.abs(segAncho(v)-v.base)>20)segDibujar()}
+// pellizco con dos dedos y doble toque para acercar
+function segGestos(v){
+  const b=v.box;let d0=0,z0=1,toque=0,tx=0,ty=0,ini=null;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  const punto=(x,y)=>{const r=b.getBoundingClientRect();return[x-r.left,y-r.top]};
+  b.addEventListener('scroll',segNumero,{passive:true});
+  b.addEventListener('touchstart',e=>{const t=e.touches;
+    if(t.length===2){d0=dist(t);z0=v.z;ini=null;toque=0}else ini=t.length===1?[t[0].clientX,t[0].clientY]:null},{passive:true});
+  b.addEventListener('touchmove',e=>{const t=e.touches;
+    if(t.length!==2||!d0)return;e.preventDefault();
+    segPonerZoom(z0*dist(t)/d0,...punto((t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2))},{passive:false});
+  b.addEventListener('touchend',e=>{
+    if(e.touches.length<2)d0=0;
+    const c=e.changedTouches[0];
+    if(!ini||e.touches.length||Math.hypot(c.clientX-ini[0],c.clientY-ini[1])>10){ini=null;return}
+    const doble=Date.now()-toque<300&&Math.hypot(c.clientX-tx,c.clientY-ty)<40;
+    toque=doble?0:Date.now();tx=c.clientX;ty=c.clientY;ini=null;
+    if(doble){e.preventDefault();segPonerZoom(v.z>1?1:2.5,...punto(c.clientX,c.clientY))}},{passive:false});
+  b.addEventListener('gesturestart',e=>e.preventDefault()); // iPhone: que no amplíe toda la app
 }
 function segDel(id){
   const d=segDocs.find(x=>x.id===id);if(!d||!segJefe())return;

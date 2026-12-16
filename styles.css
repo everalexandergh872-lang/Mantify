@@ -815,7 +815,20 @@ html.light #v-hr table.hr-scroll td:first-child,html.light #v-hr table.hr-scroll
  #v-hr .hr-savebar .btn{border-radius:.7rem}
 }
 /* Visor de solo lectura de MSDS y PETS */
-.seg-visor{height:68vh;height:68dvh;overflow:auto;scrollbar-gutter:stable;background:#475569;border-radius:.6rem;padding:8px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.seg-bar{display:grid;grid-template-columns:1fr auto;grid-template-areas:'tit x' 'zm zm';gap:.5rem;align-items:start;margin-bottom:.5rem}
+.seg-tit{grid-area:tit;min-width:0;word-break:break-word}.seg-zm{grid-area:zm;display:flex;justify-content:center;align-items:center;gap:.5rem}.seg-x{grid-area:x}.seg-x-i{display:none}
+.seg-visor{height:68vh;height:68dvh;overflow:auto;scrollbar-gutter:stable;background:#475569;border-radius:.6rem;padding:8px;touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .seg-pag{background:#fff;margin:0 auto 8px}.seg-pag canvas{display:block;width:100%;height:100%}
 .seg-visor img{display:block;width:100%;max-width:none;margin:0 auto;pointer-events:none}
+/* celular (vertical u horizontal): el documento a pantalla completa */
+@media (max-width:640px),(max-height:500px){
+ #modal>div.seg-doc{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;width:100%;max-width:100%!important;max-height:none!important;border:0;border-radius:0;overflow:hidden;padding:env(safe-area-inset-top) 0 0!important}
+ .seg-doc .seg-bar{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:'tit zm x';align-items:center;gap:.4rem;margin:0;padding:.4rem .5rem}
+ .seg-doc .seg-tit h3{font-size:.85rem;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seg-doc .seg-tit p{font-size:.68rem}
+ .seg-doc .seg-zm{gap:.15rem}.seg-doc .seg-zm .btn,.seg-doc .seg-x{min-width:38px;min-height:40px;padding:.25rem!important;justify-content:center}
+ .seg-doc .seg-zm span{min-width:2.6rem;text-align:center}
+ .seg-doc .seg-x-t{display:none}.seg-doc .seg-x-i{display:inline}
+ .seg-doc .seg-visor{flex:1;min-height:0;height:auto;border-radius:0;padding:4px 4px env(safe-area-inset-bottom);scrollbar-gutter:auto}
+ .seg-doc .seg-pag{margin-bottom:6px}
+}
 @media print{.seg-visor{display:none!important}}
