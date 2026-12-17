@@ -1521,6 +1521,10 @@ async function doReset(ev){ev.preventDefault();const em=ev.target.email.value.tr
 function blocked(msg){showLogin(`<p class="text-sm text-amber-400">${esc(msg)}</p><button type="button" onclick="logout(true)" class="btn bg-slate-700 w-full">Cerrar sesión</button>`)}
 
 /* ---------- Sesión ---------- */
+function suspendido(uid){
+  stopData();me=null;hide();blocked('Suspendido temporalmente');
+  unsubs.push(db.collection('users').doc(uid).onSnapshot(d=>{if(d.exists&&d.data().active!==false&&!d.data().pending)location.reload()},e=>console.error(e)));
+}
 function stopData(){pedLibres=[];if(typeof pedF!=='undefined')pedF={st:null,q:''};eqnStop();esStop();segStop();unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];loadedCols.clear();fleet=[];backlogs=[];pms=[];grs=[];gpl=[];trs=[];trp=[];sps=[];usersList=[];staffList=[]}
 // al salir se borra la copia offline de Firestore para que el siguiente usuario del equipo no vea datos ajenos
 // antes se suben los cambios pendientes: clearPersistence borra también la cola offline
@@ -1545,7 +1549,7 @@ function initAuth(){
       if(!s.exists){blocked('Tu cuenta ('+u.email+') aún no está dada de alta en el sistema. Pide al planner que te registre.');return}
       const p=s.data();
       if(p.pending){blocked('Tu solicitud de acceso está pendiente. El planner debe aprobarla para que puedas ingresar.');return}
-      if(p.active===false){blocked('Tu acceso está desactivado. Contacta al planner.');return}
+      if(p.active===false){suspendido(u.uid);return}
       lgOk(); // Firebase Auth ya validó la clave; el hash de users.pass es solo una copia y no bloquea el ingreso
       me={uid:u.uid,email:u.email,name:p.name||u.email,role:p.role,position:p.position||'',signature:p.signature||''};
       startApp();
@@ -1584,7 +1588,8 @@ function applyRole(){
 function startApp(){
   hideLogin();applyRole();if(me.uid!=='local')toast('👋 Bienvenido(a), '+String(me.name).split(' ')[0]);
   listen('fleet',d=>{fleet=d;eqnPing('onFleet')});listen('backlogs',d=>{pedLibres=d.filter(x=>x.libre);bkRaw=d.filter(x=>!x.libre).map(bkNorm);backlogs=bkRaw.map(bkGate)});listen('preventive',d=>pms=d);listen('grease',d=>{grs=d;eqnPing('onOld')});listen('greasePlans',d=>gpl=d);listen('tires',d=>{trs=d;eqnPing('onOld')});eqnBootSoon();listen('tireParams',d=>trp=d);listen('stops',d=>{sps=d;backlogs=bkRaw.map(bkGate)});listen('hp_hojas',d=>hojas=d);listen('hp_config',d=>hpCfg=d);listen('hr_registros',d=>hrRegs=d);listen('hr_equipos',d=>hrCfg=d);
-  if(db)unsubs.push(db.collection('users').doc(me.uid).onSnapshot(d=>{if(!d.exists||d.data().active===false){nextLoginMsg='Tu acceso fue desactivado.';logout(true);return}
+  if(db)unsubs.push(db.collection('users').doc(me.uid).onSnapshot(d=>{if(!d.exists){nextLoginMsg='Tu acceso fue desactivado.';logout(true);return}
+    if(d.data().active===false){suspendido(d.id);return}
     const p=d.data();me.name=p.name||me.name;me.position=p.position||'';me.signature=p.signature||'';applyRole()},e=>console.error(e)));
   let lastPend=0;staffListen();permListen();
   if(db&&isAdmin())unsubs.push(db.collection('users').onSnapshot(s=>{usersList=s.docs.map(d=>d.data());migratePw();setTimeout(staffSync,1500);if(cur==='adm')renderAdm();
@@ -1644,12 +1649,12 @@ function renderAdm(){
   <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-2">
     <div class="flex justify-between items-center gap-2 flex-wrap"><div><h3 class="font-bold">👥 Personal</h3><p class="text-xs text-slate-400">${db?us.length+' registrado(s)'+(nosig?` · <span class="text-amber-400">${nosig} sin firma</span>`:''):'Disponible al conectar Firebase'}</p></div>${db?'<div class="flex gap-2 flex-wrap"><button onclick="renewAll()" class="btn bg-slate-700">🔄 Renovar accesos</button><button onclick="openUsers()" class="btn bg-slate-700">📋 Carga masiva</button><button onclick="openUser()" class="btn bg-amber-500 text-slate-950">+ Agregar persona</button></div>':''}</div>
     ${us.map(u=>`<div class="border-t border-slate-700" style="padding-top:.6rem"><div class="flex justify-between items-start gap-2 flex-wrap">
-      <div class="min-w-0" style="flex:1 1 12rem"><b>${esc(u.name)}</b> <span class="bdg ${ROLE_C[u.role]||''}">${esc(ROLE_S[u.role]||u.role)}</span>${u.active===false?' <span class="bdg bg-red-500/10 text-red-400 border-red-500/30">DESACTIVADO</span>':''}
+      <div class="min-w-0" style="flex:1 1 12rem"><b>${esc(u.name)}</b> <span class="bdg ${ROLE_C[u.role]||''}">${esc(ROLE_S[u.role]||u.role)}</span>${u.active===false?' <span class="bdg bg-red-500/10 text-red-400 border-red-500/30">SUSPENDIDO</span>':''}
         <p class="text-xs text-slate-300">${esc(u.position||'Sin cargo asignado')}</p><p class="text-xs text-slate-400" style="overflow-wrap:anywhere">${u.username?'Usuario: <b class="text-slate-200">'+esc(u.username)+'</b>':esc(u.email)}</p>
         <p class="text-[11px] ${u.signature?'text-emerald-400':'text-amber-400'}">${u.signature?'✍️ Firma registrada':'⚠️ Sin firma: usa ✏️ para registrarla'}</p></div>
       ${u.signature?`<img src="${esc(u.signature)}" alt="firma" style="height:2.6rem;max-width:7rem;object-fit:contain;background:#fff;border-radius:.35rem;padding:2px">`:''}
-      <div class="flex gap-1 flex-wrap justify-end">${Btn('✏️',`openUser('${u.uid}')`)}${Btn('🔑',`openReset('${u.uid}')`)}${u.uid!==me.uid?Btn('🔄',`renewUser('${u.uid}')`)+Btn(u.active===false?'Activar':'Desactivar',`toggleUser('${u.uid}')`)+Btn('🗑️',`delUser('${u.uid}')`,'bg-red-500/20 text-red-400'):''}</div></div></div>`).join('')}
-    <p class="text-[11px] text-slate-500">✏️ edita nombre, cargo, perfil y firma. 🔑 asigna una contraseña nueva (necesita la Cloud Function). 🔄 renueva el acceso: crea usuario y contraseña nuevos conservando nombre, cargo, perfil y firma; el acceso anterior deja de funcionar. Las contraseñas se guardan cifradas y solo se ven al crearlas. Desactivar bloquea el acceso sin borrar su historial; 🗑️ elimina a la persona (sus trabajos registrados se conservan). La firma registrada se precarga sola en cierres y validaciones.</p></div>
+      <div class="flex gap-1 flex-wrap justify-end">${Btn('✏️',`openUser('${u.uid}')`)}${Btn('🔑',`openReset('${u.uid}')`)}${u.uid!==me.uid?Btn('🔄',`renewUser('${u.uid}')`)+Btn(u.active===false?'Reactivar':'Suspender',`toggleUser('${u.uid}')`)+Btn('🗑️',`delUser('${u.uid}')`,'bg-red-500/20 text-red-400'):''}</div></div></div>`).join('')}
+    <p class="text-[11px] text-slate-500">✏️ edita nombre, cargo, perfil y firma. 🔑 asigna una contraseña nueva (necesita la Cloud Function). 🔄 renueva el acceso: crea usuario y contraseña nuevos conservando nombre, cargo, perfil y firma; el acceso anterior deja de funcionar. Las contraseñas se guardan cifradas y solo se ven al crearlas. Suspender bloquea el acceso temporalmente sin borrar su historial; 🗑️ elimina a la persona (sus trabajos registrados se conservan). La firma registrada se precarga sola en cierres y validaciones.</p></div>
   <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-2"><h3 class="font-bold">💾 Respaldo y exportación</h3>
     <div class="grid gap-2 sm:grid-cols-4">${Btn('📊 Backlogs (Excel)',"exportCsv('back')")}${Btn('📊 Preventivos (Excel)',"exportCsv('pm')")}${Btn('📊 Engrase (Excel)',"exportCsv('gr')")}${Btn('📊 Neumáticos (Excel)',"exportCsv('tr')")}${Btn('📊 Mediciones de cocada',"exportCsv('trm')")}${Btn('📊 Flota (Excel)',"exportCsv('fleet')")}${Btn('📊 Reporte de mantenimiento (Excel)',"exportStopsOpen()")}${Btn('📥 Importar reporte (Excel)',"importStopsPick()")}${Btn('💾 Respaldo completo',"exportJson()",'bg-amber-500 text-slate-950')}</div>
     <p class="text-[11px] text-slate-500">${backlogs.length} backlogs · ${pms.length} preventivos · ${grs.length} engrases · ${trs.length} neumáticos · ${fleet.length} equipos. Descarga un respaldo completo de vez en cuando.</p></div>
@@ -1859,7 +1864,7 @@ function delUser(id){
   if(u.role==='admin'&&usersList.filter(x=>x.role==='admin'&&x.active!==false&&!x.pending).length<=1&&u.active!==false){note('No puedes eliminar al único planner activo.');return}
   show(`<h3 class="font-bold text-red-400">🗑️ Eliminar a ${esc(u.name)}</h3><p class="text-xs text-slate-400 mb-3">${esc(u.position||ROLE_S[u.role]||'')} · Usuario: <b class="text-slate-200">${esc(u.username||u.email)}</b></p>
   <div class="bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm space-y-1"><p>• Ya no podrá ingresar a la app (si tiene la sesión abierta, se cierra).</p><p>• Se borran su perfil, su usuario y su firma registrada.</p><p>• <b>Se conservan</b> los backlogs, cierres, firmas en las hojas de parada e historial que registró.</p></div>
-  <p class="text-xs text-slate-400 mt-3">Si solo quieres bloquearlo por un tiempo, usa <b>Desactivar</b>.</p>
+  <p class="text-xs text-slate-400 mt-3">Si solo quieres bloquearlo por un tiempo, usa <b>Suspender</b>.</p>
   <label class="block text-xs text-slate-400 font-semibold mt-3">Para confirmar escribe <b class="text-red-400">ELIMINAR</b><input id="du-ok" class="inp mt-1 font-normal" autocomplete="off" autocapitalize="characters" oninput="$('du-go').disabled=this.value.trim().toUpperCase()!=='ELIMINAR';$('du-go').style.opacity=$('du-go').disabled?'.5':'1'"></label>
   <p id="du-msg" class="text-xs text-red-400 hidden mt-2"></p>
   <div class="flex justify-end gap-2 pt-3 border-t border-slate-700 mt-3"><button type="button" onclick="hide()" class="btn bg-slate-700">Cancelar</button><button id="du-go" type="button" disabled style="opacity:.5" onclick="doDelUser('${id}')" class="btn bg-red-500 text-white">Eliminar definitivamente</button></div>`,'30rem');
